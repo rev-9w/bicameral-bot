@@ -2,7 +2,7 @@ name: Bicameral factory attestation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [dev, main]
 
 jobs:
   factory-attestation:
@@ -11,7 +11,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Validate factory attestation
-        run: |
-          python3 scripts/validate-factory-attestation.py .bicameral/factory-attestations
+        run: python3 scripts/validate_factory_signal_context.py

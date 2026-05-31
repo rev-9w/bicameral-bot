@@ -146,3 +146,115 @@ pub enum ExtractionConfidence {
     Medium,
     High,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn candidate_state_serializes_to_snake_case() {
+        assert_eq!(
+            serde_json::to_string(&CandidateState::Proposed).unwrap(),
+            "\"proposed\""
+        );
+        assert_eq!(
+            serde_json::to_string(&CandidateState::Rejected).unwrap(),
+            "\"rejected\""
+        );
+        assert_eq!(
+            serde_json::to_string(&CandidateState::Promoted).unwrap(),
+            "\"promoted\""
+        );
+    }
+
+    #[test]
+    fn candidate_state_deserializes_from_snake_case() {
+        assert_eq!(
+            serde_json::from_str::<CandidateState>("\"proposed\"").unwrap(),
+            CandidateState::Proposed
+        );
+        assert_eq!(
+            serde_json::from_str::<CandidateState>("\"rejected\"").unwrap(),
+            CandidateState::Rejected
+        );
+        assert_eq!(
+            serde_json::from_str::<CandidateState>("\"promoted\"").unwrap(),
+            CandidateState::Promoted
+        );
+    }
+
+    #[test]
+    fn review_lifecycle_state_serializes_to_snake_case() {
+        let cases = vec![
+            (ReviewLifecycleState::Advisory, "\"advisory\""),
+            (ReviewLifecycleState::Proposed, "\"proposed\""),
+            (
+                ReviewLifecycleState::NeedsSignoffReview,
+                "\"needs_signoff_review\"",
+            ),
+            (
+                ReviewLifecycleState::NeedsGroundingReview,
+                "\"needs_grounding_review\"",
+            ),
+            (
+                ReviewLifecycleState::NeedsComplianceReview,
+                "\"needs_compliance_review\"",
+            ),
+            (
+                ReviewLifecycleState::CollisionPending,
+                "\"collision_pending\"",
+            ),
+            (
+                ReviewLifecycleState::StaleSourcePending,
+                "\"stale_source_pending\"",
+            ),
+            (
+                ReviewLifecycleState::ReadyToMaterialize,
+                "\"ready_to_materialize\"",
+            ),
+            (ReviewLifecycleState::Materialized, "\"materialized\""),
+        ];
+        for (variant, expected) in cases {
+            assert_eq!(serde_json::to_string(&variant).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn review_lifecycle_state_deserializes_from_snake_case() {
+        let cases = vec![
+            ("\"advisory\"", ReviewLifecycleState::Advisory),
+            ("\"proposed\"", ReviewLifecycleState::Proposed),
+            (
+                "\"needs_signoff_review\"",
+                ReviewLifecycleState::NeedsSignoffReview,
+            ),
+            (
+                "\"needs_grounding_review\"",
+                ReviewLifecycleState::NeedsGroundingReview,
+            ),
+            (
+                "\"needs_compliance_review\"",
+                ReviewLifecycleState::NeedsComplianceReview,
+            ),
+            (
+                "\"collision_pending\"",
+                ReviewLifecycleState::CollisionPending,
+            ),
+            (
+                "\"stale_source_pending\"",
+                ReviewLifecycleState::StaleSourcePending,
+            ),
+            (
+                "\"ready_to_materialize\"",
+                ReviewLifecycleState::ReadyToMaterialize,
+            ),
+            ("\"materialized\"", ReviewLifecycleState::Materialized),
+        ];
+        for (json, expected) in cases {
+            assert_eq!(
+                serde_json::from_str::<ReviewLifecycleState>(json).unwrap(),
+                expected
+            );
+        }
+    }
+}

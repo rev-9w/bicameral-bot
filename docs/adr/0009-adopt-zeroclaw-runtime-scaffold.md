@@ -76,7 +76,7 @@ Governance decides what becomes canonical.
 
 The imported runtime may help execute, observe, validate, and audit. It may not decide canonical decision state by itself.
 
-Mods, tools, integrations, and agents must not directly write `.bicameral/decisions/*.yaml`, ratify decisions, mark compliance as resolved, or create blocking results without governance policy and required human review.
+Mods, tools, integrations, and agents must not directly write `.bicameral/decisions/*.yaml`, approve decisions, mark compliance as resolved, or create blocking results without governance policy and required human review.
 
 ## Consequences
 

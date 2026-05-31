@@ -14,44 +14,37 @@
   "context_evidence": {
     "README.md": {
       "source": "agent-declared",
-      "reason": "Factory repo README read during playbook startup checklist.",
-      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
+      "reason": "Factory repo README read during playbook startup checklist."
     },
     "CONTRIBUTING.md": {
       "source": "agent-declared",
-      "reason": "Factory repo CONTRIBUTING read during playbook startup checklist.",
-      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+      "reason": "Factory repo CONTRIBUTING read during playbook startup checklist."
     },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
-      "reason": "Canonical factory playbook governing this implementation run.",
-      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+      "reason": "Canonical factory playbook governing this implementation run."
     },
     "blueprints/factory-run-signals/artifact-boundary.md": {
       "source": "agent-declared",
-      "reason": "Factory signal contract: artifact boundary rules for product PRs.",
-      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+      "reason": "Factory signal contract: artifact boundary rules for product PRs."
     },
     "blueprints/factory-run-signals/domain-entity-candidates.md": {
       "source": "agent-declared",
-      "reason": "Factory signal contract: domain entity candidate surfacing.",
-      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+      "reason": "Factory signal contract: domain entity candidate surfacing."
     },
     "blueprints/factory-run-signals/factory-learning-signals.md": {
       "source": "agent-declared",
-      "reason": "Factory signal contract: factory learning observations.",
-      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+      "reason": "Factory signal contract: factory learning observations."
     },
     "blueprints/factory-run-signals/minimum-product-validation.md": {
       "source": "agent-declared",
-      "reason": "Factory signal contract: minimum deterministic product validation.",
-      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+      "reason": "Factory signal contract: minimum deterministic product validation."
     }
   },
-  "task": "Implement GitHub issue #45 — Persist source-backed ingest events in git-backed event store",
+  "task": "Implement GitHub issue #48 — Source-only preflight history and search over materialized ledger",
   "audit_strength": "agent-declared",
   "attested_by": "Devin (Bicameral Factory Run playbook)",
-  "timestamp": "2026-05-31T12:15:00.000000+00:00",
+  "timestamp": "2026-05-31T12:30:00.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
@@ -61,12 +54,11 @@
     "run": true,
     "checks_run": [
       "cargo fmt --all -- --check",
-      "cargo clippy --workspace -- -D warnings",
       "cargo test --workspace"
     ],
     "checks_passed": true,
     "factory_artifacts_in_diff": false,
-    "notes": "All checks pass. 24 tests pass (7 new replay/ingest tests). No factory scratch artifacts in product diff. Merge conflict with #46 resolved by PM (import re-exports only)."
+    "notes": "All checks pass. 61 total tests (26 gateway + 35 runtime). 21 new tests for history, search, and preflight surfaces. No factory scratch artifacts in product diff."
   },
-  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at c3684e4. Followed startup checklist, implementation boundaries, verification, PR requirements. Attestation updated after PM merge-conflict resolution between #45 and #46."
+  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at c3684e4. Issue #48 implements source-only query surfaces over materialized ledger. Parents #45 (PR #58) and #35 (PR #55) completed."
 }

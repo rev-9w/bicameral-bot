@@ -5,8 +5,11 @@
 //! collections. This ensures restart/replay reconstructs candidates without
 //! relying on in-memory state.
 
-use bicameral_api::candidate::DecisionCandidate;
-use bicameral_api::event_store::{EventStoreAdapter, EventStoreError, EventType, IngestPayload};
+use bicameral_api::candidate::{Decision, DecisionCandidate};
+use bicameral_api::dashboard::ComplianceState;
+use bicameral_api::event_store::{
+    EventStoreAdapter, EventStoreEntry, EventStoreError, EventType, IngestPayload,
+};
 use bicameral_api::evidence::SourceEvidence;
 use bicameral_api::source::{Source, SourceSnapshot};
 use std::collections::HashMap;
@@ -19,6 +22,8 @@ pub struct ReplayedState {
     pub snapshots: HashMap<String, SourceSnapshot>,
     pub evidence: HashMap<Uuid, SourceEvidence>,
     pub candidates: HashMap<Uuid, DecisionCandidate>,
+    pub decisions: HashMap<Uuid, Decision>,
+    pub events: Vec<EventStoreEntry>,
 }
 
 /// Replay all events from an adapter and reconstruct materialized state.
@@ -29,6 +34,7 @@ pub fn replay_from_adapter(
     let mut state = ReplayedState::default();
 
     for entry in entries {
+        state.events.push(entry.clone());
         match entry.event_type {
             EventType::Ingest => {
                 let payload: IngestPayload =
@@ -54,10 +60,32 @@ pub fn replay_from_adapter(
                     .candidates
                     .insert(payload.candidate.id, payload.candidate);
             }
-            _ => {
-                // Other event types (AcceptCandidate, RejectCandidate, etc.)
-                // are out of scope for this ingest slice.
+            EventType::AcceptCandidate => {
+                if let (Some(cand_id_val), Some(decision_id_val)) = (
+                    entry.payload.get("candidate_id"),
+                    entry.payload.get("decision_id"),
+                ) {
+                    let cand_id_str = cand_id_val.as_str().unwrap_or_default();
+                    let decision_id_str = decision_id_val.as_str().unwrap_or_default();
+                    if let (Ok(cand_id), Ok(decision_id)) = (
+                        Uuid::parse_str(cand_id_str),
+                        Uuid::parse_str(decision_id_str),
+                    ) {
+                        if let Some(candidate) = state.candidates.get(&cand_id) {
+                            let mut decision =
+                                Decision::from_candidate(candidate, entry.actor.clone());
+                            decision.id = decision_id;
+                            decision.compliance_state = ComplianceState::Ungrounded;
+                            state.decisions.insert(decision_id, decision);
+                        }
+                        if let Some(candidate) = state.candidates.get_mut(&cand_id) {
+                            candidate.candidate_state =
+                                bicameral_api::candidate::CandidateState::Promoted;
+                        }
+                    }
+                }
             }
+            _ => {}
         }
     }
 

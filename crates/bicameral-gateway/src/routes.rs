@@ -678,6 +678,469 @@ async fn dashboard_command(
     Ok(StatusCode::ACCEPTED)
 }
 
+// ── Query surface routes (history, search, preflight) ────────────
+
+pub fn query_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/history", get(query_history_handler))
+        .route("/api/v1/search", post(query_search_handler))
+        .route("/api/v1/preflight", post(query_preflight_handler))
+}
+
+/// History query params aligned with spec §2.2 `bicameral.history`.
+#[derive(Deserialize)]
+struct HistoryParams {
+    #[serde(default)]
+    decision_id: Option<Uuid>,
+    #[serde(default)]
+    include_events: Option<bool>,
+    #[serde(default)]
+    include_candidates: Option<bool>,
+    #[serde(default)]
+    since: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(Serialize)]
+struct HistoryDecisionEntry {
+    decision_id: Uuid,
+    candidate_id: Uuid,
+    title: String,
+    body: String,
+    level: bicameral_api::candidate::DecisionLevel,
+    signoff_state: bicameral_api::dashboard::SignoffState,
+    compliance_state: bicameral_api::dashboard::ComplianceState,
+    review_state: ReviewLifecycleState,
+    source_id: Option<String>,
+    promoted_at: chrono::DateTime<chrono::Utc>,
+    promoted_by: String,
+}
+
+#[derive(Serialize)]
+struct HistoryCandidateEntry {
+    candidate_id: Uuid,
+    title: String,
+    description: String,
+    level: bicameral_api::candidate::DecisionLevel,
+    candidate_state: CandidateState,
+    source: String,
+}
+
+#[derive(Serialize)]
+struct HistoryResponseBody {
+    decisions: Vec<HistoryDecisionEntry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    candidates: Option<Vec<HistoryCandidateEntry>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    events: Option<Vec<bicameral_api::event_store::EventStoreEntry>>,
+}
+
+async fn query_history_handler(
+    State(state): State<AppState>,
+    axum::extract::Query(params): axum::extract::Query<HistoryParams>,
+) -> Json<HistoryResponseBody> {
+    let decisions = state.decisions.read().await;
+    let mut entries: Vec<HistoryDecisionEntry> = decisions
+        .values()
+        .filter(|d| {
+            if let Some(id) = params.decision_id {
+                d.id == id
+            } else {
+                true
+            }
+        })
+        .filter(|d| {
+            if let Some(since) = params.since {
+                d.promoted_at >= since
+            } else {
+                true
+            }
+        })
+        .map(|d| HistoryDecisionEntry {
+            decision_id: d.id,
+            candidate_id: d.candidate_id,
+            title: d.title.clone(),
+            body: d.body.clone(),
+            level: d.level,
+            signoff_state: d.signoff_state,
+            compliance_state: d.compliance_state,
+            review_state: d.review_state,
+            source_id: d.source_id.clone(),
+            promoted_at: d.promoted_at,
+            promoted_by: d.promoted_by.clone(),
+        })
+        .collect();
+    entries.sort_by(|a, b| b.promoted_at.cmp(&a.promoted_at));
+    drop(decisions);
+
+    let candidates = if params.include_candidates.unwrap_or(false) {
+        let cands = state.candidates.read().await;
+        let mut cand_entries: Vec<HistoryCandidateEntry> = cands
+            .values()
+            .map(|c| HistoryCandidateEntry {
+                candidate_id: c.id,
+                title: c.title.clone(),
+                description: c.description.clone(),
+                level: c.level,
+                candidate_state: c.candidate_state,
+                source: c.source.clone(),
+            })
+            .collect();
+        cand_entries.sort_by(|a, b| a.title.cmp(&b.title));
+        Some(cand_entries)
+    } else {
+        None
+    };
+
+    let events = if params.include_events.unwrap_or(false) {
+        let mut evts = state.event_store.replay().unwrap_or_default();
+        if let Some(since) = params.since {
+            evts.retain(|e| e.timestamp >= since);
+        }
+        Some(evts)
+    } else {
+        None
+    };
+
+    Json(HistoryResponseBody {
+        decisions: entries,
+        candidates,
+        events,
+    })
+}
+
+/// Search request body aligned with spec §2.2 `bicameral.search`.
+#[derive(Deserialize)]
+struct SearchRequest {
+    query: String,
+    #[serde(default = "default_search_scope")]
+    scope: SearchScope,
+    #[serde(default)]
+    filters: SearchFilters,
+    #[serde(default = "default_search_limit")]
+    limit: usize,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum SearchScope {
+    Decisions,
+    Candidates,
+    All,
+}
+
+fn default_search_scope() -> SearchScope {
+    SearchScope::All
+}
+
+fn default_search_limit() -> usize {
+    20
+}
+
+#[derive(Deserialize, Default)]
+struct SearchFilters {
+    #[serde(default)]
+    level: Option<bicameral_api::candidate::DecisionLevel>,
+    #[serde(default)]
+    signoff_state: Option<bicameral_api::dashboard::SignoffState>,
+    #[serde(default)]
+    compliance_state: Option<bicameral_api::dashboard::ComplianceState>,
+}
+
+#[derive(Serialize)]
+struct SearchResult {
+    #[serde(rename = "type")]
+    result_type: String,
+    id: String,
+    title: String,
+    snippet: String,
+    relevance_score: f64,
+}
+
+#[derive(Serialize)]
+struct SearchResponseBody {
+    results: Vec<SearchResult>,
+}
+
+async fn query_search_handler(
+    State(state): State<AppState>,
+    Json(req): Json<SearchRequest>,
+) -> Json<SearchResponseBody> {
+    let q = req.query.to_lowercase();
+    let mut results = Vec::new();
+
+    if matches!(req.scope, SearchScope::All | SearchScope::Decisions) {
+        let decisions = state.decisions.read().await;
+        for d in decisions.values() {
+            if let Some(ref level) = req.filters.level {
+                if d.level != *level {
+                    continue;
+                }
+            }
+            if let Some(ref signoff) = req.filters.signoff_state {
+                if d.signoff_state != *signoff {
+                    continue;
+                }
+            }
+            if let Some(ref compliance) = req.filters.compliance_state {
+                if d.compliance_state != *compliance {
+                    continue;
+                }
+            }
+            let title_match = d.title.to_lowercase().contains(&q);
+            let body_match = d.body.to_lowercase().contains(&q);
+            if title_match || body_match {
+                let score = if title_match { 1.0 } else { 0.7 };
+                let snippet = if title_match {
+                    d.title.clone()
+                } else {
+                    search_snippet(&d.body, &q)
+                };
+                results.push(SearchResult {
+                    result_type: "decision".to_string(),
+                    id: d.id.to_string(),
+                    title: d.title.clone(),
+                    snippet,
+                    relevance_score: score,
+                });
+            }
+        }
+    }
+
+    if matches!(req.scope, SearchScope::All | SearchScope::Candidates) {
+        let candidates = state.candidates.read().await;
+        for c in candidates.values() {
+            if let Some(ref level) = req.filters.level {
+                if c.level != *level {
+                    continue;
+                }
+            }
+            let title_match = c.title.to_lowercase().contains(&q);
+            let desc_match = c.description.to_lowercase().contains(&q);
+            if title_match || desc_match {
+                let score = if title_match { 0.9 } else { 0.6 };
+                let snippet = if title_match {
+                    c.title.clone()
+                } else {
+                    search_snippet(&c.description, &q)
+                };
+                results.push(SearchResult {
+                    result_type: "candidate".to_string(),
+                    id: c.id.to_string(),
+                    title: c.title.clone(),
+                    snippet,
+                    relevance_score: score,
+                });
+            }
+        }
+
+        let evidence = state.evidence.read().await;
+        for ev in evidence.values() {
+            if ev.excerpt.to_lowercase().contains(&q) {
+                results.push(SearchResult {
+                    result_type: "source_excerpt".to_string(),
+                    id: ev.id.to_string(),
+                    title: format!("Evidence from {}", ev.snapshot_id),
+                    snippet: ev.excerpt.clone(),
+                    relevance_score: 0.5,
+                });
+            }
+        }
+    }
+
+    results.sort_by(|a, b| {
+        b.relevance_score
+            .partial_cmp(&a.relevance_score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    results.truncate(req.limit);
+
+    Json(SearchResponseBody { results })
+}
+
+fn search_snippet(text: &str, query: &str) -> String {
+    let lower = text.to_lowercase();
+    if let Some(pos) = lower.find(query) {
+        let start = pos.saturating_sub(40);
+        let end = (pos + query.len() + 40).min(text.len());
+        let slice = &text[start..end];
+        if start > 0 || end < text.len() {
+            format!("...{}...", slice.trim())
+        } else {
+            slice.to_string()
+        }
+    } else {
+        text.chars().take(80).collect()
+    }
+}
+
+/// Preflight request body aligned with spec §2.2 `bicameral.preflight`.
+#[derive(Deserialize)]
+struct PreflightRequest {
+    #[serde(default)]
+    files: Vec<String>,
+    #[serde(default)]
+    symbols: Vec<String>,
+    #[serde(default)]
+    diff_context: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    branch: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PreflightDecisionEntry {
+    decision_id: Uuid,
+    title: String,
+    level: bicameral_api::candidate::DecisionLevel,
+    signoff_state: bicameral_api::dashboard::SignoffState,
+    compliance_state: bicameral_api::dashboard::ComplianceState,
+    review_state: ReviewLifecycleState,
+    relevance: String,
+}
+
+#[derive(Serialize)]
+struct PreflightCandidateEntry {
+    candidate_id: Uuid,
+    title: String,
+    candidate_state: CandidateState,
+}
+
+#[derive(Serialize)]
+struct PreflightResponseBody {
+    relevant_decisions: Vec<PreflightDecisionEntry>,
+    relevant_candidates: Vec<PreflightCandidateEntry>,
+    warnings: Vec<String>,
+}
+
+async fn query_preflight_handler(
+    State(state): State<AppState>,
+    Json(req): Json<PreflightRequest>,
+) -> Json<PreflightResponseBody> {
+    let mut warnings = Vec::new();
+
+    if !req.symbols.is_empty() {
+        warnings.push(
+            "Symbol grounding is not available in source-only preflight. \
+             Symbols are matched against decision text only."
+                .to_string(),
+        );
+    }
+
+    let has_query_terms =
+        !req.files.is_empty() || !req.symbols.is_empty() || req.diff_context.is_some();
+
+    let query_terms = build_preflight_terms(&req);
+
+    let decisions = state.decisions.read().await;
+    let mut relevant_decisions: Vec<PreflightDecisionEntry> = decisions
+        .values()
+        .filter(|d| {
+            if !has_query_terms {
+                return true;
+            }
+            let text = format!("{} {}", d.title, d.body).to_lowercase();
+            query_terms.iter().any(|term| text.contains(term))
+        })
+        .map(|d| PreflightDecisionEntry {
+            decision_id: d.id,
+            title: d.title.clone(),
+            level: d.level,
+            signoff_state: d.signoff_state,
+            compliance_state: bicameral_api::dashboard::ComplianceState::Ungrounded,
+            review_state: d.review_state,
+            relevance: if has_query_terms {
+                "source_text_match".to_string()
+            } else {
+                "full_ledger".to_string()
+            },
+        })
+        .collect();
+    relevant_decisions.sort_by(|a, b| a.title.cmp(&b.title));
+    drop(decisions);
+
+    let candidates = state.candidates.read().await;
+    let mut relevant_candidates: Vec<PreflightCandidateEntry> = candidates
+        .values()
+        .filter(|c| {
+            if c.candidate_state == CandidateState::Promoted {
+                return false;
+            }
+            if !has_query_terms {
+                return true;
+            }
+            let text = format!("{} {}", c.title, c.description).to_lowercase();
+            query_terms.iter().any(|term| text.contains(term))
+        })
+        .map(|c| PreflightCandidateEntry {
+            candidate_id: c.id,
+            title: c.title.clone(),
+            candidate_state: c.candidate_state,
+        })
+        .collect();
+    relevant_candidates.sort_by(|a, b| a.title.cmp(&b.title));
+    drop(candidates);
+
+    if !has_query_terms && (!relevant_decisions.is_empty() || !relevant_candidates.is_empty()) {
+        warnings.push("No file/symbol/diff filter specified. Returning full ledger.".to_string());
+    }
+
+    if has_query_terms && relevant_decisions.is_empty() && relevant_candidates.is_empty() {
+        warnings.push("No decisions or candidates match the query terms.".to_string());
+    }
+
+    Json(PreflightResponseBody {
+        relevant_decisions,
+        relevant_candidates,
+        warnings,
+    })
+}
+
+fn build_preflight_terms(req: &PreflightRequest) -> Vec<String> {
+    let mut terms = Vec::new();
+    for file in &req.files {
+        let lower = file.to_lowercase();
+        terms.push(lower.clone());
+        if let Some(name) = std::path::Path::new(file).file_name() {
+            let n = name.to_string_lossy().to_lowercase();
+            terms.push(n.clone());
+            terms.push(n.replace('_', " "));
+        }
+        if let Some(stem) = std::path::Path::new(file).file_stem() {
+            let s = stem.to_string_lossy().to_lowercase();
+            terms.push(s.clone());
+            terms.push(s.replace('_', " "));
+        }
+    }
+    for sym in &req.symbols {
+        let lower = sym.to_lowercase();
+        terms.push(lower.clone());
+        terms.push(lower.replace('_', " "));
+        if let Some(last) = sym.rsplit("::").next() {
+            let l = last.to_lowercase();
+            terms.push(l.clone());
+            terms.push(l.replace('_', " "));
+        }
+    }
+    if let Some(diff) = &req.diff_context {
+        for line in diff.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with('+') || trimmed.starts_with('-') {
+                let content = trimmed[1..].trim();
+                if content.len() >= 4 {
+                    terms.push(content.to_lowercase());
+                }
+                for word in content.split_whitespace() {
+                    let w = word.to_lowercase();
+                    if w.len() >= 3 {
+                        terms.push(w);
+                    }
+                }
+            }
+        }
+    }
+    terms
+}
+
 fn sha256_hex(input: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(input.as_bytes());
@@ -707,6 +1170,7 @@ mod tests {
             .merge(review_routes())
             .merge(status_routes())
             .merge(dashboard_api_routes())
+            .merge(query_routes())
             .with_state(state)
     }
 
@@ -1103,5 +1567,385 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::ACCEPTED);
+    }
+
+    // ── Query surface tests ──────────────────────────────────────
+
+    #[tokio::test]
+    async fn history_returns_empty_initially() {
+        let app = test_app();
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/history")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert!(parsed["decisions"].as_array().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn history_returns_decisions_after_promotion() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(dashboard_api_routes())
+            .merge(query_routes())
+            .with_state(state.clone());
+
+        // Ingest
+        let body = serde_json::json!({
+            "title": "History test decision",
+            "description": "Should appear in history",
+            "level": "architecture",
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
+        });
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let cand_id = state
+            .candidates
+            .read()
+            .await
+            .keys()
+            .next()
+            .unwrap()
+            .to_string();
+
+        // Accept candidate
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/dashboard/command")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "target_id": cand_id,
+                            "command": "accept_candidate"
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        // Query history
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/history?include_candidates=true")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(parsed["decisions"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            parsed["decisions"][0]["title"].as_str().unwrap(),
+            "History test decision"
+        );
+        assert!(parsed["candidates"].as_array().unwrap().len() >= 1);
+    }
+
+    #[tokio::test]
+    async fn search_returns_empty_for_no_match() {
+        let app = test_app();
+        let body = serde_json::json!({
+            "query": "nonexistent_term_xyz"
+        });
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/search")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert!(parsed["results"].as_array().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn search_finds_ingested_candidates() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(query_routes())
+            .with_state(state.clone());
+
+        let body = serde_json::json!({
+            "title": "Microservice architecture",
+            "description": "Use microservices for scalability",
+            "level": "architecture",
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
+        });
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let search = serde_json::json!({
+            "query": "microservice"
+        });
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/search")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&search).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let results = parsed["results"].as_array().unwrap();
+        assert!(!results.is_empty());
+        assert_eq!(results[0]["type"].as_str().unwrap(), "candidate");
+    }
+
+    #[tokio::test]
+    async fn preflight_returns_ungrounded_compliance() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(dashboard_api_routes())
+            .merge(query_routes())
+            .with_state(state.clone());
+
+        // Ingest + promote
+        let body = serde_json::json!({
+            "title": "Auth service JWT validation",
+            "description": "All auth endpoints must validate JWT tokens",
+            "level": "architecture",
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "jwt validation"}]
+        });
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let cand_id = state
+            .candidates
+            .read()
+            .await
+            .keys()
+            .next()
+            .unwrap()
+            .to_string();
+
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/dashboard/command")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "target_id": cand_id,
+                            "command": "accept_candidate"
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        // Preflight with matching file
+        let preflight = serde_json::json!({
+            "files": ["src/auth_service.rs"]
+        });
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/preflight")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&preflight).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let decisions = parsed["relevant_decisions"].as_array().unwrap();
+        assert!(!decisions.is_empty());
+        assert_eq!(
+            decisions[0]["compliance_state"].as_str().unwrap(),
+            "ungrounded"
+        );
+    }
+
+    #[tokio::test]
+    async fn preflight_no_false_conflicts() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(dashboard_api_routes())
+            .merge(query_routes())
+            .with_state(state.clone());
+
+        // Ingest + promote
+        let body = serde_json::json!({
+            "title": "Database migration strategy",
+            "description": "Use PostgreSQL for production",
+            "level": "architecture",
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "postgres"}]
+        });
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let cand_id = state
+            .candidates
+            .read()
+            .await
+            .keys()
+            .next()
+            .unwrap()
+            .to_string();
+
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/dashboard/command")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "target_id": cand_id,
+                            "command": "accept_candidate"
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        // Preflight with unrelated file
+        let preflight = serde_json::json!({
+            "files": ["src/totally_unrelated_module.rs"]
+        });
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/preflight")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&preflight).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let decisions = parsed["relevant_decisions"].as_array().unwrap();
+        assert!(
+            decisions.is_empty(),
+            "Preflight must not claim false relevance for unrelated files"
+        );
+    }
+
+    #[tokio::test]
+    async fn preflight_warns_about_symbols() {
+        let app = test_app();
+        let preflight = serde_json::json!({
+            "symbols": ["foo::bar::Baz"]
+        });
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/preflight")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&preflight).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let warnings = parsed["warnings"].as_array().unwrap();
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.as_str().unwrap().contains("Symbol grounding")),
+            "Should warn that symbol grounding is unavailable"
+        );
     }
 }

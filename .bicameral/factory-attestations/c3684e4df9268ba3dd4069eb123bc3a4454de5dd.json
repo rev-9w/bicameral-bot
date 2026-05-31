@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "c3684e4df9268ba3dd4069eb123bc3a4454de5dd",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "playbooks/devin-bicameral-factory-run.md"
+  ],
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none"
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "factory_pr": null
+  },
+  "attested_by": "devin",
+  "timestamp": "2026-05-31T12:00:00Z"
+}

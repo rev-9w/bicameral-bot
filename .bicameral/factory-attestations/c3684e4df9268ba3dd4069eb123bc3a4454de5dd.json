@@ -5,7 +5,11 @@
   "loaded_context": [
     "README.md",
     "CONTRIBUTING.md",
-    "playbooks/devin-bicameral-factory-run.md"
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
   ],
   "local_setup_divergence": {
     "checked": true,

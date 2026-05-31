@@ -21,6 +21,12 @@ pub struct GatewayEventStore {
     entries: Mutex<Vec<EventStoreEntry>>,
 }
 
+impl Default for GatewayEventStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl GatewayEventStore {
     pub fn new() -> Self {
         Self {

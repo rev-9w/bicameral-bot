@@ -136,6 +136,59 @@ pub enum GraphEvidenceState {
     ApproximateCandidate,
 }
 
+/// Identifies the code snapshot against which graph claims are made.
+///
+/// Per ADR-0010 §Definitions: a `GraphSnapshot` carries identity fields
+/// (`graph_snapshot_id`, `repo_id`, `commit_sha`, `index_version`) and
+/// optional provenance fields (`ref_name`, `merge_base_sha`, `indexed_at`,
+/// `index_source`).
+///
+/// Graph indexes are cache/runtime data only, not canonical `.bicameral/`
+/// artifacts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphSnapshot {
+    pub graph_snapshot_id: String,
+    pub repo_id: String,
+    pub commit_sha: String,
+    pub index_version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ref_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merge_base_sha: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub indexed_at: Option<DateTime<Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub index_source: Option<IndexSource>,
+}
+
+/// Where the graph index was produced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IndexSource {
+    LocalDaemon,
+    Hosted,
+    Imported,
+}
+
+/// Result of inspecting a file (or file range) against a `GraphSnapshot`.
+///
+/// Returns one of the ADR-0010 evidence states for file-level grounding.
+/// Only `verified` results may feed into binding materialization.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileInspectionResult {
+    pub path: String,
+    pub evidence_state: GraphEvidenceState,
+    pub graph_snapshot_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line_start: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line_end: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

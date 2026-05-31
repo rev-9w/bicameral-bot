@@ -473,11 +473,9 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
 
     // Promoted decisions — with persisted code regions from bindings.
     for d in decisions.values() {
-        let regions: Option<Vec<CodeRegion>> = bindings.get(&d.id).map(|bs| {
-            bs.iter()
-                .filter_map(parse_binding_to_region)
-                .collect()
-        });
+        let regions: Option<Vec<CodeRegion>> = bindings
+            .get(&d.id)
+            .map(|bs| bs.iter().filter_map(parse_binding_to_region).collect());
         let regions = match regions {
             Some(ref r) if r.is_empty() => None,
             other => other,

@@ -1,5 +1,9 @@
 # Minimal Dependency / Collision Check
 
+Status: implementation planning note. ADR-0011 owns the normative
+known-evidence collision semantics; this note sketches a minimal implementation
+slice for the first deterministic local check.
+
 ## Purpose
 
 This note records a deferred implementation slice discovered while shaping the

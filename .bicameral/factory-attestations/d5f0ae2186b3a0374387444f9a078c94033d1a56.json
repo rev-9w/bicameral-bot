@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "d5f0ae2186b3a0374387444f9a078c94033d1a56",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "INSTRUCTIONS.md",
+    "playbooks/devin-bicameral-factory-run.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Factory repo README read during playbook startup checklist.",
+      "sha256": "ec144df586c5a13ddba7d2f44101c31c592dbc22679e6c9a6d20e9c2429d58c1"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "Factory repo CONTRIBUTING read during playbook startup checklist.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "INSTRUCTIONS.md": {
+      "source": "agent-declared",
+      "reason": "Factory INSTRUCTIONS read per AGENTS.md requirement.",
+      "sha256": "13b8273dbc046b2ec940f34e289db3b0a73e6f558a481ee29b95f65a29bd62eb"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical factory playbook governing this implementation run.",
+      "sha256": "8c05bd6eeb4b02c04cb85001114ca07841be991df9016b8816df60293cb82729"
+    }
+  },
+  "task": "Implement v0.2 spec (issues #20/#22/#23, ADR-0011) — evidence pipeline, promotion path, event-emitting commands into PR #18",
+  "audit_strength": "agent-declared",
+  "attested_by": "Devin (Bicameral Factory Run playbook)",
+  "timestamp": "2026-05-31T04:10:00.000000+00:00",
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "No local setup divergence. Factory context loaded from main at d5f0ae2."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "checks_run": [
+      "cargo fmt --all -- --check",
+      "cargo clippy --workspace -- -D warnings",
+      "cargo build --workspace",
+      "cargo test --workspace"
+    ],
+    "checks_passed": true,
+    "factory_artifacts_in_diff": false,
+    "notes": "All checks pass. CI green (rust-workspace + bicameral-factory-attestation). 18 tests pass. No factory scratch artifacts in product diff."
+  },
+  "notes": "Continuation of dashboard v0.1 PR #18. Added v0.2 spec implementation: Decision type with promotion path, SourceEvidence with span pointers, content-addressed SourceSnapshot, GatewayEventStore, evidence-based ingest, event-emitting commands. Scoped per reviewer direction to strictly necessary dashboard-unblocking pieces — tree-sitter grounding and MCP tools deferred to separate issues."
+}

@@ -100,7 +100,7 @@ pub fn query_history(state: &ReplayedState, query: &HistoryQuery) -> HistoryResp
         decisions.retain(|d| d.promoted_at >= since);
     }
 
-    decisions.sort_by(|a, b| b.promoted_at.cmp(&a.promoted_at));
+    decisions.sort_by_key(|d| std::cmp::Reverse(d.promoted_at));
 
     let candidates = if query.include_candidates {
         let mut cands: Vec<HistoryCandidate> = state

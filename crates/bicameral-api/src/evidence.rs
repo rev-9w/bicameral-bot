@@ -1,37 +1,57 @@
 //! Evidence types — linking decisions to sources and code.
+//!
+//! Aligned with MCP v0.2 spec §5 (source evidence pipeline).
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// Evidence linking a decision candidate back to its operational source.
+/// Source evidence — a span pointer into a `SourceSnapshot`.
 ///
-/// Source evidence answers "where did this claim come from?" — a Jira ticket,
-/// Slack message, meeting transcript, ADR, or code comment.
+/// Per spec §5.2 stage 3: `SourceEvidence` is a span pointer into a snapshot
+/// — the specific excerpt that supports a claim.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SourceEvidence {
     pub id: Uuid,
-    pub candidate_id: Uuid,
-    pub source_type: String,
-    pub source_url: Option<String>,
+    /// The snapshot this evidence points into.
+    pub snapshot_id: String,
+    pub span_start: usize,
+    pub span_end: usize,
     pub excerpt: String,
-    pub captured_at: DateTime<Utc>,
+    pub confidence: f64,
     #[serde(default)]
-    pub metadata: serde_json::Value,
+    pub extraction_method: Option<ExtractionMethod>,
+    pub captured_at: DateTime<Utc>,
 }
 
 impl SourceEvidence {
-    pub fn new(candidate_id: Uuid, source_type: String, excerpt: String) -> Self {
+    pub fn new(
+        snapshot_id: String,
+        span_start: usize,
+        span_end: usize,
+        excerpt: String,
+        confidence: f64,
+    ) -> Self {
         Self {
             id: Uuid::new_v4(),
-            candidate_id,
-            source_type,
-            source_url: None,
+            snapshot_id,
+            span_start,
+            span_end,
             excerpt,
+            confidence,
+            extraction_method: None,
             captured_at: Utc::now(),
-            metadata: serde_json::Value::Null,
         }
     }
+}
+
+/// How evidence was extracted from a source snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtractionMethod {
+    LlmExtract,
+    Regex,
+    Manual,
 }
 
 /// Evidence binding a decision to specific code symbols, files, or paths.

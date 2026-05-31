@@ -188,10 +188,57 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn dashboard_command_returns_accepted() {
-        let app = build_router(test_state(), None);
+    async fn dashboard_command_rejects_unknown_target() {
+        let state = test_state();
+        let app = build_router(state, None);
         let body = serde_json::json!({
-            "target_id": "test-id",
+            "target_id": uuid::Uuid::new_v4().to_string(),
+            "command": "reject_candidate"
+        });
+        let req = Request::builder()
+            .method("POST")
+            .uri("/api/v1/dashboard/command")
+            .header("content-type", "application/json")
+            .body(Body::from(serde_json::to_string(&body).unwrap()))
+            .unwrap();
+        let resp = app.oneshot(req).await.unwrap();
+        // Now validates: unknown target returns 404, not blind 202
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn dashboard_command_reject_candidate_succeeds() {
+        let state = test_state();
+
+        // Ingest a candidate first
+        {
+            let app = build_router(state.clone(), None);
+            let body = serde_json::json!({
+                "title": "Test decision",
+                "description": "A test",
+                "level": "architecture",
+                "source": "test"
+            });
+            let req = Request::builder()
+                .method("POST")
+                .uri("/api/v1/ingest")
+                .header("content-type", "application/json")
+                .body(Body::from(serde_json::to_string(&body).unwrap()))
+                .unwrap();
+            let resp = app.oneshot(req).await.unwrap();
+            assert_eq!(resp.status(), StatusCode::CREATED);
+        }
+
+        // Get the candidate id
+        let cand_id = {
+            let cands = state.candidates.read().await;
+            cands.keys().next().unwrap().to_string()
+        };
+
+        // Reject it
+        let app = build_router(state, None);
+        let body = serde_json::json!({
+            "target_id": cand_id,
             "command": "reject_candidate"
         });
         let req = Request::builder()

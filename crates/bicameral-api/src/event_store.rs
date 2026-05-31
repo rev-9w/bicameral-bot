@@ -52,9 +52,29 @@ impl EventStoreEntry {
     }
 }
 
+/// Event types aligned with MCP v0.2 spec §4.2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EventType {
+    /// Candidate ingested with source evidence.
+    Ingest,
+    /// Candidate accepted → promoted to Decision(proposed).
+    AcceptCandidate,
+    /// Candidate rejected by governance or human.
+    RejectCandidate,
+    /// Decision signoff approved → Decision(approved).
+    ApproveSignoff,
+    /// Decision signoff rejected.
+    RejectSignoff,
+    /// Compliance state resolved (reflected/partial/drifted).
+    ResolveCompliance,
+    /// Decision bound to code region.
+    BindToCode,
+    /// Decision superseded by a newer decision.
+    SupersedeDecision,
+    /// Candidate edited (title/body changed).
+    EditCandidate,
+    // Legacy variants kept for backward-compatible replay.
     DecisionAccepted,
     DecisionRejected,
     EvidenceAttached,

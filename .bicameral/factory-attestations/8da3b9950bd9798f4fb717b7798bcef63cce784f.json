@@ -3,6 +3,8 @@
   "factory_repo": "BicameralAI/bicameral-factory",
   "factory_commit": "8da3b9950bd9798f4fb717b7798bcef63cce784f",
   "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
@@ -10,6 +12,16 @@
     "blueprints/factory-run-signals/minimum-product-validation.md"
   ],
   "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Factory repo README read during playbook startup checklist.",
+      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "Factory repo CONTRIBUTING read during playbook startup checklist.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
       "reason": "Canonical factory playbook governing this implementation run.",

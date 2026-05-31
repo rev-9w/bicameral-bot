@@ -19,7 +19,7 @@ use bicameral_api::event_store::{
 };
 use bicameral_api::evidence::SourceEvidence;
 use bicameral_api::review::{ReviewCommand, ReviewState, ReviewStatus};
-use bicameral_api::source::{Source, SourceFreshness, SourceSnapshot};
+use bicameral_api::source::{Source, SourceEvidenceRef, SourceFreshness, SourceSnapshot};
 use bicameral_audit::receipt::AuditAction;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -381,6 +381,7 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
     let candidates = state.candidates.read().await;
     let stored_sources = state.sources.read().await;
     let stored_snapshots = state.snapshots.read().await;
+    let stored_evidence = state.evidence.read().await;
 
     let mut by_source: std::collections::HashMap<String, Vec<&DecisionCandidate>> =
         std::collections::HashMap::new();
@@ -421,6 +422,30 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
                     capture_method: None,
                 });
 
+            // Collect evidence refs from all candidates for this source
+            let evidence_refs: Vec<SourceEvidenceRef> = cands
+                .iter()
+                .flat_map(|c| &c.evidence_refs)
+                .filter_map(|ev_id| stored_evidence.get(ev_id))
+                .map(|ev| {
+                    let snap = stored_snapshots
+                        .values()
+                        .find(|s| s.snapshot_addr == ev.snapshot_id);
+                    SourceEvidenceRef {
+                        id: ev.id.to_string(),
+                        source_uri: source_key.clone(),
+                        snapshot_addr: ev.snapshot_id.clone(),
+                        snapshot_ref: snap
+                            .map(|s| s.snapshot_ref.clone())
+                            .unwrap_or_else(|| source_key.clone()),
+                        pointer_type: "span".to_string(),
+                        pointer_value: format!("{}:{}", ev.span_start, ev.span_end),
+                        excerpt: ev.excerpt.clone(),
+                        captured_at: ev.captured_at,
+                    }
+                })
+                .collect();
+
             let previews: Vec<CandidatePreview> = cands
                 .iter()
                 .map(|c| {
@@ -447,7 +472,7 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
                 snapshot,
                 source_title: source_key,
                 source_freshness: SourceFreshness::Unknown,
-                evidence: Vec::new(),
+                evidence: evidence_refs,
                 candidates: previews,
                 tracked: true,
             }
@@ -464,20 +489,48 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
 async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerReviewItem>> {
     let candidates = state.candidates.read().await;
     let decisions = state.decisions.read().await;
+    let stored_evidence = state.evidence.read().await;
+    let stored_snapshots = state.snapshots.read().await;
+
+    let resolve_sources = |evidence_refs: &[Uuid], source_uri: &str| -> Vec<SourceEvidenceRef> {
+        evidence_refs
+            .iter()
+            .filter_map(|ev_id| stored_evidence.get(ev_id))
+            .map(|ev| {
+                let snap = stored_snapshots
+                    .values()
+                    .find(|s| s.snapshot_addr == ev.snapshot_id);
+                SourceEvidenceRef {
+                    id: ev.id.to_string(),
+                    source_uri: source_uri.to_string(),
+                    snapshot_addr: ev.snapshot_id.clone(),
+                    snapshot_ref: snap
+                        .map(|s| s.snapshot_ref.clone())
+                        .unwrap_or_else(|| source_uri.to_string()),
+                    pointer_type: "span".to_string(),
+                    pointer_value: format!("{}:{}", ev.span_start, ev.span_end),
+                    excerpt: ev.excerpt.clone(),
+                    captured_at: ev.captured_at,
+                }
+            })
+            .collect()
+    };
 
     let mut items: Vec<LedgerReviewItem> = Vec::new();
 
     // Promoted decisions
     for d in decisions.values() {
+        let source_uri = d.source_id.clone().unwrap_or_else(|| "unknown".to_string());
+        let sources = resolve_sources(&d.evidence_refs, &source_uri);
         items.push(LedgerReviewItem::Decision(LedgerDecision {
             id: d.id.to_string(),
             summary: d.title.clone(),
-            feature: d.source_id.clone().unwrap_or_else(|| "unknown".to_string()),
+            feature: source_uri,
             parent_id: None,
             signoff: d.signoff_state,
             compliance: d.compliance_state,
             review_state: d.review_state,
-            sources: Vec::new(),
+            sources,
             regions: None,
             conflicts_with: None,
             discovered: None,
@@ -491,12 +544,13 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
             continue; // already shown as decision
         }
         let review_state = c.review_state;
+        let sources = resolve_sources(&c.evidence_refs, &c.source);
 
         items.push(LedgerReviewItem::Candidate(LedgerCandidate {
             id: c.id.to_string(),
             summary: c.title.clone(),
             feature_hint: c.tags.first().cloned(),
-            sources: Vec::new(),
+            sources,
             review_state,
             allowed_commands: vec![
                 CandidateCommandKind::AcceptCandidate,
@@ -552,6 +606,61 @@ async fn dashboard_command(
     State(state): State<AppState>,
     Json(cmd): Json<DashboardReviewCommand>,
 ) -> Result<StatusCode, StatusCode> {
+    // ingest_batch uses a snapshot_addr (not UUID) as target_id
+    if cmd.command == "ingest_batch" {
+        let snapshot_addr = &cmd.target_id;
+        let mut candidates = state.candidates.write().await;
+        let mut decisions_map = state.decisions.write().await;
+        let to_promote: Vec<Uuid> = candidates
+            .values()
+            .filter(|c| {
+                if c.candidate_state != CandidateState::Proposed {
+                    return false;
+                }
+                c.source == *snapshot_addr
+                    || state
+                        .snapshots
+                        .try_read()
+                        .map(|snaps| {
+                            snaps.values().any(|s| {
+                                s.snapshot_addr == *snapshot_addr && s.snapshot_ref == c.source
+                            })
+                        })
+                        .unwrap_or(false)
+            })
+            .map(|c| c.id)
+            .collect();
+
+        let actor = cmd
+            .reason
+            .clone()
+            .unwrap_or_else(|| "dashboard".to_string());
+
+        for cand_id in &to_promote {
+            if let Some(c) = candidates.get_mut(cand_id) {
+                c.candidate_state = CandidateState::Promoted;
+                c.review_state = ReviewLifecycleState::NeedsSignoffReview;
+
+                let decision = Decision::from_candidate(c, actor.clone());
+                let decision_id = decision.id;
+
+                let _ = state.event_store.append(EventStoreEntry::new(
+                    EventType::AcceptCandidate,
+                    serde_json::json!({
+                        "candidate_id": cand_id.to_string(),
+                        "decision_id": decision_id.to_string(),
+                    }),
+                    "dashboard".to_string(),
+                ));
+
+                decisions_map.insert(decision_id, decision);
+            }
+        }
+
+        tracing::info!(count = to_promote.len(), snapshot = %snapshot_addr, "Batch ingest promoted candidates");
+        return Ok(StatusCode::ACCEPTED);
+    }
+
     let target_id = Uuid::parse_str(&cmd.target_id).map_err(|_| StatusCode::BAD_REQUEST)?;
 
     match cmd.command.as_str() {

@@ -98,4 +98,42 @@ impl AppState {
             audit: Arc::new(RwLock::new(audit)),
         }
     }
+
+    /// Hydrate in-memory maps from replayed event-store state.
+    ///
+    /// Called on daemon startup so the dashboard reflects previously
+    /// persisted events after a restart/replay cycle.
+    pub async fn hydrate(
+        &self,
+        replayed_sources: HashMap<String, SourceRecord>,
+        replayed_snapshots: HashMap<String, SnapshotRecord>,
+        replayed_evidence: HashMap<Uuid, SourceEvidence>,
+        replayed_candidates: HashMap<Uuid, DecisionCandidate>,
+        replayed_decisions: HashMap<Uuid, Decision>,
+    ) {
+        let mut sources = self.sources.write().await;
+        for (k, v) in replayed_sources {
+            sources.insert(k, v);
+        }
+
+        let mut snapshots = self.snapshots.write().await;
+        for (k, v) in replayed_snapshots {
+            snapshots.insert(k, v);
+        }
+
+        let mut evidence = self.evidence.write().await;
+        for (k, v) in replayed_evidence {
+            evidence.insert(k, v);
+        }
+
+        let mut candidates = self.candidates.write().await;
+        for (k, v) in replayed_candidates {
+            candidates.insert(k, v);
+        }
+
+        let mut decisions = self.decisions.write().await;
+        for (k, v) in replayed_decisions {
+            decisions.insert(k, v);
+        }
+    }
 }

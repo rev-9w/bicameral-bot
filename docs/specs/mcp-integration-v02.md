@@ -109,7 +109,8 @@ Submits source evidence and/or decision candidates to the local daemon's Ingesti
       "candidate_id": "string",
       "action": "accepted_as_candidate | rejected_by_policy | needs_review",
       "reason": "string",
-      "review_state": "proposed | rejected"
+      "review_state": "advisory | proposed | needs_signoff_review | ready_to_materialize",
+      "candidate_state": "proposed | rejected"
     }
   ]
 }
@@ -146,14 +147,15 @@ Surfaces relevant decisions, candidates, and bindings before an agent edits code
       "decision_id": "string",
       "title": "string",
       "level": "L1 | L2 | L3",
-      "signoff_state": "proposed | ratified | superseded",
+      "signoff_state": "proposed | approved | rejected | superseded",
+      "review_state": "advisory | proposed | needs_signoff_review | needs_grounding_review | needs_compliance_review | collision_pending | stale_source_pending | ready_to_materialize | materialized",
       "compliance_state": "reflected | partial | drifted | pending | ungrounded",
       "bindings": [
         {
           "file": "string",
           "range": "string",
           "symbol": "string",
-          "evidence_state": "verified | not_found | unknown_not_indexed | unknown_stale | approximate_candidate",
+          "evidence_state": "verified | not_found | unknown_not_indexed | unknown_stale | ambiguous | unsupported | approximate_candidate",
           "graph_snapshot_id": "string"
         }
       ],
@@ -164,7 +166,7 @@ Surfaces relevant decisions, candidates, and bindings before an agent edits code
     {
       "candidate_id": "string",
       "title": "string",
-      "review_state": "proposed | accepted | rejected"
+      "candidate_state": "proposed | rejected | promoted"
     }
   ],
   "warnings": ["string"]
@@ -211,7 +213,7 @@ Proposes or inspects binding evidence linking a decision or candidate to code.
       "occurrence_id": "string (when verified)"
     }
   ],
-  "materialized": "boolean (true only for 'propose' mode with all-verified bindings)",
+  "materialized": "boolean (true only for 'propose' mode after verified bindings pass governance and event-store materialization)",
   "governance_result": {
     "action": "binding_accepted | binding_rejected | needs_verification",
     "reason": "string"
@@ -219,7 +221,7 @@ Proposes or inspects binding evidence linking a decision or candidate to code.
 }
 ```
 
-**Behavior:** In `inspect` mode, validates requested symbols/files against the resolved `GraphSnapshot` (ADR-0010) and returns evidence states without materializing. In `propose` mode, validates first, and if all bindings are `verified`, materializes `BindingEvidence` through the governance path. Rejects with typed snapshot mismatch if validation and binding snapshots differ.
+**Behavior:** In `inspect` mode, validates requested symbols/files against the resolved `GraphSnapshot` (ADR-0010) and returns evidence states without materializing. In `propose` mode, validates first, and only verified bindings may enter governance for `BindingEvidence` materialization. Verification is necessary but not sufficient: policy and event-store materialization must still accept the command. Rejects with typed snapshot mismatch if validation and binding snapshots differ.
 
 #### `bicameral.review`
 
@@ -249,7 +251,8 @@ Submits review commands through the governance path.
   "result": "accepted | rejected | needs_capability",
   "reason": "string",
   "new_state": {
-    "signoff_state": "proposed | ratified | superseded",
+    "signoff_state": "proposed | approved | rejected | superseded",
+    "review_state": "advisory | proposed | needs_signoff_review | needs_grounding_review | needs_compliance_review | collision_pending | stale_source_pending | ready_to_materialize | materialized",
     "compliance_state": "reflected | partial | drifted | pending | ungrounded"
   }
 }
@@ -280,7 +283,8 @@ Reads replayed/materialized decision state.
       "title": "string",
       "body": "string",
       "level": "L1 | L2 | L3",
-      "signoff_state": "proposed | ratified | superseded",
+      "signoff_state": "proposed | approved | rejected | superseded",
+      "review_state": "advisory | proposed | needs_signoff_review | needs_grounding_review | needs_compliance_review | collision_pending | stale_source_pending | ready_to_materialize | materialized",
       "compliance_state": "reflected | partial | drifted | pending | ungrounded",
       "source_evidence": [...],
       "bindings": [...],
@@ -301,7 +305,7 @@ Search decisions, candidates, bindings, and source evidence.
   "scope": "decisions | candidates | bindings | all",
   "filters": {
     "level": "L1 | L2 | L3",
-    "signoff_state": "proposed | ratified | superseded",
+    "signoff_state": "proposed | approved | rejected | superseded",
     "compliance_state": "reflected | partial | drifted | pending | ungrounded",
     "file": "string (path filter)"
   },
@@ -422,15 +426,19 @@ Extends ADR-0001's minimum layout:
     CAND-<id>.yaml
   bindings/
     DEC-<id>.yaml
+  sources/
+    <source-id>/
+      snapshots/
+        sha256-<source-snapshot-addr>.json
+      evidence/
+        <evidence-id>.yaml
   policy/
     governance.yaml
-  snapshots/
-    <content-hash>.yaml
 ```
 
-**Event types:** `ingest`, `accept_candidate`, `reject_candidate`, `approve_signoff`, `reject_signoff`, `resolve_compliance`, `bind`, `supersede`, `edit_candidate`.
+**Event types:** `ingest`, `accept_candidate`, `reject_candidate`, `approve_signoff`, `reject_signoff`, `resolve_compliance`, `bind_to_code`, `supersede_decision`, `edit_candidate`.
 
-**Materialization:** The daemon replays events from `.bicameral/events/` to produce the current materialized state in `.bicameral/decisions/`, `.bicameral/bindings/`, etc. Materialized files are derived state — the event log is the source of truth.
+**Materialization:** The daemon replays events from `.bicameral/events/` to produce the current materialized state in `.bicameral/decisions/`, `.bicameral/bindings/`, etc. Materialized files are derived state — the event log is the source of truth. Retained `SourceSnapshot` bodies and `SourceEvidence` pointers live under `.bicameral/sources/` when the git-backed substrate owns retained source evidence. `GraphSnapshot` indexes are daemon caches; accepted events store only graph snapshot identity and reviewed binding evidence, not parsed graph internals.
 
 ### 4.3 Promotion Path: DecisionCandidate → Decision
 
@@ -444,10 +452,10 @@ DecisionCandidate (via ingest)
   → ReviewCommand: approve_signoff
     → Policy: owner/member review, evidence strength
     → ReviewEvent: signoff_approved
-    → Materialization: Decision(signoff_state = ratified)
+    → Materialization: Decision(signoff_state = approved)
 ```
 
-**Demotion:** `supersede_decision` or `reject_signoff` emits audit events and transitions the decision to `superseded` or back to `proposed`. All transitions are replayable events.
+**Demotion:** `supersede_decision` or `reject_signoff` emits audit events and transitions the decision to `superseded` or `rejected`. Later-discovered accepted conflict evidence reopens an approved Decision to `signoff_state = proposed` with `review_state = collision_pending`. All transitions are replayable events.
 
 ### 4.4 SurrealDB Role (Future)
 
@@ -614,7 +622,7 @@ Recommended build order for v0.2:
 1. **Git-backed event store adapter** — `.bicameral/events/` replay, materialization to `decisions/`, `candidates/`, `bindings/`.
 2. **Source evidence pipeline** — `Source`, `SourceSnapshot`, `SourceEvidence` capture and content addressing.
 3. **Ingestion Gate with evidence** — `DecisionCandidate` creation with mandatory `evidence_refs`, policy evaluation.
-4. **Promotion path** — `accept_candidate → Decision(proposed)`, `approve_signoff → Decision(ratified)`.
+4. **Promotion path** — `accept_candidate → Decision(proposed)`, `approve_signoff → Decision(approved)`.
 5. **SnapshotResolver + FileInspector** — `GraphSnapshot` resolution from git refs.
 6. **SymbolResolver** — Tree-sitter parsing for Rust, TypeScript, Python.
 7. **BindingValidator + ComplianceEvaluator** — Evidence state production and `ComplianceVerdict` algorithm.

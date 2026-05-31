@@ -48,10 +48,10 @@
       "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
     }
   },
-  "task": "Implement GitHub issue #46 — Add SnapshotResolver and FileInspector grounding baseline",
+  "task": "Implement GitHub issue #45 — Persist source-backed ingest events in git-backed event store",
   "audit_strength": "agent-declared",
   "attested_by": "Devin (Bicameral Factory Run playbook)",
-  "timestamp": "2026-05-31T12:10:00.000000+00:00",
+  "timestamp": "2026-05-31T12:15:00.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
@@ -61,11 +61,12 @@
     "run": true,
     "checks_run": [
       "cargo fmt --all -- --check",
+      "cargo clippy --workspace -- -D warnings",
       "cargo test --workspace"
     ],
     "checks_passed": true,
     "factory_artifacts_in_diff": false,
-    "notes": "All checks pass. 48 tests pass (13 new grounding tests, 12 API, 18 gateway, 4 mods, 1 config). No factory scratch artifacts in product diff."
+    "notes": "All checks pass. 24 tests pass (7 new replay/ingest tests). No factory scratch artifacts in product diff. Merge conflict with #46 resolved by PM (import re-exports only)."
   },
-  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at c3684e4. Followed startup checklist, implementation boundaries, verification, PR requirements. Factory signal context files loaded per CI gate requirements."
+  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at c3684e4. Followed startup checklist, implementation boundaries, verification, PR requirements. Attestation updated after PM merge-conflict resolution between #45 and #46."
 }

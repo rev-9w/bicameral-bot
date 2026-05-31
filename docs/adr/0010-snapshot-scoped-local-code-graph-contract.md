@@ -33,6 +33,13 @@ The local daemon owns local graph indexing and exact local graph validation. MCP
 
 Graph storage may be content-addressed, incremental, lazy, and shared across snapshots. The API contract is snapshot-scoped; it does not require a full physical graph copy per branch or per commit.
 
+Graph indexes are not canonical event-store artifacts. The local daemon may
+persist them in a cache, SQLite database, content-addressed index store, or
+other implementation-specific graph store, but accepted governance events store
+only reviewed graph evidence and snapshot identity. The git-backed event store
+must not grow a canonical `.bicameral/graphsnapshots/` directory for graph
+internals.
+
 ## Definitions
 
 ### GraphSnapshot
@@ -91,6 +98,10 @@ It carries:
 - `validated_sha`
 - occurrence evidence or stable symbol evidence
 
+`DecisionBinding` or `BindingEvidence` is the canonical record that a graph
+claim influenced Ledger state. It stores the graph snapshot identity and
+reviewed evidence needed for audit; it does not store the full graph index.
+
 ## Evidence States
 
 Graph and validation APIs must distinguish evidence state from ranking confidence.
@@ -148,6 +159,32 @@ If validation occurred at one snapshot and binding is requested at another, `bin
 `preflight` must report the graph snapshot scope used for local code grounding and distinguish verified graph findings from unknown or approximate findings.
 
 Preflight may warn on potential conflicts, but blocking local graph claims require verified evidence over the relevant snapshot.
+
+### graph readiness
+
+Compliance read actions that depend on local graph evidence must run through a
+graph readiness check before presenting compliance or grounding state. This
+includes loading Ledger View sections that display code compliance, drift,
+grounded conflict results, or bound code regions.
+
+Graph readiness is a view/workspace precondition, not a per-Decision status
+sprinkled across every row. If required snapshots are not indexed, stale, or
+being built, the review surface should show an explicit graph-indexing or
+graph-refreshing state for the relevant view. If the readiness check fails, the
+surface must fail loudly and avoid presenting stale compliance as current.
+
+Individual Decisions need secondary grounding status only when the problem is
+specific to that Decision's evidence, such as:
+
+- ambiguous symbol occurrence selection for that Decision;
+- unsupported language or generated artifact for that Decision's binding;
+- a binding token or `BindingEvidence` record that no longer matches its
+  declared `GraphSnapshot`;
+- a hosted/team-only graph result attached to that Decision that is advisory or
+  unavailable locally.
+
+General graph indexing progress, graph freshness, or missing base/merge-base
+snapshots should be reported at the view/readiness level.
 
 ## Minimum Local Snapshot Set
 

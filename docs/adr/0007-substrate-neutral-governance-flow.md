@@ -145,6 +145,13 @@ governance, or collision/dependency analysis. If an external source changes but
 Bicameral does not use that change for governance, review, or materialized
 state, the change does not need to become a snapshot event.
 
+For the git-backed event store, retained source snapshot blobs should live under
+`.bicameral/sources/` and be referenced by accepted events. This source snapshot
+storage is canonical because it preserves cited evidence. Code graph indexes do
+not follow the same pattern: graph indexes are daemon caches, while accepted
+`BindingEvidence` records store only reviewed graph snapshot identity and
+evidence metadata.
+
 ### 5. Allowed-command gating
 
 Review surfaces can only show or emit commands allowed by current governance state, owner/member capability or reviewer assignment, source freshness, evidence strength, and substrate capability.
@@ -210,10 +217,12 @@ preserve each candidate rejection and promotion as its own lifecycle transition.
 A promoted Decision enters `signoff.state = proposed` by default. `proposed` is
 the post-ingest dependency/collision-check staging state: the Decision is now in
 the Ledger and can be compared against existing Decisions, but it is not approved
-until policy and dependency checks resolve. If checks pass and policy permits
-automatic approval, the Decision may transition to `approved`. If checks find a
-conflict, it transitions to `collision_pending`. If checks are unavailable or
-stubbed, it remains `proposed`.
+until review and known dependency checks resolve. Source-only approval is
+allowed when no conflict is known; absence of `BindingEvidence`, graph
+grounding, or ungrounded semantic conflict detection is not by itself a reason
+to keep the Decision proposed. If checks find a conflict, it transitions to
+`collision_pending`. If required non-source checks are unavailable, governance
+must surface the limitation honestly without treating it as a detected conflict.
 
 Demotion is a Decision lifecycle operation, not candidate intake. A frontend
 Ledger View may directly initiate demotion commands for existing Decisions, such
@@ -300,6 +309,11 @@ Once a Decision exists, signoff and compliance advance independently:
 Decision(signoff.state = proposed)
   → approve_signoff | reject_signoff | supersede_decision | collision_pending | stale_source_pending
   → signoff.state = approved | rejected | superseded | proposed/pending-review
+
+Decision(signoff.state = approved)
+  → later-discovered conflict evidence
+  → signoff.state = proposed + review_state = collision_pending
+  → reviewer resolves by superseding, rejecting, marking different scopes, or requesting more context
 
 Decision + BindingEvidence/ComplianceEvidence
   → bind_to_code | resolve_compliance | request_context

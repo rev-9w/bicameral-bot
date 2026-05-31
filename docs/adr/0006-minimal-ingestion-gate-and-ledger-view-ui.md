@@ -149,11 +149,12 @@ governance state.
 Promoted Decisions enter the Ledger with `signoff.state = proposed` by default.
 `proposed` is the dependency/collision-check staging state: the Decision is now
 tracked and comparable against existing Decisions, but it is not approved until
-policy and dependency checks resolve. If checks find no conflict and workspace
-policy allows automatic approval, the Decision may transition to `approved`. If
-checks find a conflict, it transitions to `collision_pending`. If checks are
-unavailable or stubbed, it remains `proposed` and the UI must not present it as
-approved.
+review and known dependency checks resolve. Source-only approval is allowed when
+no conflict is known; absence of `BindingEvidence`, graph grounding, or
+ungrounded semantic conflict detection is not by itself a reason to keep the
+Decision proposed. If checks find a conflict, it transitions to
+`collision_pending`. If required non-source checks are unavailable, the UI must
+distinguish that honest limitation from a detected conflict.
 
 The Ingestion Gate should not add a separate manual candidate form in the v0.1
 dashboard. Manual candidate creation can be introduced later as a source/input
@@ -234,6 +235,12 @@ type LedgerDecision = {
   allowed_commands: DecisionCommandKind[];
 };
 
+type GraphReadiness = {
+  state: 'ready' | 'indexing' | 'stale' | 'failed' | 'not_configured';
+  snapshot_scope?: string;
+  reason?: string;
+};
+
 type CandidateCommandKind =
   | 'accept_candidate'
   | 'reject_candidate'
@@ -258,7 +265,8 @@ ADR-0007 owns the canonical governance flow. This ADR only defines how the two-p
 
 - Ingestion Gate is the review surface for source evidence and non-canonical candidate intake.
 - `Ingest` applies candidate promotion to the remaining candidates for a selected source snapshot. Under the ADR-0007 command model, that means one or more accepted candidate promotion commands, each producing a Decision with `signoff.state = proposed` when materialized. Rejected candidates record durable review history without creating Decisions by default. Separate signoff actions use `approve_signoff` or `reject_signoff`.
-- After promotion, dependency/collision checks may transition a proposed Decision to `approved` or `collision_pending` according to workspace policy. Stubbed or unavailable checks leave the Decision proposed.
+- After promotion, dependency/collision checks may transition a proposed Decision to `approved` or `collision_pending`. Source-only approval is allowed when no conflict is known; stubbed ungrounded conflict detection is treated as no known conflict, while unavailable required graph checks are surfaced as grounding limitations rather than collisions.
+- Ledger View must run graph readiness for compliance reads before showing code compliance, drift, grounded conflict results, or bound code regions. Graph indexing/freshness is displayed at the view level; individual Decisions get secondary grounding status only for evidence-specific problems such as ambiguous or unsupported bindings.
 - Ledger View is the review surface for Decision Ledger state, plus queued candidate review items when a decision context is needed for comparison. Candidate-only commands apply to `LedgerCandidate`; Decision lifecycle commands apply to `LedgerDecision`.
 - Both pages emit substrate-neutral commands; neither page writes event-store-specific internals directly.
 - Custom source/mod behavior may change extraction, routing, owner lens, and suggested reviewers, but cannot bypass the ADR-0007 authority path.

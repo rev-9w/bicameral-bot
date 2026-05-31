@@ -48,10 +48,10 @@
       "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
     }
   },
-  "task": "Implement GitHub issue #47 — Materialize candidate promotion and signoff lifecycle through replayable event-store transitions",
+  "task": "Implement GitHub issue #49 — Materialize verified file-range BindingEvidence",
   "audit_strength": "agent-declared",
   "attested_by": "Devin (Bicameral Factory Run playbook)",
-  "timestamp": "2026-05-31T12:25:00.000000+00:00",
+  "timestamp": "2026-05-31T12:28:35.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
@@ -66,7 +66,7 @@
     ],
     "checks_passed": true,
     "factory_artifacts_in_diff": false,
-    "notes": "All checks pass. 26 tests pass (7 new lifecycle replay tests). No factory scratch artifacts in product diff."
+    "notes": "All checks pass. 29 tests pass (10 new bind_to_code + replay tests). No factory scratch artifacts in product diff. Merge conflict with #47 resolved by PM (replay.rs imports and lifecycle event handlers combined)."
   },
-  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at c3684e4. Followed startup checklist, implementation boundaries, verification, PR requirements. Parent #45 (PR #58) merged to dev. Parent #35 (PR #55) completed."
+  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at c3684e4. Followed startup checklist, implementation boundaries, verification, PR requirements. Issue #49 implemented: bind_to_code validation, BindToCode event materialization, replay BindToCode handling, Ledger View code region surfacing. Merge conflict with #47 (lifecycle replay) resolved by PM — additive changes only."
 }

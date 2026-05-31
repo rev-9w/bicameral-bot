@@ -20,8 +20,8 @@ pub use candidate::{
     ReviewLifecycleState,
 };
 pub use event_store::{
-    EventStoreAdapter, EventStoreEntry, EventStoreError, IngestPayload, IngestRejection,
-    IngestRejectionReason, SubstrateKind,
+    BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventStoreError, IngestPayload,
+    IngestRejection, IngestRejectionReason, SubstrateKind,
 };
 pub use evidence::{
     BindingEvidence, FileInspectionResult, GraphEvidenceState, GraphSnapshot, IndexSource,

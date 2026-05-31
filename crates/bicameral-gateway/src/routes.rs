@@ -889,7 +889,7 @@ async fn query_history_handler(
             promoted_by: d.promoted_by.clone(),
         })
         .collect();
-    entries.sort_by(|a, b| b.promoted_at.cmp(&a.promoted_at));
+    entries.sort_by_key(|e| std::cmp::Reverse(e.promoted_at));
     drop(decisions);
 
     let candidates = if params.include_candidates.unwrap_or(false) {

@@ -76,6 +76,7 @@ fn build_router(state: AppState, dashboard_dir: Option<&std::path::Path>) -> Rou
         .merge(routes::review_routes())
         .merge(routes::status_routes())
         .merge(routes::dashboard_api_routes())
+        .merge(routes::bind_routes())
         .with_state(state);
 
     if let Some(dir) = dashboard_dir {

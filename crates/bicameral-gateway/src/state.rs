@@ -4,7 +4,7 @@ use bicameral_api::candidate::{Decision, DecisionCandidate};
 use bicameral_api::event_store::{
     EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateHealth, SubstrateKind,
 };
-use bicameral_api::evidence::SourceEvidence;
+use bicameral_api::evidence::{BindingEvidence, SourceEvidence};
 use bicameral_api::review::ReviewState;
 use bicameral_api::source::{Source as SourceRecord, SourceSnapshot as SnapshotRecord};
 use bicameral_audit::AuditStore;
@@ -81,6 +81,8 @@ pub struct AppState {
     pub sources: Arc<RwLock<HashMap<String, SourceRecord>>>,
     pub snapshots: Arc<RwLock<HashMap<String, SnapshotRecord>>>,
     pub evidence: Arc<RwLock<HashMap<Uuid, SourceEvidence>>>,
+    /// Binding evidence grouped by decision ID.
+    pub bindings: Arc<RwLock<HashMap<Uuid, Vec<BindingEvidence>>>>,
     pub event_store: Arc<GatewayEventStore>,
     pub audit: Arc<RwLock<AuditStore>>,
 }
@@ -94,6 +96,7 @@ impl AppState {
             sources: Arc::new(RwLock::new(HashMap::new())),
             snapshots: Arc::new(RwLock::new(HashMap::new())),
             evidence: Arc::new(RwLock::new(HashMap::new())),
+            bindings: Arc::new(RwLock::new(HashMap::new())),
             event_store: Arc::new(GatewayEventStore::new()),
             audit: Arc::new(RwLock::new(audit)),
         }

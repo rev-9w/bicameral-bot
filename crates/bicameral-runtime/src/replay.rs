@@ -7,8 +7,10 @@
 
 use bicameral_api::candidate::{CandidateState, Decision, DecisionCandidate, ReviewLifecycleState};
 use bicameral_api::dashboard::SignoffState;
-use bicameral_api::event_store::{EventStoreAdapter, EventStoreError, EventType, IngestPayload};
-use bicameral_api::evidence::SourceEvidence;
+use bicameral_api::event_store::{
+    BindToCodePayload, EventStoreAdapter, EventStoreError, EventType, IngestPayload,
+};
+use bicameral_api::evidence::{BindingEvidence, SourceEvidence};
 use bicameral_api::source::{Source, SourceSnapshot};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -21,6 +23,8 @@ pub struct ReplayedState {
     pub evidence: HashMap<Uuid, SourceEvidence>,
     pub candidates: HashMap<Uuid, DecisionCandidate>,
     pub decisions: HashMap<Uuid, Decision>,
+    /// Binding evidence keyed by decision id.
+    pub bindings: HashMap<Uuid, Vec<BindingEvidence>>,
 }
 
 /// Replay all events from an adapter and reconstruct materialized state.
@@ -55,6 +59,20 @@ pub fn replay_from_adapter(
                 state
                     .candidates
                     .insert(payload.candidate.id, payload.candidate);
+            }
+            EventType::BindToCode => {
+                let payload: BindToCodePayload =
+                    serde_json::from_value(entry.payload).map_err(|e| {
+                        EventStoreError::Serialization {
+                            reason: format!("failed to deserialize BindToCodePayload: {e}"),
+                        }
+                    })?;
+
+                state
+                    .bindings
+                    .entry(payload.decision_id)
+                    .or_default()
+                    .push(payload.binding);
             }
             EventType::AcceptCandidate => {
                 let candidate_id: Uuid = entry
@@ -309,6 +327,93 @@ mod tests {
         assert_eq!(state.sources.len(), 1);
         assert_eq!(state.snapshots.len(), 1);
         assert_eq!(state.evidence.len(), 1);
+    }
+
+    #[test]
+    fn replay_reconstructs_bind_to_code_events() {
+        use bicameral_api::evidence::{BindingConfidence, BindingEvidence, BindingType};
+
+        let adapter = MemoryAdapter::new();
+        adapter
+            .append(make_ingest_entry("jira://PROJ-1", true))
+            .unwrap();
+
+        let decision_id = uuid::Uuid::new_v4();
+        let mut binding = BindingEvidence::new(
+            decision_id,
+            BindingType::CodeRegion,
+            "src.rs:1-5".to_string(),
+            BindingConfidence::High,
+        );
+        binding.graph_snapshot_id = Some("gs-abc123".to_string());
+
+        let bind_payload = BindToCodePayload {
+            decision_id,
+            binding: binding.clone(),
+            graph_snapshot_id: "gs-abc123".to_string(),
+            validated_sha: "abc123def".to_string(),
+            evidence_state: bicameral_api::evidence::GraphEvidenceState::Verified,
+            content_hash: Some("sha256:content".to_string()),
+            line_start: Some(1),
+            line_end: Some(5),
+        };
+
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::BindToCode,
+                serde_json::to_value(&bind_payload).unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        assert_eq!(state.candidates.len(), 1);
+        assert_eq!(state.bindings.len(), 1);
+        let decision_bindings = state.bindings.get(&decision_id).unwrap();
+        assert_eq!(decision_bindings.len(), 1);
+        assert_eq!(decision_bindings[0].target, "src.rs:1-5");
+        assert_eq!(
+            decision_bindings[0].graph_snapshot_id.as_deref(),
+            Some("gs-abc123")
+        );
+    }
+
+    #[test]
+    fn replay_groups_multiple_bindings_per_decision() {
+        use bicameral_api::evidence::{BindingConfidence, BindingEvidence, BindingType};
+
+        let adapter = MemoryAdapter::new();
+        let decision_id = uuid::Uuid::new_v4();
+
+        for target in &["src/a.rs:1-10", "src/b.rs:5-20"] {
+            let binding = BindingEvidence::new(
+                decision_id,
+                BindingType::CodeRegion,
+                target.to_string(),
+                BindingConfidence::High,
+            );
+            let payload = BindToCodePayload {
+                decision_id,
+                binding,
+                graph_snapshot_id: "gs-abc".to_string(),
+                validated_sha: "abc123".to_string(),
+                evidence_state: bicameral_api::evidence::GraphEvidenceState::Verified,
+                content_hash: None,
+                line_start: None,
+                line_end: None,
+            };
+            adapter
+                .append(EventStoreEntry::new(
+                    EventType::BindToCode,
+                    serde_json::to_value(&payload).unwrap(),
+                    "test".to_string(),
+                ))
+                .unwrap();
+        }
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let bindings = state.bindings.get(&decision_id).unwrap();
+        assert_eq!(bindings.len(), 2);
     }
 
     // ── Lifecycle replay tests ──────────────────────────────────

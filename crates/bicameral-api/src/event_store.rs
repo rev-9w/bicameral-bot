@@ -119,6 +119,26 @@ pub struct IngestPayload {
     pub candidate: crate::candidate::DecisionCandidate,
 }
 
+/// Payload for a `BindToCode` event — verified file/range binding evidence.
+///
+/// Only verified `GraphEvidenceState` may produce a materialized binding.
+/// The payload preserves the snapshot identity used during validation so
+/// replay and audit can detect stale or mismatched evidence.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BindToCodePayload {
+    pub decision_id: uuid::Uuid,
+    pub binding: crate::evidence::BindingEvidence,
+    pub graph_snapshot_id: String,
+    pub validated_sha: String,
+    pub evidence_state: crate::evidence::GraphEvidenceState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line_start: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line_end: Option<u32>,
+}
+
 /// Typed reason for rejecting an ingest request at the governance gate.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IngestRejection {

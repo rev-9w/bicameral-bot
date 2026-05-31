@@ -6,9 +6,10 @@
 //! relying on in-memory state.
 
 use bicameral_api::candidate::{CandidateState, Decision, DecisionCandidate, ReviewLifecycleState};
-use bicameral_api::dashboard::SignoffState;
+use bicameral_api::dashboard::{ComplianceState, SignoffState};
 use bicameral_api::event_store::{
-    BindToCodePayload, EventStoreAdapter, EventStoreError, EventType, IngestPayload,
+    BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventStoreError, EventType,
+    IngestPayload,
 };
 use bicameral_api::evidence::{BindingEvidence, SourceEvidence};
 use bicameral_api::source::{Source, SourceSnapshot};
@@ -25,6 +26,7 @@ pub struct ReplayedState {
     pub decisions: HashMap<Uuid, Decision>,
     /// Binding evidence keyed by decision id.
     pub bindings: HashMap<Uuid, Vec<BindingEvidence>>,
+    pub events: Vec<EventStoreEntry>,
 }
 
 /// Replay all events from an adapter and reconstruct materialized state.
@@ -35,6 +37,7 @@ pub fn replay_from_adapter(
     let mut state = ReplayedState::default();
 
     for entry in entries {
+        state.events.push(entry.clone());
         match entry.event_type {
             EventType::Ingest => {
                 let payload: IngestPayload =
@@ -97,9 +100,9 @@ pub fn replay_from_adapter(
                     candidate.review_state = ReviewLifecycleState::NeedsSignoffReview;
 
                     let decision = Decision::from_candidate(candidate, entry.actor.clone());
-                    // Overwrite the generated id with the one persisted in the event.
                     let mut decision = decision;
                     decision.id = decision_id;
+                    decision.compliance_state = ComplianceState::Ungrounded;
                     state.decisions.insert(decision_id, decision);
                 }
             }
@@ -163,9 +166,7 @@ pub fn replay_from_adapter(
                     decision.review_state = ReviewLifecycleState::Materialized;
                 }
             }
-            _ => {
-                // Legacy or unhandled event types — skip during replay.
-            }
+            _ => {}
         }
     }
 

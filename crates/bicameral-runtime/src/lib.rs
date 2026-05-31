@@ -10,9 +10,11 @@
 pub mod daemon;
 pub mod event_store_adapters;
 pub mod governance;
+pub mod grounding;
 pub mod replay;
 pub mod service;
 
 pub use daemon::{DaemonConfig, DaemonExit};
 pub use governance::GovernanceEngine;
+pub use grounding::{FileInspector, GroundingError, SnapshotResolver};
 pub use replay::{replay_from_adapter, ReplayedState};

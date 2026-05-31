@@ -23,6 +23,9 @@ pub use event_store::{
     EventStoreAdapter, EventStoreEntry, EventStoreError, IngestPayload, IngestRejection,
     IngestRejectionReason, SubstrateKind,
 };
-pub use evidence::{BindingEvidence, GraphEvidenceState, SourceEvidence};
+pub use evidence::{
+    BindingEvidence, FileInspectionResult, GraphEvidenceState, GraphSnapshot, IndexSource,
+    SourceEvidence,
+};
 pub use governance::{GovernancePolicy, GovernanceResult, GovernanceVerdict};
 pub use review::{ReviewCommand, ReviewCommandKind, ReviewState};

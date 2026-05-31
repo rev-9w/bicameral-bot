@@ -5,7 +5,8 @@
 //! collections. This ensures restart/replay reconstructs candidates without
 //! relying on in-memory state.
 
-use bicameral_api::candidate::DecisionCandidate;
+use bicameral_api::candidate::{CandidateState, Decision, DecisionCandidate, ReviewLifecycleState};
+use bicameral_api::dashboard::SignoffState;
 use bicameral_api::event_store::{
     BindToCodePayload, EventStoreAdapter, EventStoreError, EventType, IngestPayload,
 };
@@ -21,7 +22,8 @@ pub struct ReplayedState {
     pub snapshots: HashMap<String, SourceSnapshot>,
     pub evidence: HashMap<Uuid, SourceEvidence>,
     pub candidates: HashMap<Uuid, DecisionCandidate>,
-    /// Binding evidence keyed by binding id, grouped by decision id.
+    pub decisions: HashMap<Uuid, Decision>,
+    /// Binding evidence keyed by decision id.
     pub bindings: HashMap<Uuid, Vec<BindingEvidence>>,
 }
 
@@ -72,9 +74,97 @@ pub fn replay_from_adapter(
                     .or_default()
                     .push(payload.binding);
             }
+            EventType::AcceptCandidate => {
+                let candidate_id: Uuid = entry
+                    .payload
+                    .get("candidate_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| Uuid::parse_str(s).ok())
+                    .ok_or_else(|| EventStoreError::Serialization {
+                        reason: "AcceptCandidate missing candidate_id".to_string(),
+                    })?;
+                let decision_id: Uuid = entry
+                    .payload
+                    .get("decision_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| Uuid::parse_str(s).ok())
+                    .ok_or_else(|| EventStoreError::Serialization {
+                        reason: "AcceptCandidate missing decision_id".to_string(),
+                    })?;
+
+                if let Some(candidate) = state.candidates.get_mut(&candidate_id) {
+                    candidate.candidate_state = CandidateState::Promoted;
+                    candidate.review_state = ReviewLifecycleState::NeedsSignoffReview;
+
+                    let decision = Decision::from_candidate(candidate, entry.actor.clone());
+                    // Overwrite the generated id with the one persisted in the event.
+                    let mut decision = decision;
+                    decision.id = decision_id;
+                    state.decisions.insert(decision_id, decision);
+                }
+            }
+            EventType::RejectCandidate => {
+                let candidate_id: Uuid = entry
+                    .payload
+                    .get("candidate_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| Uuid::parse_str(s).ok())
+                    .ok_or_else(|| EventStoreError::Serialization {
+                        reason: "RejectCandidate missing candidate_id".to_string(),
+                    })?;
+
+                if let Some(candidate) = state.candidates.get_mut(&candidate_id) {
+                    candidate.candidate_state = CandidateState::Rejected;
+                    candidate.review_state = ReviewLifecycleState::Materialized;
+                }
+            }
+            EventType::ApproveSignoff => {
+                let decision_id: Uuid = entry
+                    .payload
+                    .get("decision_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| Uuid::parse_str(s).ok())
+                    .ok_or_else(|| EventStoreError::Serialization {
+                        reason: "ApproveSignoff missing decision_id".to_string(),
+                    })?;
+
+                if let Some(decision) = state.decisions.get_mut(&decision_id) {
+                    decision.signoff_state = SignoffState::Approved;
+                    decision.review_state = ReviewLifecycleState::ReadyToMaterialize;
+                }
+            }
+            EventType::RejectSignoff => {
+                let decision_id: Uuid = entry
+                    .payload
+                    .get("decision_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| Uuid::parse_str(s).ok())
+                    .ok_or_else(|| EventStoreError::Serialization {
+                        reason: "RejectSignoff missing decision_id".to_string(),
+                    })?;
+
+                if let Some(decision) = state.decisions.get_mut(&decision_id) {
+                    decision.signoff_state = SignoffState::Rejected;
+                    decision.review_state = ReviewLifecycleState::Materialized;
+                }
+            }
+            EventType::SupersedeDecision => {
+                let decision_id: Uuid = entry
+                    .payload
+                    .get("decision_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| Uuid::parse_str(s).ok())
+                    .ok_or_else(|| EventStoreError::Serialization {
+                        reason: "SupersedeDecision missing decision_id".to_string(),
+                    })?;
+
+                if let Some(decision) = state.decisions.get_mut(&decision_id) {
+                    decision.signoff_state = SignoffState::Superseded;
+                    decision.review_state = ReviewLifecycleState::Materialized;
+                }
+            }
             _ => {
-                // Other event types (AcceptCandidate, RejectCandidate, etc.)
-                // are out of scope for this slice.
+                // Legacy or unhandled event types — skip during replay.
             }
         }
     }
@@ -324,5 +414,223 @@ mod tests {
         let state = replay_from_adapter(&adapter).unwrap();
         let bindings = state.bindings.get(&decision_id).unwrap();
         assert_eq!(bindings.len(), 2);
+    }
+
+    // ── Lifecycle replay tests ──────────────────────────────────
+
+    /// Helper: ingest a candidate and return its UUID.
+    fn ingest_and_get_id(adapter: &MemoryAdapter, source_uri: &str) -> Uuid {
+        let entry = make_ingest_entry(source_uri, true);
+        let payload: IngestPayload = serde_json::from_value(entry.payload.clone()).unwrap();
+        let id = payload.candidate.id;
+        adapter.append(entry).unwrap();
+        id
+    }
+
+    /// Helper: emit an AcceptCandidate event and return the generated decision id.
+    fn emit_accept(adapter: &MemoryAdapter, candidate_id: Uuid) -> Uuid {
+        let decision_id = Uuid::new_v4();
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::AcceptCandidate,
+                serde_json::json!({
+                    "candidate_id": candidate_id.to_string(),
+                    "decision_id": decision_id.to_string(),
+                }),
+                "test".to_string(),
+            ))
+            .unwrap();
+        decision_id
+    }
+
+    #[test]
+    fn replay_accept_candidate_creates_decision_proposed() {
+        let adapter = MemoryAdapter::new();
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-10");
+        let dec_id = emit_accept(&adapter, cand_id);
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        assert_eq!(state.decisions.len(), 1);
+        let decision = state.decisions.get(&dec_id).unwrap();
+        assert_eq!(decision.signoff_state, SignoffState::Proposed);
+        assert_eq!(decision.candidate_id, cand_id);
+
+        let candidate = state.candidates.get(&cand_id).unwrap();
+        assert_eq!(candidate.candidate_state, CandidateState::Promoted);
+    }
+
+    #[test]
+    fn replay_approve_signoff_transitions_to_approved() {
+        let adapter = MemoryAdapter::new();
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-11");
+        let dec_id = emit_accept(&adapter, cand_id);
+
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::ApproveSignoff,
+                serde_json::json!({ "decision_id": dec_id.to_string() }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let decision = state.decisions.get(&dec_id).unwrap();
+        assert_eq!(decision.signoff_state, SignoffState::Approved);
+        assert_eq!(
+            decision.review_state,
+            ReviewLifecycleState::ReadyToMaterialize
+        );
+    }
+
+    #[test]
+    fn replay_reject_candidate_marks_rejected() {
+        let adapter = MemoryAdapter::new();
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-12");
+
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::RejectCandidate,
+                serde_json::json!({ "candidate_id": cand_id.to_string() }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        assert!(state.decisions.is_empty());
+        let candidate = state.candidates.get(&cand_id).unwrap();
+        assert_eq!(candidate.candidate_state, CandidateState::Rejected);
+        assert_eq!(candidate.review_state, ReviewLifecycleState::Materialized);
+    }
+
+    #[test]
+    fn replay_reject_signoff_marks_rejected() {
+        let adapter = MemoryAdapter::new();
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-13");
+        let dec_id = emit_accept(&adapter, cand_id);
+
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::RejectSignoff,
+                serde_json::json!({ "decision_id": dec_id.to_string() }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let decision = state.decisions.get(&dec_id).unwrap();
+        assert_eq!(decision.signoff_state, SignoffState::Rejected);
+        assert_eq!(decision.review_state, ReviewLifecycleState::Materialized);
+    }
+
+    #[test]
+    fn replay_supersede_decision_marks_superseded() {
+        let adapter = MemoryAdapter::new();
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-14");
+        let dec_id = emit_accept(&adapter, cand_id);
+
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::SupersedeDecision,
+                serde_json::json!({ "decision_id": dec_id.to_string() }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let decision = state.decisions.get(&dec_id).unwrap();
+        assert_eq!(decision.signoff_state, SignoffState::Superseded);
+        assert_eq!(decision.review_state, ReviewLifecycleState::Materialized);
+    }
+
+    #[test]
+    fn replay_full_lifecycle_sequence() {
+        let adapter = MemoryAdapter::new();
+
+        // Ingest two candidates
+        let cand_a = ingest_and_get_id(&adapter, "jira://A");
+        let cand_b = ingest_and_get_id(&adapter, "jira://B");
+
+        // Accept both
+        let dec_a = emit_accept(&adapter, cand_a);
+        let dec_b = emit_accept(&adapter, cand_b);
+
+        // Approve A, reject B's signoff
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::ApproveSignoff,
+                serde_json::json!({ "decision_id": dec_a.to_string() }),
+                "test".to_string(),
+            ))
+            .unwrap();
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::RejectSignoff,
+                serde_json::json!({ "decision_id": dec_b.to_string() }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        // Supersede A
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::SupersedeDecision,
+                serde_json::json!({ "decision_id": dec_a.to_string() }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        assert_eq!(state.decisions.len(), 2);
+
+        let da = state.decisions.get(&dec_a).unwrap();
+        assert_eq!(da.signoff_state, SignoffState::Superseded);
+
+        let db = state.decisions.get(&dec_b).unwrap();
+        assert_eq!(db.signoff_state, SignoffState::Rejected);
+
+        // Both candidates should be promoted
+        assert_eq!(
+            state.candidates.get(&cand_a).unwrap().candidate_state,
+            CandidateState::Promoted
+        );
+        assert_eq!(
+            state.candidates.get(&cand_b).unwrap().candidate_state,
+            CandidateState::Promoted
+        );
+    }
+
+    #[test]
+    fn replay_lifecycle_is_substrate_neutral() {
+        use crate::event_store_adapters::GitAdapter;
+
+        let dir = tempfile::tempdir().unwrap();
+        let git = GitAdapter::new(dir.path());
+
+        let entry = make_ingest_entry("github://pr-200", true);
+        let payload: IngestPayload = serde_json::from_value(entry.payload.clone()).unwrap();
+        let cand_id = payload.candidate.id;
+        git.append(entry).unwrap();
+
+        let dec_id = Uuid::new_v4();
+        git.append(EventStoreEntry::new(
+            EventType::AcceptCandidate,
+            serde_json::json!({
+                "candidate_id": cand_id.to_string(),
+                "decision_id": dec_id.to_string(),
+            }),
+            "test".to_string(),
+        ))
+        .unwrap();
+        git.append(EventStoreEntry::new(
+            EventType::ApproveSignoff,
+            serde_json::json!({ "decision_id": dec_id.to_string() }),
+            "test".to_string(),
+        ))
+        .unwrap();
+
+        let state = replay_from_adapter(&git).unwrap();
+        assert_eq!(state.decisions.len(), 1);
+        let d = state.decisions.get(&dec_id).unwrap();
+        assert_eq!(d.signoff_state, SignoffState::Approved);
     }
 }

@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "78f0900c4d2ac19d3fec9b85a9313fc4ce1d498e",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "CONTEXT.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-contract.md",
+    "blueprints/factory-attestation.md",
+    "charters/feature-agent.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Factory setup and Devin-first workflow guidance for factory run.",
+      "sha256": "ec144df586c5a13ddba7d2f44101c31c592dbc22679e6c9a6d20e9c2429d58c1"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "PAMA contribution procedure and PR checklist for factory-governed work.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "CONTEXT.md": {
+      "source": "agent-declared",
+      "reason": "Domain vocabulary separation (PAMA, Factory, Bicameral) for spec authoring.",
+      "sha256": "f8b93a68402d21e390ebabf6c54c47b39be46c52296a56148a0655e10013482f"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical playbook governing this factory run.",
+      "sha256": "9c0d86e678d1f595b7553c3fb6ca57cd2937df97660a5a10e26fa965b9a6dc39"
+    },
+    "blueprints/factory-run-contract.md": {
+      "source": "agent-declared",
+      "reason": "Run contract defining validation, PR, and ephemeral artifact rules.",
+      "sha256": "b8895f9814548802f71151e45e2a64abf3b1d391f31e63b2ed58e3edb23b5c28"
+    },
+    "blueprints/factory-attestation.md": {
+      "source": "agent-declared",
+      "reason": "Attestation gate requirements and validation procedure.",
+      "sha256": "5daf259c8390f5e99547ae2ef6ff9e6f4783b5a54afb9d5588560d8ff98a534a"
+    },
+    "charters/feature-agent.md": {
+      "source": "agent-declared",
+      "reason": "Feature agent authority boundary for implementation work.",
+      "sha256": "4fdc061d5ad30aa18951598df592eb4a6bf6964600bc3a981972dc8087331fcc"
+    }
+  },
+  "task": "RFQ: Revise MCP integration scope — local daemon is default path, SurrealDB/grounding requirement gap (issue #20). Output is spec/design documents, not runtime implementation.",
+  "audit_strength": "agent-declared",
+  "attested_by": "Devin (Bicameral Factory Run playbook)",
+  "timestamp": "2026-05-31T02:10:06.782Z",
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "No local setup divergence. Factory context loaded from fresh clone at main (78f0900)."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "checks_run": [
+      "git status --short",
+      "cargo build --workspace --locked (pre-existing failure on main: clap_lex edition2024)"
+    ],
+    "checks_passed": false,
+    "factory_artifacts_in_diff": false,
+    "notes": "Docs-only change. cargo build fails on main with same error (clap_lex 1.1.0 requires edition2024, Rust 1.83.0 does not support it). No Rust code changed in this PR. No factory scratch artifacts in product diff."
+  },
+  "notes": "Factory context was loaded and followed during spec authoring. Playbook: Bicameral Factory Run. No factory scratch artifacts committed. Pre-existing build failure documented."
+}

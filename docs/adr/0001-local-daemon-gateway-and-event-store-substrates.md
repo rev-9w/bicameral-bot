@@ -108,27 +108,60 @@ A substrate does not have to store all objects as separate files. It must store 
 
 Use git when the workspace wants boring, predictable, text-in-repo review.
 
+The canonical filesystem format is event-first. Accepted governance events are
+the durable authority. Human-readable materialized files may exist for review
+ergonomics, but replay must be able to reconstruct the same Ledger state from
+the accepted event files plus referenced canonical blobs.
+
 Minimum layout:
 
 ```text
 .bicameral/
-  decisions/
-    DEC-0001.yaml
   events/
     2026-05-27T180000Z-accept-candidate.yaml
+  decisions/
+    DEC-0001.yaml
   bindings/
     DEC-0001.yaml
+  sources/
+    <source-id>/
+      snapshots/
+        sha256-<source-snapshot-addr>.json
+      evidence/
+        <evidence-id>.yaml
   policy/
     governance.yaml
 ```
 
 The exact layout can evolve, but git-backed materialization must preserve these rules:
 
+- accepted event files under `.bicameral/events/` are the canonical replay log;
 - canonical state is reviewable text;
+- `decisions/` and `bindings/` are reviewable materializations of accepted
+  events and must remain replay-compatible with the event log;
+- `sources/` stores retained `SourceSnapshot` bodies and `SourceEvidence`
+  pointers when the selected substrate owns retained source evidence;
 - accepted events are replayable without the local cache;
 - branch-local proposals stay reviewable in ordinary PR workflow;
 - CI/merge enforcement is only claimed when the repository actually has that boundary;
 - mods, connectors, and agents never write `.bicameral/decisions/*.yaml` directly.
+
+### Source and graph artifact storage
+
+`SourceSnapshot` content is canonical when Bicameral retains it as cited
+evidence. In the git-backed substrate, retained source snapshot bodies should be
+stored under `.bicameral/sources/` using content-addressed filenames, and events
+should reference them by `snapshot_addr`/`snapshot_ref`. A source folder is
+therefore appropriate because source evidence is part of the audit trail for
+Decisions, bindings, and governance results.
+
+`GraphSnapshot` is different. The full code graph index is a daemon-owned
+rebuildable cache keyed by `graph_snapshot_id`, `repo_id`, `commit_sha`, and
+`index_version`. Do not create a canonical `.bicameral/graphsnapshots/` folder
+for parsed symbols, edges, or index internals. Accepted events may store graph
+snapshot identity, validation metadata, and reviewed `BindingEvidence`, but the
+graph index itself belongs in local cache storage or hosted graph
+infrastructure.
 
 ## Google Drive-Backed Event Store
 

@@ -98,8 +98,8 @@ struct IngestGovernanceResult {
     candidate_id: String,
     action: String,
     reason: String,
-    review_state: String,
-    candidate_state: String,
+    review_state: ReviewLifecycleState,
+    candidate_state: CandidateState,
 }
 
 async fn ingest_candidate(
@@ -217,8 +217,8 @@ async fn ingest_candidate(
             candidate_id: cand_id.to_string(),
             action: "accepted_as_candidate".to_string(),
             reason: "Schema valid, evidence recorded".to_string(),
-            review_state: "proposed".to_string(),
-            candidate_state: "proposed".to_string(),
+            review_state: ReviewLifecycleState::Proposed,
+            candidate_state: CandidateState::Proposed,
         }],
     };
 
@@ -350,7 +350,6 @@ pub fn dashboard_api_routes() -> Router<AppState> {
 /// wrappers. Now also includes source evidence refs when available.
 async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<IngestionGateItem>> {
     let candidates = state.candidates.read().await;
-    let reviews = state.reviews.read().await;
     let stored_sources = state.sources.read().await;
     let stored_snapshots = state.snapshots.read().await;
 
@@ -396,9 +395,7 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
             let previews: Vec<CandidatePreview> = cands
                 .iter()
                 .map(|c| {
-                    let review_state = reviews
-                        .get(&c.id)
-                        .map(|r| format!("{:?}", r.status).to_lowercase());
+                    let review_state = Some(c.review_state);
                     let confidence: Option<f64> = match c.extraction_confidence {
                         bicameral_api::candidate::ExtractionConfidence::Low => Some(0.3),
                         bicameral_api::candidate::ExtractionConfidence::Medium => Some(0.6),
@@ -438,7 +435,6 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
 async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerReviewItem>> {
     let candidates = state.candidates.read().await;
     let decisions = state.decisions.read().await;
-    let reviews = state.reviews.read().await;
 
     let mut items: Vec<LedgerReviewItem> = Vec::new();
 
@@ -451,6 +447,7 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
             parent_id: None,
             signoff: d.signoff_state,
             compliance: d.compliance_state,
+            review_state: d.review_state,
             sources: Vec::new(),
             regions: None,
             conflicts_with: None,
@@ -464,10 +461,7 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
         if c.candidate_state == CandidateState::Promoted {
             continue; // already shown as decision
         }
-        let review_state = reviews
-            .get(&c.id)
-            .map(|r| format!("{:?}", r.status).to_lowercase())
-            .unwrap_or_else(|| "pending".to_string());
+        let review_state = c.review_state;
 
         items.push(LedgerReviewItem::Candidate(LedgerCandidate {
             id: c.id.to_string(),

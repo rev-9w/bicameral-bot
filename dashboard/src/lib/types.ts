@@ -33,7 +33,7 @@ export type DecisionCandidatePreview = {
   evidence_refs: string[];
   extraction_confidence?: number;
   conflict_hint?: boolean;
-  review_state?: string;
+  review_state?: ReviewLifecycleState;
 };
 
 export type IngestionGateItem = {
@@ -61,6 +61,26 @@ export type ComplianceState =
   | "drifted"
   | "pending"
   | "ungrounded";
+
+export type ReviewLifecycleState =
+  | "advisory"
+  | "proposed"
+  | "needs_signoff_review"
+  | "needs_grounding_review"
+  | "needs_compliance_review"
+  | "collision_pending"
+  | "stale_source_pending"
+  | "ready_to_materialize"
+  | "materialized";
+
+export type GraphEvidenceState =
+  | "verified"
+  | "not_found"
+  | "unknown_not_indexed"
+  | "unknown_stale"
+  | "ambiguous"
+  | "unsupported"
+  | "approximate_candidate";
 
 export type CandidateCommandKind =
   | "accept_candidate"
@@ -92,7 +112,7 @@ export type LedgerCandidate = {
   summary: string;
   feature_hint?: string;
   sources: SourceEvidenceItem[];
-  review_state: string;
+  review_state: ReviewLifecycleState;
   allowed_commands: CandidateCommandKind[];
 };
 
@@ -104,6 +124,7 @@ export type LedgerDecision = {
   parent_id?: string;
   signoff: SignoffState;
   compliance: ComplianceState;
+  review_state: ReviewLifecycleState;
   sources: SourceEvidenceItem[];
   regions?: CodeRegion[];
   conflicts_with?: string[];

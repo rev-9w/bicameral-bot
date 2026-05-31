@@ -20,6 +20,6 @@ pub use candidate::{
     ReviewLifecycleState,
 };
 pub use event_store::{EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateKind};
-pub use evidence::{BindingEvidence, SourceEvidence};
+pub use evidence::{BindingEvidence, GraphEvidenceState, SourceEvidence};
 pub use governance::{GovernancePolicy, GovernanceResult, GovernanceVerdict};
 pub use review::{ReviewCommand, ReviewCommandKind, ReviewState};

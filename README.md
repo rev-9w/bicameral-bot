@@ -128,7 +128,7 @@ A good skill should ask the EM questions like:
 2. What signal do you want: decision candidate, dependency risk, scope creep, grounding hint, compliance concern, or reviewer routing?
 3. Which owner lens applies: PM, EM, Dev, security, platform, shared?
 4. Which review is required before authority changes?
-5. Can this ever auto-ratify, or is it advisory-only?
+5. Can this ever auto-approve, or is it advisory-only?
 6. Which source evidence must be preserved?
 7. Which confidence surfaces apply: extraction, binding, compliance?
 8. What should happen in git-backed workspaces?

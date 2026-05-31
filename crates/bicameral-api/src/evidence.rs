@@ -111,3 +111,84 @@ pub enum BindingConfidence {
     Medium,
     High,
 }
+
+/// Graph evidence state from ADR-0010 §Evidence States.
+///
+/// Distinguishes evidence state from ranking confidence. Only `Verified` graph
+/// claims may materialize bindings, support compliance conclusions, or produce
+/// blocking governance results.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphEvidenceState {
+    /// Proven against the requested snapshot.
+    Verified,
+    /// The relevant snapshot and required files were inspected; symbol/edge absent.
+    NotFound,
+    /// Required files or neighborhoods have not been parsed or resolved.
+    UnknownNotIndexed,
+    /// Available index data does not match the requested snapshot, parser version, or index version.
+    UnknownStale,
+    /// Multiple occurrences match; API cannot select one without more caller input.
+    Ambiguous,
+    /// Language, file type, generated artifact, or resolver behavior is outside supported exact validation.
+    Unsupported,
+    /// Search or ranking found a possible match, but it is not verified graph evidence.
+    ApproximateCandidate,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn graph_evidence_state_serializes_to_snake_case() {
+        let cases = vec![
+            (GraphEvidenceState::Verified, "\"verified\""),
+            (GraphEvidenceState::NotFound, "\"not_found\""),
+            (
+                GraphEvidenceState::UnknownNotIndexed,
+                "\"unknown_not_indexed\"",
+            ),
+            (GraphEvidenceState::UnknownStale, "\"unknown_stale\""),
+            (GraphEvidenceState::Ambiguous, "\"ambiguous\""),
+            (GraphEvidenceState::Unsupported, "\"unsupported\""),
+            (
+                GraphEvidenceState::ApproximateCandidate,
+                "\"approximate_candidate\"",
+            ),
+        ];
+        for (variant, expected) in cases {
+            assert_eq!(serde_json::to_string(&variant).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn graph_evidence_state_deserializes_from_snake_case() {
+        let cases = vec![
+            ("\"verified\"", GraphEvidenceState::Verified),
+            ("\"not_found\"", GraphEvidenceState::NotFound),
+            (
+                "\"unknown_not_indexed\"",
+                GraphEvidenceState::UnknownNotIndexed,
+            ),
+            ("\"unknown_stale\"", GraphEvidenceState::UnknownStale),
+            ("\"ambiguous\"", GraphEvidenceState::Ambiguous),
+            ("\"unsupported\"", GraphEvidenceState::Unsupported),
+            (
+                "\"approximate_candidate\"",
+                GraphEvidenceState::ApproximateCandidate,
+            ),
+        ];
+        for (json, expected) in cases {
+            assert_eq!(
+                serde_json::from_str::<GraphEvidenceState>(json).unwrap(),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn graph_evidence_state_rejects_unknown_variant() {
+        assert!(serde_json::from_str::<GraphEvidenceState>("\"ratified\"").is_err());
+    }
+}

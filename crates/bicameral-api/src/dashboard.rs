@@ -4,6 +4,7 @@
 //! TypeScript definitions. The gateway serves these as JSON from
 //! `/api/v1/dashboard/*` endpoints.
 
+use crate::candidate::ReviewLifecycleState;
 use crate::source::{Source, SourceEvidenceRef, SourceFreshness, SourceSnapshot};
 use serde::{Deserialize, Serialize};
 
@@ -35,7 +36,7 @@ pub struct CandidatePreview {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conflict_hint: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub review_state: Option<String>,
+    pub review_state: Option<ReviewLifecycleState>,
 }
 
 // ── Ledger View ──────────────────────────────────────────────────
@@ -58,6 +59,7 @@ pub struct LedgerDecision {
     pub parent_id: Option<String>,
     pub signoff: SignoffState,
     pub compliance: ComplianceState,
+    pub review_state: ReviewLifecycleState,
     pub sources: Vec<SourceEvidenceRef>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub regions: Option<Vec<CodeRegion>>,
@@ -76,7 +78,7 @@ pub struct LedgerCandidate {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feature_hint: Option<String>,
     pub sources: Vec<SourceEvidenceRef>,
-    pub review_state: String,
+    pub review_state: ReviewLifecycleState,
     pub allowed_commands: Vec<CandidateCommandKind>,
 }
 
@@ -149,4 +151,76 @@ pub struct DashboardReviewCommand {
     pub command: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signoff_state_serializes_to_snake_case() {
+        let cases = vec![
+            (SignoffState::Proposed, "\"proposed\""),
+            (SignoffState::Approved, "\"approved\""),
+            (SignoffState::Rejected, "\"rejected\""),
+            (SignoffState::CollisionPending, "\"collision_pending\""),
+            (SignoffState::Superseded, "\"superseded\""),
+        ];
+        for (variant, expected) in cases {
+            assert_eq!(serde_json::to_string(&variant).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn signoff_state_deserializes_from_snake_case() {
+        let cases = vec![
+            ("\"proposed\"", SignoffState::Proposed),
+            ("\"approved\"", SignoffState::Approved),
+            ("\"rejected\"", SignoffState::Rejected),
+            ("\"collision_pending\"", SignoffState::CollisionPending),
+            ("\"superseded\"", SignoffState::Superseded),
+        ];
+        for (json, expected) in cases {
+            assert_eq!(
+                serde_json::from_str::<SignoffState>(json).unwrap(),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn signoff_state_rejects_stale_ratified_variant() {
+        assert!(serde_json::from_str::<SignoffState>("\"ratified\"").is_err());
+    }
+
+    #[test]
+    fn compliance_state_serializes_to_snake_case() {
+        let cases = vec![
+            (ComplianceState::Reflected, "\"reflected\""),
+            (ComplianceState::Partial, "\"partial\""),
+            (ComplianceState::Drifted, "\"drifted\""),
+            (ComplianceState::Pending, "\"pending\""),
+            (ComplianceState::Ungrounded, "\"ungrounded\""),
+        ];
+        for (variant, expected) in cases {
+            assert_eq!(serde_json::to_string(&variant).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn compliance_state_deserializes_from_snake_case() {
+        let cases = vec![
+            ("\"reflected\"", ComplianceState::Reflected),
+            ("\"partial\"", ComplianceState::Partial),
+            ("\"drifted\"", ComplianceState::Drifted),
+            ("\"pending\"", ComplianceState::Pending),
+            ("\"ungrounded\"", ComplianceState::Ungrounded),
+        ];
+        for (json, expected) in cases {
+            assert_eq!(
+                serde_json::from_str::<ComplianceState>(json).unwrap(),
+                expected
+            );
+        }
+    }
 }

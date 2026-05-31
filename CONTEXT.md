@@ -33,6 +33,9 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `GovernanceResult`
 : Substrate-neutral outcome of governance or conflict analysis.
 
+`CollisionCheck`
+: Evaluation that compares a Decision against known evidence and active Decisions for contradictions. A clean result means no conflict is known within available evidence, not global proof that no conflict exists.
+
 `ModManifest`
 : Declarative configuration artifact for EM-safe evidence-producing mods.
 
@@ -83,6 +86,9 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `GraphEvidenceState`
 : Evidence state of a graph or symbol claim, such as verified, not found, unknown_not_indexed, unknown_stale, ambiguous, unsupported, or approximate candidate. Only verified graph claims can become BindingEvidence or support blocking governance results.
 
+`Known evidence`
+: Evidence available to Bicameral at a point in time, including reviewed source evidence, explicit conflict metadata, feature/scope hints, verified binding evidence, accepted hosted advisories, and drift/compliance evidence. Unknown evidence is not assumed clean.
+
 `Read/write path`
 : Review surfaces, MCP tools, integrations, and mods emit substrate-neutral commands/evidence; governance policy and event store adapters decide materialization.
 
@@ -102,4 +108,5 @@ Bicameral captures implementation-constraining decisions from product, code, and
 - `Source` is not immutable evidence; immutable evidence is cited through `SourceSnapshot` and `SourceEvidence`.
 - `Ledger View`, dashboards, SurrealDB, search indexes, and hosted graphs are not durable authority.
 - `Signoff` is not compliance, drift, or grounding status.
+- `No conflict` means no known unresolved conflict within available evidence, not global consistency across unseen branches, repos, future implementation, or unimplemented checks.
 - Frontend, CLI, MCP, connector, and mod surfaces must not create Decisions directly; they use `Promote`.

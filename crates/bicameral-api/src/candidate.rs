@@ -1,5 +1,10 @@
-//! Decision candidate types — proposed decisions awaiting human review.
+//! Decision candidate and promoted Decision types.
+//!
+//! `DecisionCandidate` is proposed; `Decision` is promoted via governance.
+//! The promotion path: candidate → accept_candidate → Decision(proposed)
+//! → approve_signoff → Decision(approved).
 
+use crate::dashboard::{ComplianceState, SignoffState};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -23,6 +28,10 @@ pub struct DecisionCandidate {
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
+    pub evidence_refs: Vec<Uuid>,
+    pub candidate_state: CandidateState,
+    pub review_state: ReviewLifecycleState,
+    #[serde(default)]
     pub metadata: serde_json::Value,
 }
 
@@ -38,9 +47,77 @@ impl DecisionCandidate {
             extracted_at: Utc::now(),
             extracted_by: String::from("unknown"),
             tags: Vec::new(),
+            evidence_refs: Vec::new(),
+            candidate_state: CandidateState::Proposed,
+            review_state: ReviewLifecycleState::Proposed,
             metadata: serde_json::Value::Null,
         }
     }
+}
+
+/// A promoted Decision in the ledger — materialized from a candidate via
+/// governance acceptance.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Decision {
+    pub id: Uuid,
+    pub candidate_id: Uuid,
+    pub title: String,
+    pub body: String,
+    pub level: DecisionLevel,
+    pub signoff_state: SignoffState,
+    pub compliance_state: ComplianceState,
+    pub review_state: ReviewLifecycleState,
+    #[serde(default)]
+    pub evidence_refs: Vec<Uuid>,
+    #[serde(default)]
+    pub source_id: Option<String>,
+    pub promoted_at: DateTime<Utc>,
+    pub promoted_by: String,
+}
+
+impl Decision {
+    pub fn from_candidate(candidate: &DecisionCandidate, promoted_by: String) -> Self {
+        Self {
+            id: Uuid::new_v4(),
+            candidate_id: candidate.id,
+            title: candidate.title.clone(),
+            body: candidate.description.clone(),
+            level: candidate.level,
+            signoff_state: SignoffState::Proposed,
+            compliance_state: ComplianceState::Ungrounded,
+            review_state: ReviewLifecycleState::Proposed,
+            evidence_refs: candidate.evidence_refs.clone(),
+            source_id: Some(candidate.source.clone()),
+            promoted_at: Utc::now(),
+            promoted_by,
+        }
+    }
+}
+
+/// Candidate lifecycle state (spec §2.2 candidate_state).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CandidateState {
+    Proposed,
+    Rejected,
+    Promoted,
+}
+
+/// Review lifecycle state from MCP v0.2 spec §2.2.
+///
+/// Tracks where a candidate or decision is in the governance pipeline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewLifecycleState {
+    Advisory,
+    Proposed,
+    NeedsSignoffReview,
+    NeedsGroundingReview,
+    NeedsComplianceReview,
+    CollisionPending,
+    StaleSourcePending,
+    ReadyToMaterialize,
+    Materialized,
 }
 
 /// Decision tier classification.

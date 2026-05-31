@@ -8,12 +8,17 @@
 //! See NOTICE and runtime/UPSTREAM-ZEROCLAW.md for attribution.
 
 pub mod candidate;
+pub mod dashboard;
 pub mod event_store;
 pub mod evidence;
 pub mod governance;
 pub mod review;
+pub mod source;
 
-pub use candidate::{DecisionCandidate, DecisionLevel, ExtractionConfidence};
+pub use candidate::{
+    CandidateState, Decision, DecisionCandidate, DecisionLevel, ExtractionConfidence,
+    ReviewLifecycleState,
+};
 pub use event_store::{EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateKind};
 pub use evidence::{BindingEvidence, SourceEvidence};
 pub use governance::{GovernancePolicy, GovernanceResult, GovernanceVerdict};

@@ -141,7 +141,8 @@ mod tests {
             "title": "Test decision",
             "description": "A test candidate",
             "level": "architecture",
-            "source": "test"
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
         });
         let req = Request::builder()
             .method("POST")
@@ -217,7 +218,8 @@ mod tests {
                 "title": "Test decision",
                 "description": "A test",
                 "level": "architecture",
-                "source": "test"
+                "source": "test",
+                "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
             });
             let req = Request::builder()
                 .method("POST")
@@ -271,6 +273,26 @@ mod tests {
             StatusCode::NOT_FOUND,
             "There must be no direct Decision creation endpoint"
         );
+    }
+
+    #[tokio::test]
+    async fn ingest_rejects_empty_evidence() {
+        let app = build_router(test_state(), None);
+        let body = serde_json::json!({
+            "title": "No evidence",
+            "description": "Should be rejected",
+            "level": "architecture",
+            "source": "test",
+            "evidence": []
+        });
+        let req = Request::builder()
+            .method("POST")
+            .uri("/api/v1/ingest")
+            .header("content-type", "application/json")
+            .body(Body::from(serde_json::to_string(&body).unwrap()))
+            .unwrap();
+        let resp = app.oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
     }
 
     #[tokio::test]

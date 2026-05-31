@@ -105,6 +105,36 @@ pub struct SubstrateHealth {
     pub warnings: Vec<String>,
 }
 
+/// Portable ingest event payload — the domain data recorded in an `Ingest` event.
+///
+/// Uses portable identifiers (source URI, snapshot content-address, evidence UUID)
+/// rather than substrate-specific paths. Each adapter decides how and where to
+/// materialize retained content.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IngestPayload {
+    pub source: crate::source::Source,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snapshot: Option<crate::source::SourceSnapshot>,
+    pub evidence: Vec<crate::evidence::SourceEvidence>,
+    pub candidate: crate::candidate::DecisionCandidate,
+}
+
+/// Typed reason for rejecting an ingest request at the governance gate.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IngestRejection {
+    pub reason: IngestRejectionReason,
+    pub message: String,
+}
+
+/// Why an ingest request was rejected before it could become a candidate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IngestRejectionReason {
+    EmptyEvidence,
+    InvalidPayload,
+    GovernanceRejected,
+}
+
 /// Errors from event-store operations.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum EventStoreError {

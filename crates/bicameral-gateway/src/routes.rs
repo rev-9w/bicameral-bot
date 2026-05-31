@@ -13,8 +13,10 @@ use bicameral_api::dashboard::{
     CandidateCommandKind, CandidatePreview, DashboardReviewCommand, DecisionCommandKind,
     IngestionGateItem, LedgerCandidate, LedgerDecision, LedgerReviewItem, SignoffState,
 };
-use bicameral_api::event_store::{EventStoreAdapter, EventStoreEntry, EventType};
-#[allow(unused_imports)]
+use bicameral_api::event_store::{
+    EventStoreAdapter, EventStoreEntry, EventType, IngestPayload, IngestRejection,
+    IngestRejectionReason,
+};
 use bicameral_api::evidence::SourceEvidence;
 use bicameral_api::review::{ReviewCommand, ReviewState, ReviewStatus};
 use bicameral_api::source::{Source, SourceFreshness, SourceSnapshot};
@@ -105,51 +107,50 @@ struct IngestGovernanceResult {
 async fn ingest_candidate(
     State(state): State<AppState>,
     Json(req): Json<IngestRequest>,
-) -> Result<(StatusCode, Json<IngestResponse>), StatusCode> {
+) -> Result<(StatusCode, Json<IngestResponse>), (StatusCode, Json<IngestRejection>)> {
+    // Gate: reject empty evidence with a typed governance reason.
+    if req.evidence.is_empty() {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::EmptyEvidence,
+                message: "At least one evidence item is required for ingest".to_string(),
+            }),
+        ));
+    }
+
     let source_uri = req.source.clone();
     let source_type = req
         .source_type
         .clone()
         .unwrap_or_else(|| "manual".to_string());
 
-    // 1. Record Source
+    // 1. Build Source (portable identifier — URI, not path)
     let source_record = Source {
         uri: source_uri.clone(),
         source_type: source_type.clone(),
         label: req.label.clone(),
     };
-    state
-        .sources
-        .write()
-        .await
-        .insert(source_uri.clone(), source_record);
 
-    // 2. Record SourceSnapshot if content provided
-    let mut snapshot_id: Option<String> = None;
-    if let Some(ref content) = req.snapshot_content {
+    // 2. Build SourceSnapshot if content provided (content-addressed)
+    let snapshot = req.snapshot_content.as_ref().map(|content| {
         let hash = sha256_hex(content);
         let snap_addr = format!("sha256:{}", hash);
-        let snap = SourceSnapshot {
-            snapshot_addr: snap_addr.clone(),
+        SourceSnapshot {
+            snapshot_addr: snap_addr,
             snapshot_ref: source_uri.clone(),
             captured_at: chrono::Utc::now(),
             content: Some(content.clone()),
             content_hash: Some(hash),
             capture_method: None,
-        };
-        state
-            .snapshots
-            .write()
-            .await
-            .insert(snap_addr.clone(), snap);
-        snapshot_id = Some(snap_addr);
-    }
+        }
+    });
+    let snapshot_addr = snapshot.as_ref().map(|s| s.snapshot_addr.clone());
 
-    // 3. Record SourceEvidence items
-    let mut evidence_ids: Vec<String> = Vec::new();
-    let mut evidence_uuids: Vec<Uuid> = Vec::new();
+    // 3. Build SourceEvidence items
+    let mut evidence_records: Vec<SourceEvidence> = Vec::new();
     for ev_item in &req.evidence {
-        let snap_id = snapshot_id
+        let snap_id = snapshot_addr
             .clone()
             .unwrap_or_else(|| format!("inline:{}", source_uri));
         let ev = SourceEvidence::new(
@@ -159,34 +160,70 @@ async fn ingest_candidate(
             ev_item.excerpt.clone(),
             ev_item.confidence,
         );
-        let ev_id = ev.id;
-        evidence_ids.push(ev_id.to_string());
-        evidence_uuids.push(ev_id);
-        state.evidence.write().await.insert(ev_id, ev);
+        evidence_records.push(ev);
     }
 
-    // 4. Create DecisionCandidate with evidence refs
+    // 4. Build DecisionCandidate with evidence refs
     let mut candidate =
         DecisionCandidate::new(req.title, req.description, req.level, req.source.clone());
     candidate.tags = req.tags;
-    candidate.evidence_refs = evidence_uuids;
+    candidate.evidence_refs = evidence_records.iter().map(|e| e.id).collect();
     let cand_id = candidate.id;
 
-    // 5. Emit ingest event to event store
-    {
-        let entry = EventStoreEntry::new(
-            EventType::Ingest,
-            serde_json::json!({
-                "candidate_id": cand_id.to_string(),
-                "source_uri": source_uri,
-                "evidence_count": evidence_ids.len(),
-            }),
-            "gateway".to_string(),
-        );
-        let _ = state.event_store.append(entry);
-    }
+    // 5. Build portable IngestPayload and emit to event store
+    let ingest_payload = IngestPayload {
+        source: source_record.clone(),
+        snapshot: snapshot.clone(),
+        evidence: evidence_records.clone(),
+        candidate: candidate.clone(),
+    };
 
-    // 6. Audit
+    let payload_value = serde_json::to_value(&ingest_payload).map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::InvalidPayload,
+                message: "Failed to serialize ingest payload".to_string(),
+            }),
+        )
+    })?;
+
+    let entry = EventStoreEntry::new(EventType::Ingest, payload_value, "gateway".to_string());
+    state.event_store.append(entry).map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::InvalidPayload,
+                message: "Failed to append event to store".to_string(),
+            }),
+        )
+    })?;
+
+    // 6. Materialize into in-memory state
+    state
+        .sources
+        .write()
+        .await
+        .insert(source_uri.clone(), source_record);
+    if let Some(snap) = snapshot {
+        state
+            .snapshots
+            .write()
+            .await
+            .insert(snap.snapshot_addr.clone(), snap);
+    }
+    for ev in &evidence_records {
+        state.evidence.write().await.insert(ev.id, ev.clone());
+    }
+    state
+        .candidates
+        .write()
+        .await
+        .insert(cand_id, candidate.clone());
+    let review = ReviewState::new(cand_id);
+    state.reviews.write().await.insert(cand_id, review);
+
+    // 7. Audit
     {
         let mut audit = state.audit.write().await;
         let _ = audit.record(
@@ -197,20 +234,12 @@ async fn ingest_candidate(
         );
     }
 
-    // 7. Store candidate + review state
-    state
-        .candidates
-        .write()
-        .await
-        .insert(cand_id, candidate.clone());
-    let review = ReviewState::new(cand_id);
-    state.reviews.write().await.insert(cand_id, review);
-
+    let evidence_ids: Vec<String> = evidence_records.iter().map(|e| e.id.to_string()).collect();
     tracing::info!(candidate_id = %cand_id, evidence_count = evidence_ids.len(), "Candidate ingested via gateway");
 
     let response = IngestResponse {
         source_id: source_uri,
-        snapshot_id,
+        snapshot_id: snapshot_addr,
         evidence_ids,
         candidate_ids: vec![cand_id.to_string()],
         governance_results: vec![IngestGovernanceResult {
@@ -756,7 +785,8 @@ mod tests {
             "title": "Promote me",
             "description": "Should become decision",
             "level": "product",
-            "source": "test"
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
         });
         let resp = app
             .clone()
@@ -837,7 +867,8 @@ mod tests {
             "title": "Approve me",
             "description": "Will be approved",
             "level": "architecture",
-            "source": "test"
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
         });
         app.clone()
             .oneshot(
@@ -938,7 +969,8 @@ mod tests {
                                 "title": title,
                                 "description": "test",
                                 "level": "product",
-                                "source": "test"
+                                "source": "test",
+                                "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
                             }))
                             .unwrap(),
                         ))
@@ -1030,7 +1062,8 @@ mod tests {
             "title": "Test",
             "description": "test",
             "level": "implementation",
-            "source": "test"
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
         });
         app.clone()
             .oneshot(

@@ -19,7 +19,10 @@ pub use candidate::{
     CandidateState, Decision, DecisionCandidate, DecisionLevel, ExtractionConfidence,
     ReviewLifecycleState,
 };
-pub use event_store::{EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateKind};
+pub use event_store::{
+    EventStoreAdapter, EventStoreEntry, EventStoreError, IngestPayload, IngestRejection,
+    IngestRejectionReason, SubstrateKind,
+};
 pub use evidence::{
     BindingEvidence, FileInspectionResult, GraphEvidenceState, GraphSnapshot, IndexSource,
     SourceEvidence,

@@ -72,6 +72,9 @@ pub struct BindingEvidence {
     pub bound_at: DateTime<Utc>,
     #[serde(default)]
     pub metadata: serde_json::Value,
+    /// Snapshot identity at which the binding was validated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub graph_snapshot_id: Option<String>,
 }
 
 impl BindingEvidence {
@@ -90,6 +93,7 @@ impl BindingEvidence {
             explanation: None,
             bound_at: Utc::now(),
             metadata: serde_json::Value::Null,
+            graph_snapshot_id: None,
         }
     }
 }

@@ -14,12 +14,12 @@ use bicameral_api::dashboard::{
     IngestionGateItem, LedgerCandidate, LedgerDecision, LedgerReviewItem, SignoffState,
 };
 use bicameral_api::event_store::{
-    EventStoreAdapter, EventStoreEntry, EventType, IngestPayload, IngestRejection,
-    IngestRejectionReason,
+    BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventType, IngestPayload,
+    IngestRejection, IngestRejectionReason,
 };
-use bicameral_api::evidence::SourceEvidence;
+use bicameral_api::evidence::{GraphEvidenceState, SourceEvidence};
 use bicameral_api::review::{ReviewCommand, ReviewState, ReviewStatus};
-use bicameral_api::source::{Source, SourceFreshness, SourceSnapshot};
+use bicameral_api::source::{Source, SourceEvidenceRef, SourceFreshness, SourceSnapshot};
 use bicameral_audit::receipt::AuditAction;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -381,6 +381,7 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
     let candidates = state.candidates.read().await;
     let stored_sources = state.sources.read().await;
     let stored_snapshots = state.snapshots.read().await;
+    let stored_evidence = state.evidence.read().await;
 
     let mut by_source: std::collections::HashMap<String, Vec<&DecisionCandidate>> =
         std::collections::HashMap::new();
@@ -421,6 +422,30 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
                     capture_method: None,
                 });
 
+            // Collect evidence refs from all candidates for this source
+            let evidence_refs: Vec<SourceEvidenceRef> = cands
+                .iter()
+                .flat_map(|c| &c.evidence_refs)
+                .filter_map(|ev_id| stored_evidence.get(ev_id))
+                .map(|ev| {
+                    let snap = stored_snapshots
+                        .values()
+                        .find(|s| s.snapshot_addr == ev.snapshot_id);
+                    SourceEvidenceRef {
+                        id: ev.id.to_string(),
+                        source_uri: source_key.clone(),
+                        snapshot_addr: ev.snapshot_id.clone(),
+                        snapshot_ref: snap
+                            .map(|s| s.snapshot_ref.clone())
+                            .unwrap_or_else(|| source_key.clone()),
+                        pointer_type: "span".to_string(),
+                        pointer_value: format!("{}:{}", ev.span_start, ev.span_end),
+                        excerpt: ev.excerpt.clone(),
+                        captured_at: ev.captured_at,
+                    }
+                })
+                .collect();
+
             let previews: Vec<CandidatePreview> = cands
                 .iter()
                 .map(|c| {
@@ -447,7 +472,7 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
                 snapshot,
                 source_title: source_key,
                 source_freshness: SourceFreshness::Unknown,
-                evidence: Vec::new(),
+                evidence: evidence_refs,
                 candidates: previews,
                 tracked: true,
             }
@@ -461,24 +486,63 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
 /// Returns the Ledger View projection.
 ///
 /// Now includes both promoted Decisions and queued Candidates, per spec §7 step 9.
+/// Persisted code regions from verified `BindToCode` events are surfaced here.
 async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerReviewItem>> {
+    use bicameral_api::dashboard::CodeRegion;
+
     let candidates = state.candidates.read().await;
     let decisions = state.decisions.read().await;
+    let stored_evidence = state.evidence.read().await;
+    let stored_snapshots = state.snapshots.read().await;
+    let bindings = state.bindings.read().await;
+
+    let resolve_sources = |evidence_refs: &[Uuid], source_uri: &str| -> Vec<SourceEvidenceRef> {
+        evidence_refs
+            .iter()
+            .filter_map(|ev_id| stored_evidence.get(ev_id))
+            .map(|ev| {
+                let snap = stored_snapshots
+                    .values()
+                    .find(|s| s.snapshot_addr == ev.snapshot_id);
+                SourceEvidenceRef {
+                    id: ev.id.to_string(),
+                    source_uri: source_uri.to_string(),
+                    snapshot_addr: ev.snapshot_id.clone(),
+                    snapshot_ref: snap
+                        .map(|s| s.snapshot_ref.clone())
+                        .unwrap_or_else(|| source_uri.to_string()),
+                    pointer_type: "span".to_string(),
+                    pointer_value: format!("{}:{}", ev.span_start, ev.span_end),
+                    excerpt: ev.excerpt.clone(),
+                    captured_at: ev.captured_at,
+                }
+            })
+            .collect()
+    };
 
     let mut items: Vec<LedgerReviewItem> = Vec::new();
 
-    // Promoted decisions
+    // Promoted decisions — with persisted code regions from bindings.
     for d in decisions.values() {
+        let source_uri = d.source_id.clone().unwrap_or_else(|| "unknown".to_string());
+        let sources = resolve_sources(&d.evidence_refs, &source_uri);
+        let regions: Option<Vec<CodeRegion>> = bindings
+            .get(&d.id)
+            .map(|bs| bs.iter().filter_map(parse_binding_to_region).collect());
+        let regions = match regions {
+            Some(ref r) if r.is_empty() => None,
+            other => other,
+        };
         items.push(LedgerReviewItem::Decision(LedgerDecision {
             id: d.id.to_string(),
             summary: d.title.clone(),
-            feature: d.source_id.clone().unwrap_or_else(|| "unknown".to_string()),
+            feature: source_uri,
             parent_id: None,
             signoff: d.signoff_state,
             compliance: d.compliance_state,
             review_state: d.review_state,
-            sources: Vec::new(),
-            regions: None,
+            sources,
+            regions,
             conflicts_with: None,
             discovered: None,
             allowed_commands: allowed_decision_commands(d.signoff_state),
@@ -491,12 +555,13 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
             continue; // already shown as decision
         }
         let review_state = c.review_state;
+        let sources = resolve_sources(&c.evidence_refs, &c.source);
 
         items.push(LedgerReviewItem::Candidate(LedgerCandidate {
             id: c.id.to_string(),
             summary: c.title.clone(),
             feature_hint: c.tags.first().cloned(),
-            sources: Vec::new(),
+            sources,
             review_state,
             allowed_commands: vec![
                 CandidateCommandKind::AcceptCandidate,
@@ -552,6 +617,61 @@ async fn dashboard_command(
     State(state): State<AppState>,
     Json(cmd): Json<DashboardReviewCommand>,
 ) -> Result<StatusCode, StatusCode> {
+    // ingest_batch uses a snapshot_addr (not UUID) as target_id
+    if cmd.command == "ingest_batch" {
+        let snapshot_addr = &cmd.target_id;
+        let mut candidates = state.candidates.write().await;
+        let mut decisions_map = state.decisions.write().await;
+        let to_promote: Vec<Uuid> = candidates
+            .values()
+            .filter(|c| {
+                if c.candidate_state != CandidateState::Proposed {
+                    return false;
+                }
+                c.source == *snapshot_addr
+                    || state
+                        .snapshots
+                        .try_read()
+                        .map(|snaps| {
+                            snaps.values().any(|s| {
+                                s.snapshot_addr == *snapshot_addr && s.snapshot_ref == c.source
+                            })
+                        })
+                        .unwrap_or(false)
+            })
+            .map(|c| c.id)
+            .collect();
+
+        let actor = cmd
+            .reason
+            .clone()
+            .unwrap_or_else(|| "dashboard".to_string());
+
+        for cand_id in &to_promote {
+            if let Some(c) = candidates.get_mut(cand_id) {
+                c.candidate_state = CandidateState::Promoted;
+                c.review_state = ReviewLifecycleState::NeedsSignoffReview;
+
+                let decision = Decision::from_candidate(c, actor.clone());
+                let decision_id = decision.id;
+
+                let _ = state.event_store.append(EventStoreEntry::new(
+                    EventType::AcceptCandidate,
+                    serde_json::json!({
+                        "candidate_id": cand_id.to_string(),
+                        "decision_id": decision_id.to_string(),
+                    }),
+                    "dashboard".to_string(),
+                ));
+
+                decisions_map.insert(decision_id, decision);
+            }
+        }
+
+        tracing::info!(count = to_promote.len(), snapshot = %snapshot_addr, "Batch ingest promoted candidates");
+        return Ok(StatusCode::ACCEPTED);
+    }
+
     let target_id = Uuid::parse_str(&cmd.target_id).map_err(|_| StatusCode::BAD_REQUEST)?;
 
     match cmd.command.as_str() {
@@ -1141,6 +1261,169 @@ fn build_preflight_terms(req: &PreflightRequest) -> Vec<String> {
     terms
 }
 
+// ── Bind-to-code routes ──────────────────────────────────────────
+
+pub fn bind_routes() -> Router<AppState> {
+    Router::new().route("/api/v1/bind", post(bind_to_code))
+}
+
+/// Bind request — accepts pre-validated binding evidence from the runtime.
+///
+/// The gateway is a thin event-store surface. Validation (file inspection,
+/// snapshot resolution) happens in the runtime/daemon layer before this call.
+/// The gateway gate-checks that the evidence state is `verified` before
+/// emitting the BindToCode event. Non-verified evidence is rejected.
+#[derive(Deserialize)]
+struct BindRequest {
+    decision_id: Uuid,
+    /// Pre-validated binding evidence from runtime.
+    binding: bicameral_api::evidence::BindingEvidence,
+    graph_snapshot_id: String,
+    validated_sha: String,
+    evidence_state: GraphEvidenceState,
+    #[serde(default)]
+    content_hash: Option<String>,
+    #[serde(default)]
+    line_start: Option<u32>,
+    #[serde(default)]
+    line_end: Option<u32>,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum BindResponse {
+    Bound {
+        binding_id: String,
+        decision_id: String,
+        target: String,
+        graph_snapshot_id: String,
+        validated_sha: String,
+        content_hash: Option<String>,
+    },
+    Rejected {
+        evidence_state: GraphEvidenceState,
+        detail: String,
+    },
+}
+
+async fn bind_to_code(
+    State(state): State<AppState>,
+    Json(req): Json<BindRequest>,
+) -> Result<(StatusCode, Json<BindResponse>), StatusCode> {
+    // Verify the decision exists.
+    {
+        let decisions = state.decisions.read().await;
+        if !decisions.contains_key(&req.decision_id) {
+            return Err(StatusCode::NOT_FOUND);
+        }
+    }
+
+    // Gate: only verified evidence may materialize (ADR-0010).
+    if req.evidence_state != GraphEvidenceState::Verified {
+        return Ok((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(BindResponse::Rejected {
+                evidence_state: req.evidence_state,
+                detail: format!(
+                    "Only verified evidence may materialize bindings; got {:?}",
+                    req.evidence_state
+                ),
+            }),
+        ));
+    }
+
+    let binding_id = req.binding.id;
+    let target = req.binding.target.clone();
+
+    // Emit BindToCode event to event store.
+    let payload = BindToCodePayload {
+        decision_id: req.decision_id,
+        binding: req.binding.clone(),
+        graph_snapshot_id: req.graph_snapshot_id.clone(),
+        validated_sha: req.validated_sha.clone(),
+        evidence_state: GraphEvidenceState::Verified,
+        content_hash: req.content_hash.clone(),
+        line_start: req.line_start,
+        line_end: req.line_end,
+    };
+
+    let _ = state.event_store.append(EventStoreEntry::new(
+        EventType::BindToCode,
+        serde_json::to_value(&payload).unwrap_or_default(),
+        "gateway".to_string(),
+    ));
+
+    // Materialize binding into in-memory state.
+    state
+        .bindings
+        .write()
+        .await
+        .entry(req.decision_id)
+        .or_default()
+        .push(req.binding);
+
+    // Audit
+    {
+        let mut audit = state.audit.write().await;
+        let _ = audit.record(
+            AuditAction::ReviewCommandIssued,
+            "gateway".to_string(),
+            Some(req.decision_id),
+            format!("Bound decision {} to {}", req.decision_id, target),
+        );
+    }
+
+    tracing::info!(decision_id = %req.decision_id, binding_id = %binding_id, "bind_to_code: bound");
+    Ok((
+        StatusCode::CREATED,
+        Json(BindResponse::Bound {
+            binding_id: binding_id.to_string(),
+            decision_id: req.decision_id.to_string(),
+            target,
+            graph_snapshot_id: req.graph_snapshot_id,
+            validated_sha: req.validated_sha,
+            content_hash: req.content_hash,
+        }),
+    ))
+}
+
+/// Parse a `BindingEvidence` target into a `CodeRegion` for Ledger View display.
+fn parse_binding_to_region(
+    binding: &bicameral_api::evidence::BindingEvidence,
+) -> Option<bicameral_api::dashboard::CodeRegion> {
+    // Target format: "file:start-end" or "file:line" or "file"
+    let target = &binding.target;
+
+    if let Some((file, range)) = target.rsplit_once(':') {
+        if let Some((start_s, end_s)) = range.split_once('-') {
+            if let (Ok(start), Ok(end)) = (start_s.parse::<u32>(), end_s.parse::<u32>()) {
+                return Some(bicameral_api::dashboard::CodeRegion {
+                    file: file.to_string(),
+                    start_line: start,
+                    end_line: end,
+                    content_hash: None,
+                });
+            }
+        }
+        if let Ok(line) = range.parse::<u32>() {
+            return Some(bicameral_api::dashboard::CodeRegion {
+                file: file.to_string(),
+                start_line: line,
+                end_line: line,
+                content_hash: None,
+            });
+        }
+    }
+
+    // Whole-file binding: use line 0-0 as sentinel.
+    Some(bicameral_api::dashboard::CodeRegion {
+        file: target.clone(),
+        start_line: 0,
+        end_line: 0,
+        content_hash: None,
+    })
+}
+
 fn sha256_hex(input: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(input.as_bytes());
@@ -1171,6 +1454,7 @@ mod tests {
             .merge(status_routes())
             .merge(dashboard_api_routes())
             .merge(query_routes())
+            .merge(bind_routes())
             .with_state(state)
     }
 

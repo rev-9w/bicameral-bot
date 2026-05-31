@@ -475,7 +475,7 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
     for d in decisions.values() {
         let regions: Option<Vec<CodeRegion>> = bindings.get(&d.id).map(|bs| {
             bs.iter()
-                .filter_map(|b| parse_binding_to_region(b))
+                .filter_map(parse_binding_to_region)
                 .collect()
         });
         let regions = match regions {

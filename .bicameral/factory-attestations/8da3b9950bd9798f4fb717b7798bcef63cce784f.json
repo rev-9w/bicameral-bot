@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "8da3b9950bd9798f4fb717b7798bcef63cce784f",
+  "loaded_context": [
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
+  ],
+  "context_evidence": {
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical factory playbook governing this implementation run.",
+      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Factory signal contract: artifact boundary rules for product PRs.",
+      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Factory signal contract: domain entity candidate surfacing.",
+      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Factory signal contract: factory learning observations.",
+      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Factory signal contract: minimum deterministic product validation.",
+      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+    }
+  },
+  "task": "Implement GitHub issue #35 — Align runtime protocol vocabulary with current ADRs",
+  "audit_strength": "agent-declared",
+  "attested_by": "Devin (Bicameral Factory Run playbook)",
+  "timestamp": "2026-05-31T11:55:00.000000+00:00",
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "No local setup divergence. Factory context loaded from main at 8da3b99."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "checks_run": [
+      "cargo fmt --all -- --check",
+      "cargo test --workspace",
+      "npm run build (dashboard/)"
+    ],
+    "checks_passed": true,
+    "factory_artifacts_in_diff": false,
+    "notes": "All checks pass. 38 tests pass (12 API serde tests new, 18 gateway, 4 mods, 3 governance, 1 config). Dashboard builds cleanly (116 modules). No factory scratch artifacts in product diff."
+  },
+  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at 8da3b99. Followed startup checklist, implementation boundaries, verification, PR requirements. Factory signal context files loaded per CI gate requirements."
+}

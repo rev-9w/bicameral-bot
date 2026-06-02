@@ -193,6 +193,93 @@ pub struct FileInspectionResult {
     pub detail: Option<String>,
 }
 
+/// A symbol observed at a specific `GraphSnapshot`.
+///
+/// Per ADR-0010: a `SymbolOccurrence` carries graph snapshot identity, file
+/// path, line/range, content evidence, and parser/resolver metadata.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SymbolOccurrence {
+    pub graph_snapshot_id: String,
+    pub symbol_name: String,
+    pub qualified_name: Option<String>,
+    pub symbol_kind: SymbolKind,
+    pub language: SymbolLanguage,
+    pub file_path: String,
+    pub line_start: u32,
+    pub line_end: u32,
+    pub content_hash: String,
+    pub structural_hash: String,
+    pub evidence_state: GraphEvidenceState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parser_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capture_kind: Option<RustCaptureKind>,
+}
+
+/// Mapped Rust capture kinds from tree-sitter `tags.scm`.
+///
+/// Audited from `tree-sitter-rust` TAGS_QUERY. Each variant corresponds to a
+/// concrete `@definition.*` or `@reference.*` capture in the upstream
+/// `tags.scm`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RustCaptureKind {
+    /// `struct_item`, `enum_item`, `union_item`, `type_item` → `@definition.class`
+    DefinitionClass,
+    /// `function_item` inside `declaration_list` → `@definition.method`
+    DefinitionMethod,
+    /// `function_item` (top-level) → `@definition.function`
+    DefinitionFunction,
+    /// `trait_item` → `@definition.interface`
+    DefinitionInterface,
+    /// `mod_item` → `@definition.module`
+    DefinitionModule,
+    /// `macro_definition` → `@definition.macro`
+    DefinitionMacro,
+    /// `call_expression` → `@reference.call`
+    ReferenceCall,
+    /// `impl_item` → `@reference.implementation`
+    ReferenceImplementation,
+}
+
+/// Symbol kind in the Bicameral domain vocabulary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SymbolKind {
+    Function,
+    Method,
+    Struct,
+    Enum,
+    Union,
+    TypeAlias,
+    Trait,
+    Module,
+    Macro,
+    Impl,
+    Unknown,
+}
+
+/// Language of a symbol occurrence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SymbolLanguage {
+    Rust,
+    Unsupported,
+}
+
+/// Result of resolving symbols within a `GraphSnapshot`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SymbolResolutionResult {
+    pub graph_snapshot_id: String,
+    pub language: SymbolLanguage,
+    pub occurrences: Vec<SymbolOccurrence>,
+    pub evidence_state: GraphEvidenceState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

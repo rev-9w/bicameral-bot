@@ -102,6 +102,17 @@ It carries:
 claim influenced Ledger state. It stores the graph snapshot identity and
 reviewed evidence needed for audit; it does not store the full graph index.
 
+### BindingLineage
+
+A `BindingLineage` relates binding observations for the same Decision target
+across multiple `GraphSnapshot`s.
+
+Lineage is not the same thing as one accepted `BindingEvidence` record. A
+`BindingEvidence` record is evidence that a target was verified at one snapshot.
+Lineage is the derived or governed claim that later observations are the same
+continuing target rather than a new target, an ambiguous move, or a divergent
+branch-local binding.
+
 ## Graph Validation Failure Modes
 
 Graph and validation APIs must distinguish evidence state from ranking confidence.
@@ -177,6 +188,76 @@ authority. The original `BindingEvidence` remains immutable and continues to
 describe the snapshot where it was first verified; later snapshots may produce
 derived currentness, a durable revalidation/compliance event, or a grounding
 review state, but they must not rewrite the original evidence.
+
+## Binding Lineage Across Snapshots
+
+An accepted `BindingEvidence` record is valid as verified graph evidence only
+for the `GraphSnapshot` where it was produced. It may be used as the starting
+point for later revalidation, but it must not be treated as automatically
+verified at future snapshots.
+
+When the same target still verifies at a later snapshot, the daemon may present
+that as derived currentness in a view or preflight response. It should create a
+durable event only when policy or reviewer action needs shared authority: for
+example, resolving compliance, clearing `needs_grounding_review`, recording
+reviewer-accepted revalidation, or supporting a merge-blocking governance
+result. Durable history accumulates accepted binding and revalidation facts; it
+does not mutate or replace old binding evidence.
+
+When the target moves, the graph layer may call it the same lineage only if it
+has verified evidence at the later snapshot plus enough identity continuity to
+distinguish a move from a different target. Depending on binding type and
+language support, that continuity may include:
+
+- the previous `binding_id` or lineage root the caller is revalidating;
+- original and current `graph_snapshot_id`;
+- original and current `validated_sha`;
+- stable target kind and binding type;
+- file path, range, and content hash before and after the move;
+- symbol name and qualified name when available;
+- structural hash or resolver-specific symbol identity;
+- parser and resolver versions or capture metadata;
+- evidence state and validator identity.
+
+If the target content hash or structural hash still matches after a rebase, but
+`validated_sha` changes, the graph result is not stale solely because the commit
+changed. If validation runs against the rebased snapshot and returns
+`verified`, the later observation is verified for that later snapshot. If the
+system only has an old validation token or old index for the pre-rebase SHA, the
+result is `unknown_stale` or a snapshot mismatch until revalidation runs at the
+new snapshot.
+
+If two branches bind the same Decision to different symbols, ranges, or files,
+the graph layer should classify that as divergent binding evidence or parallel
+lineage, not as a conflict by itself. It becomes a conflict only when governance
+or policy accepts evidence that the divergent bindings represent incompatible
+Decision meaning, implementation behavior, compliance, or scope. If the
+available graph evidence cannot distinguish a move from two possible targets,
+the graph state is `ambiguous` and should route to grounding review rather than
+`collision_pending`.
+
+The minimum durable payload for auditable binding lineage should include the
+fields already required for one binding event plus lineage-aware identifiers and
+before/after evidence when a revalidation or replacement is materialized:
+
+- decision id;
+- binding id and, when present, lineage root or prior binding id;
+- binding type and target kind;
+- original and current `graph_snapshot_id`;
+- original and current `validated_sha`;
+- evidence state;
+- file path, line range, and content hash;
+- symbol name and qualified name when the binding is symbol-based;
+- structural hash or resolver-specific symbol identity when available;
+- parser/resolver version and capture metadata when available;
+- actor, validator, timestamp, and reviewer/governance result id for durable
+  events.
+
+These payload fields preserve replay and audit without persisting the full graph
+index. The exact event shape may be a future `RevalidateBinding` event, a
+`ResolveCompliance` event carrying binding-verdict evidence, or another
+governed event type. Whatever shape is chosen must preserve the distinction
+between graph facts and governance facts.
 
 ## Required API Contract
 

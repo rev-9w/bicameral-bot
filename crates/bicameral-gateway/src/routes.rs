@@ -780,6 +780,35 @@ async fn dashboard_command(
                 ));
             }
         }
+        "resolve_compliance" => {
+            let bindings = state.bindings.read().await;
+            let dec_bindings = bindings.get(&target_id).cloned().unwrap_or_default();
+            drop(bindings);
+
+            let compliance_state = if dec_bindings.is_empty() {
+                bicameral_api::dashboard::ComplianceState::Ungrounded
+            } else {
+                bicameral_api::dashboard::ComplianceState::Pending
+            };
+
+            let mut decisions = state.decisions.write().await;
+            let d = decisions.get_mut(&target_id).ok_or(StatusCode::NOT_FOUND)?;
+            d.compliance_state = compliance_state;
+
+            let payload = bicameral_api::event_store::ResolveCompliancePayload {
+                decision_id: target_id,
+                compliance_state,
+                detail: None,
+            };
+
+            let _ = state.event_store.append(EventStoreEntry::new(
+                EventType::ResolveCompliance,
+                serde_json::to_value(&payload).unwrap_or_default(),
+                "dashboard".to_string(),
+            ));
+
+            tracing::info!(decision_id = %target_id, ?compliance_state, "Compliance resolved");
+        }
         _ => {
             // Record unknown commands in audit and accept
             let mut audit = state.audit.write().await;
@@ -1354,6 +1383,14 @@ async fn bind_to_code(
     ));
 
     // Materialize binding into in-memory state.
+    {
+        let binding_id = req.binding.id;
+        state
+            .binding_content_hashes
+            .write()
+            .await
+            .insert(binding_id, req.content_hash.clone());
+    }
     state
         .bindings
         .write()
@@ -1422,6 +1459,151 @@ fn parse_binding_to_region(
         end_line: 0,
         content_hash: None,
     })
+}
+
+// ── Compliance routes ────────────────────────────────────────────
+
+pub fn compliance_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/compliance/evaluate", get(compliance_evaluate_all))
+        .route(
+            "/api/v1/compliance/decision/:decision_id",
+            get(compliance_evaluate_one),
+        )
+}
+
+/// Response for compliance evaluation.
+#[derive(Serialize)]
+struct ComplianceEvaluationResponse {
+    verdicts: Vec<ComplianceVerdictResponse>,
+    graph_available: bool,
+}
+
+#[derive(Serialize)]
+struct ComplianceVerdictResponse {
+    decision_id: String,
+    compliance_state: bicameral_api::dashboard::ComplianceState,
+    binding_count: usize,
+    binding_verdicts: Vec<BindingVerdictResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
+}
+
+#[derive(Serialize)]
+struct BindingVerdictResponse {
+    binding_id: String,
+    target: String,
+    evidence_state: GraphEvidenceState,
+    content_match: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
+}
+
+/// Compute compliance state for a decision based on its bindings.
+///
+/// Without a live `FileInspector` (graph not available from the gateway),
+/// the gateway applies the baseline rule: no bindings → `Ungrounded`,
+/// bindings exist but no graph → `Pending`.
+fn compute_compliance_state(
+    decision_id: Uuid,
+    bindings: &[bicameral_api::evidence::BindingEvidence],
+) -> ComplianceVerdictResponse {
+    use bicameral_api::dashboard::ComplianceState;
+
+    if bindings.is_empty() {
+        return ComplianceVerdictResponse {
+            decision_id: decision_id.to_string(),
+            compliance_state: ComplianceState::Ungrounded,
+            binding_count: 0,
+            binding_verdicts: vec![],
+            detail: Some("No binding evidence exists for this Decision".to_string()),
+        };
+    }
+
+    ComplianceVerdictResponse {
+        decision_id: decision_id.to_string(),
+        compliance_state: ComplianceState::Pending,
+        binding_count: bindings.len(),
+        binding_verdicts: bindings
+            .iter()
+            .map(|b| BindingVerdictResponse {
+                binding_id: b.id.to_string(),
+                target: b.target.clone(),
+                evidence_state: GraphEvidenceState::UnknownStale,
+                content_match: None,
+                detail: Some(
+                    "Graph snapshot not available — compliance evaluation deferred".to_string(),
+                ),
+            })
+            .collect(),
+        detail: Some(
+            "No graph snapshot available for compliance evaluation; state is pending".to_string(),
+        ),
+    }
+}
+
+/// Evaluate compliance for all decisions and update their compliance state.
+async fn compliance_evaluate_all(
+    State(state): State<AppState>,
+) -> Json<ComplianceEvaluationResponse> {
+    let decisions = state.decisions.read().await;
+    let bindings = state.bindings.read().await;
+
+    let mut verdicts = Vec::new();
+
+    for (dec_id, _decision) in decisions.iter() {
+        let dec_bindings = bindings.get(dec_id).cloned().unwrap_or_default();
+        let verdict = compute_compliance_state(*dec_id, &dec_bindings);
+        verdicts.push(verdict);
+    }
+
+    drop(decisions);
+    drop(bindings);
+
+    // Update compliance state on decisions.
+    {
+        let mut decisions = state.decisions.write().await;
+        for v in &verdicts {
+            if let Ok(id) = Uuid::parse_str(&v.decision_id) {
+                if let Some(d) = decisions.get_mut(&id) {
+                    d.compliance_state = v.compliance_state;
+                }
+            }
+        }
+    }
+
+    Json(ComplianceEvaluationResponse {
+        verdicts,
+        graph_available: false,
+    })
+}
+
+/// Evaluate compliance for a single decision.
+async fn compliance_evaluate_one(
+    State(state): State<AppState>,
+    axum::extract::Path(decision_id): axum::extract::Path<Uuid>,
+) -> Result<Json<ComplianceVerdictResponse>, StatusCode> {
+    let decisions = state.decisions.read().await;
+    if !decisions.contains_key(&decision_id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    drop(decisions);
+
+    let bindings = state.bindings.read().await;
+    let dec_bindings = bindings.get(&decision_id).cloned().unwrap_or_default();
+    drop(bindings);
+
+    let verdict = compute_compliance_state(decision_id, &dec_bindings);
+
+    // Update compliance state on the decision.
+    {
+        let mut decisions = state.decisions.write().await;
+        if let Some(d) = decisions.get_mut(&decision_id) {
+            d.compliance_state = verdict.compliance_state;
+        }
+    }
+
+    Ok(Json(verdict))
 }
 
 fn sha256_hex(input: &str) -> String {

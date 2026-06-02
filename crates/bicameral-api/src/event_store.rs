@@ -139,6 +139,16 @@ pub struct BindToCodePayload {
     pub line_end: Option<u32>,
 }
 
+/// Payload for a `ResolveCompliance` event — records the evaluated compliance
+/// state for a decision based on its bindings and current grounding evidence.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ResolveCompliancePayload {
+    pub decision_id: uuid::Uuid,
+    pub compliance_state: crate::dashboard::ComplianceState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
 /// Typed reason for rejecting an ingest request at the governance gate.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IngestRejection {

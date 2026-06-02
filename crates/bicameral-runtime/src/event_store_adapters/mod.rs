@@ -79,13 +79,18 @@ mod tests {
         let health = git.health_check().unwrap();
 
         assert_eq!(health.capabilities, git.capabilities());
-        assert!(health.capabilities.contains(&SubstrateCapability::DurableReplay));
+        assert!(health
+            .capabilities
+            .contains(&SubstrateCapability::DurableReplay));
     }
 
     #[test]
     fn substrate_kind_unchanged_by_capability_addition() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(GitAdapter::new(dir.path()).substrate_kind(), SubstrateKind::Git);
+        assert_eq!(
+            GitAdapter::new(dir.path()).substrate_kind(),
+            SubstrateKind::Git
+        );
         assert_eq!(
             DriveFolderAdapter::new(dir.path()).substrate_kind(),
             SubstrateKind::DriveFolder

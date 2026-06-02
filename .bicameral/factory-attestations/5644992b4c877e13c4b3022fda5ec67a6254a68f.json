@@ -4,6 +4,7 @@
   "factory_commit": "5644992b4c877e13c4b3022fda5ec67a6254a68f",
   "loaded_context": [
     "README.md",
+    "CONTRIBUTING.md",
     "CONTEXT.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/README.md",
@@ -27,6 +28,11 @@
       "source": "agent-declared",
       "reason": "Canonical factory implementation playbook and required PR evidence fields.",
       "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "PAMA contribution and demotion-loop rules.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
     },
     "blueprints/factory-run-signals/README.md": {
       "source": "agent-declared",

@@ -9,8 +9,8 @@ use bicameral_api::event_store::{
     EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateCapability, SubstrateHealth,
     SubstrateKind,
 };
-use std::collections::BTreeSet;
 use chrono::Utc;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// Drive-folder-backed event store adapter.

@@ -5,11 +5,11 @@ use bicameral_api::event_store::{
     EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateCapability, SubstrateHealth,
     SubstrateKind,
 };
-use std::collections::BTreeSet;
 use bicameral_api::evidence::{BindingEvidence, SourceEvidence};
 use bicameral_api::review::ReviewState;
 use bicameral_api::source::{Source as SourceRecord, SourceSnapshot as SnapshotRecord};
 use bicameral_audit::AuditStore;
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tokio::sync::RwLock;

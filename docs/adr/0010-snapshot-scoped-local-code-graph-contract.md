@@ -258,6 +258,58 @@ The minimum local set is:
 
 The local daemon is not responsible for seeing every branch or every developer's private work unless those refs are locally present and the requested snapshot can be resolved.
 
+## Branch Visibility Boundary
+
+Local binding visibility is snapshot-scoped, not branch-scoped. A branch or PR
+name may help the caller ask for the intended code state, but the graph layer's
+verified answer is always about a resolved `GraphSnapshot`. In git-backed
+workspaces that means `repo_id`, `commit_sha`, and `index_version`; `ref_name`
+is provenance because refs move.
+
+When a caller requests a branch, PR head, base ref, merge-base, or other ref,
+the local daemon must first resolve it to a snapshot it can inspect. If the ref
+is not locally available, cannot be resolved, requires hosted/team branch
+visibility, or resolves to an index that is stale for the requested parser or
+resolver version, the result is a snapshot-resolution or `GraphReadiness`
+failure. It must not be reported as `verified`, and it must not be collapsed
+into `not_found`. `not_found` is reserved for the case where the requested
+snapshot was available and inspected and the target symbol, file, edge, or range
+was absent.
+
+The local branch-spanning checks that may run without hosted/team visibility
+are checks over locally resolved snapshots:
+
+- `HEAD` grounding;
+- authoritative-base grounding when that ref is present locally;
+- merge-base grounding when both sides are locally resolvable;
+- base-vs-`HEAD` drift or branch-delta checks over those snapshots;
+- same-symbol or same-occurrence contradiction checks over those snapshots.
+
+Active PR visibility, team-wide branch manifests, other developers' private
+branches, stale-branch sweeps, cross-repo branch analysis, and Conflict Oracle
+behavior require hosted/team graph visibility unless every requested snapshot is
+already present and resolvable locally. Hosted/team graph output remains graph
+evidence, advisory evidence, or a proposed `GovernanceResult`; it does not
+become durable Decision Ledger authority unless bot governance accepts and
+materializes the resulting event through the selected event store substrate.
+
+Drive-backed or basic-store workspaces may still bind Decisions to code by
+selecting an explicit git-derived `GraphSnapshot` or hosted/imported equivalent.
+The Drive event store preserves the accepted Decision Ledger event, binding
+evidence, and snapshot identity, but Drive does not add branch-local proposal
+isolation, PR-native review, native merge conflict resolution, or CI merge-gate
+enforcement. Those are Git substrate capabilities, not different graph evidence
+semantics.
+
+Git-backed workspaces may surface branch-local binding events in PR review and
+may turn policy-accepted blocking governance results into CI or merge-gate
+behavior when the adapter advertises that capability. The graph evidence
+underneath is the same evidence vocabulary used by Drive and other substrates:
+verified graph facts may block when policy accepts them; missing local branch
+visibility, hosted-only scope, stale indexes, unsupported language, ambiguity,
+or approximate matches remain readiness/advisory states until explicitly
+accepted through governance.
+
 ## Free / Local Product Boundary
 
 Free/local Bicameral includes exact grounding for locally available snapshots:

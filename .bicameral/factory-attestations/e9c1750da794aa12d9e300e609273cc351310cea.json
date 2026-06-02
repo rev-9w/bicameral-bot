@@ -8,6 +8,11 @@
     "INSTRUCTIONS.md",
     "CONTEXT.md",
     "PAMA.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md",
     "skills/factory-skill-manifest.json",
     "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md",
     "skills/bic/mattpocock/engineering/grill-with-docs/ADR-FORMAT.md",
@@ -74,11 +79,11 @@
   "end_of_session_capture": {
     "run": true,
     "factory_pr": null,
-    "notes": "No reusable factory artifact or correction was discovered; product-context terms GraphSnapshot, GraphEvidenceState, and SymbolOccurrence were promoted into CONTEXT.md."
+    "notes": "ADR-0012 records the Rust SymbolResolver boundary and follow-up scope after #50 was implemented by Devin. No new reusable factory artifact or correction was discovered; product-context terms GraphSnapshot, GraphEvidenceState, and SymbolOccurrence were already promoted into CONTEXT.md."
   },
   "attested_by": "Codex",
-  "timestamp": "2026-05-30T19:48:47Z",
+  "timestamp": "2026-06-02T05:30:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs-adr-local-code-graph-snapshot-contract",
+  "target_branch": "docs/50-rust-symbolresolver-adr",
   "agent": "Codex"
 }

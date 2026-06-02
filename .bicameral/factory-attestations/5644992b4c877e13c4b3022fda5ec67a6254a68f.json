@@ -13,77 +13,23 @@
   ],
   "local_setup_divergence": {
     "checked": true,
-    "resolution": "none",
-    "notes": "No local setup divergence detected. Factory context loaded from latest main."
+    "resolution": "not_applicable"
   },
   "end_of_session_capture": {
-    "run": true,
-    "factory_pr": null,
-    "notes": "ComplianceEvaluator implementation session. No factory-side changes required."
+    "run": true
   },
-  "attested_by": "Devin (Cognition AI)",
-  "timestamp": "2026-06-02T10:45:00Z",
+  "attested_by": "devin-6fa08258d20a45bbaf06eb7fadde1b4c",
+  "timestamp": "2026-06-02T11:58:00+00:00",
+  "playbook": "playbooks/devin-bicameral-factory-run.md",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780396067-compliance-evaluator",
-  "issue": "#52",
-  "title": "Implement ComplianceEvaluator for reflected partial drifted pending",
+  "base_branch": "dev",
+  "issue": "https://github.com/BicameralAI/bicameral-bot/issues/53",
+  "execution_surface": "devin",
   "validation": {
-    "cargo_fmt": "pass",
-    "cargo_test_workspace": "pass — 76 tests, 0 failures",
-    "npm_run_build": "pass — dashboard built in 794ms"
+    "cargo_fmt_check": "pass",
+    "cargo_test_workspace": "pass",
+    "test_count": 141,
+    "failed_count": 0
   },
-  "domain_entity_candidates": [
-    {
-      "entity": "ComplianceEvaluator",
-      "type": "struct",
-      "location": "bicameral-runtime/src/compliance.rs",
-      "role": "Evaluates compliance state from persisted bindings and current grounding evidence via FileInspector"
-    },
-    {
-      "entity": "ComplianceVerdict",
-      "type": "struct",
-      "location": "bicameral-runtime/src/compliance.rs",
-      "role": "Aggregate compliance result for a Decision with per-binding verdicts"
-    },
-    {
-      "entity": "BindingVerdict",
-      "type": "struct",
-      "location": "bicameral-runtime/src/compliance.rs",
-      "role": "Per-binding evidence state and content-match result"
-    },
-    {
-      "entity": "ResolveCompliancePayload",
-      "type": "struct",
-      "location": "bicameral-api/src/event_store.rs",
-      "role": "Event payload for materializing compliance resolution into the event store"
-    },
-    {
-      "entity": "binding_content_hashes",
-      "type": "field on ReplayedState",
-      "location": "bicameral-runtime/src/replay.rs",
-      "role": "Content hashes from BindToCode payloads keyed by BindingEvidence.id for drift detection"
-    }
-  ],
-  "factory_learning_signals": [
-    {
-      "signal": "circular_dependency_avoidance",
-      "detail": "bicameral-runtime depends on bicameral-gateway; gateway compliance routes use inline evaluation rather than importing runtime to avoid circular deps"
-    },
-    {
-      "signal": "graph_readiness_boundary",
-      "detail": "Gateway operates without FileInspector so compliance evaluation degrades to ungrounded/pending. Full reflected/partial/drifted requires runtime-side ComplianceEvaluator with live FileInspector"
-    },
-    {
-      "signal": "content_hash_provenance",
-      "detail": "Content hashes stored in BindToCodePayload at bind time tracked separately in ReplayedState.binding_content_hashes HashMap"
-    },
-    {
-      "signal": "compliance_signoff_independence",
-      "detail": "Compliance state and signoff state are strictly independent axes per ADR-0006. ResolveCompliance events only mutate compliance_state never signoff_state"
-    },
-    {
-      "signal": "replay_determinism",
-      "detail": "ComplianceState is replayable via ResolveCompliance events in the event store. The replay engine handles this event type to reconstruct compliance state deterministically"
-    }
-  ]
+  "scope": "Bot-side MCP v0.2 integration tests for ingest, preflight, bind, review, history, and search contracts."
 }

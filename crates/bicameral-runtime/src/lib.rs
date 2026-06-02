@@ -8,6 +8,7 @@
 //! See NOTICE and runtime/UPSTREAM-ZEROCLAW.md for attribution.
 
 pub mod bind_to_code;
+pub mod compliance;
 pub mod daemon;
 pub mod event_store_adapters;
 pub mod governance;
@@ -20,6 +21,9 @@ pub mod service;
 pub mod symbol_resolver;
 
 pub use bind_to_code::{bind_to_code as bind_to_code_fn, BindToCodeRequest, BindToCodeResult};
+pub use compliance::{
+    evaluate_without_inspector, BindingVerdict, ComplianceEvaluator, ComplianceVerdict,
+};
 pub use daemon::{DaemonConfig, DaemonExit};
 pub use governance::GovernanceEngine;
 pub use grounding::{FileInspector, GroundingError, SnapshotResolver};

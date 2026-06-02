@@ -9,7 +9,7 @@ use bicameral_api::candidate::{CandidateState, Decision, DecisionCandidate, Revi
 use bicameral_api::dashboard::{ComplianceState, SignoffState};
 use bicameral_api::event_store::{
     BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventStoreError, EventType,
-    IngestPayload,
+    IngestPayload, ResolveCompliancePayload,
 };
 use bicameral_api::evidence::{BindingEvidence, SourceEvidence};
 use bicameral_api::source::{Source, SourceSnapshot};
@@ -26,6 +26,9 @@ pub struct ReplayedState {
     pub decisions: HashMap<Uuid, Decision>,
     /// Binding evidence keyed by decision id.
     pub bindings: HashMap<Uuid, Vec<BindingEvidence>>,
+    /// Content hashes recorded at bind time, keyed by `BindingEvidence.id`.
+    /// Used by `ComplianceEvaluator` to detect content drift.
+    pub binding_content_hashes: HashMap<Uuid, Option<String>>,
     pub events: Vec<EventStoreEntry>,
 }
 
@@ -71,6 +74,10 @@ pub fn replay_from_adapter(
                         }
                     })?;
 
+                let binding_id = payload.binding.id;
+                state
+                    .binding_content_hashes
+                    .insert(binding_id, payload.content_hash.clone());
                 state
                     .bindings
                     .entry(payload.decision_id)
@@ -164,6 +171,16 @@ pub fn replay_from_adapter(
                 if let Some(decision) = state.decisions.get_mut(&decision_id) {
                     decision.signoff_state = SignoffState::Superseded;
                     decision.review_state = ReviewLifecycleState::Materialized;
+                }
+            }
+            EventType::ResolveCompliance => {
+                let payload: ResolveCompliancePayload = serde_json::from_value(entry.payload)
+                    .map_err(|e| EventStoreError::Serialization {
+                        reason: format!("failed to deserialize ResolveCompliancePayload: {e}"),
+                    })?;
+
+                if let Some(decision) = state.decisions.get_mut(&payload.decision_id) {
+                    decision.compliance_state = payload.compliance_state;
                 }
             }
             _ => {}

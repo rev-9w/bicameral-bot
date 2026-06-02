@@ -83,6 +83,8 @@ pub struct AppState {
     pub evidence: Arc<RwLock<HashMap<Uuid, SourceEvidence>>>,
     /// Binding evidence grouped by decision ID.
     pub bindings: Arc<RwLock<HashMap<Uuid, Vec<BindingEvidence>>>>,
+    /// Content hashes recorded at bind time, keyed by `BindingEvidence.id`.
+    pub binding_content_hashes: Arc<RwLock<HashMap<Uuid, Option<String>>>>,
     pub event_store: Arc<GatewayEventStore>,
     pub audit: Arc<RwLock<AuditStore>>,
 }
@@ -97,6 +99,7 @@ impl AppState {
             snapshots: Arc::new(RwLock::new(HashMap::new())),
             evidence: Arc::new(RwLock::new(HashMap::new())),
             bindings: Arc::new(RwLock::new(HashMap::new())),
+            binding_content_hashes: Arc::new(RwLock::new(HashMap::new())),
             event_store: Arc::new(GatewayEventStore::new()),
             audit: Arc::new(RwLock::new(audit)),
         }
@@ -106,6 +109,7 @@ impl AppState {
     ///
     /// Called on daemon startup so the dashboard reflects previously
     /// persisted events after a restart/replay cycle.
+    #[allow(clippy::too_many_arguments)]
     pub async fn hydrate(
         &self,
         replayed_sources: HashMap<String, SourceRecord>,
@@ -113,6 +117,8 @@ impl AppState {
         replayed_evidence: HashMap<Uuid, SourceEvidence>,
         replayed_candidates: HashMap<Uuid, DecisionCandidate>,
         replayed_decisions: HashMap<Uuid, Decision>,
+        replayed_bindings: HashMap<Uuid, Vec<BindingEvidence>>,
+        replayed_content_hashes: HashMap<Uuid, Option<String>>,
     ) {
         let mut sources = self.sources.write().await;
         for (k, v) in replayed_sources {
@@ -137,6 +143,16 @@ impl AppState {
         let mut decisions = self.decisions.write().await;
         for (k, v) in replayed_decisions {
             decisions.insert(k, v);
+        }
+
+        let mut bindings = self.bindings.write().await;
+        for (k, v) in replayed_bindings {
+            bindings.insert(k, v);
+        }
+
+        let mut content_hashes = self.binding_content_hashes.write().await;
+        for (k, v) in replayed_content_hashes {
+            content_hashes.insert(k, v);
         }
     }
 }

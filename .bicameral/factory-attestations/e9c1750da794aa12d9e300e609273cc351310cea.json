@@ -12,7 +12,12 @@
     "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md",
     "skills/bic/mattpocock/engineering/grill-with-docs/ADR-FORMAT.md",
     "skills/bic/pre-pr-factory-attestation/SKILL.md",
-    "blueprints/factory-attestation.md"
+    "blueprints/factory-attestation.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
   ],
   "context_evidence": {
     "README.md": {
@@ -69,16 +74,16 @@
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
-    "notes": "Factory checkout was available locally, copied bic:* skills were installed under .agents/skills, skill hashes were checked against the factory manifest, and local-only setup files were excluded from git."
+    "notes": "Factory checkout was available locally, copied bic:* skills were installed under .agents/skills, and copied bic:grill-with-docs / bic:pre-pr-factory-attestation skill hashes matched the factory manifest."
   },
   "end_of_session_capture": {
     "run": true,
     "factory_pr": null,
-    "notes": "No reusable factory artifact or correction was discovered; product-context terms GraphSnapshot, GraphEvidenceState, and SymbolOccurrence were promoted into CONTEXT.md."
+    "notes": "No reusable factory artifact or correction was discovered. The ADR update uses existing product-domain terms and does not promote new CONTEXT.md vocabulary."
   },
   "attested_by": "Codex",
-  "timestamp": "2026-05-30T19:48:47Z",
+  "timestamp": "2026-06-02T02:15:02Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs-adr-local-code-graph-snapshot-contract",
+  "target_branch": "docs/19-grounding-readiness-actions",
   "agent": "Codex"
 }

@@ -102,11 +102,31 @@ It carries:
 claim influenced Ledger state. It stores the graph snapshot identity and
 reviewed evidence needed for audit; it does not store the full graph index.
 
-## Evidence States
+## Graph Validation Failure Modes
 
 Graph and validation APIs must distinguish evidence state from ranking confidence.
 
-Allowed states:
+ADR-0010 is the single source of truth for graph readiness and graph evidence
+failure modes. Other ADRs may describe how a product surface reacts to these
+states, but they should not redefine the state meanings.
+
+### GraphReadiness
+
+Graph readiness is checked before a Ledger View compliance or grounded-conflict
+read. It applies to the requested snapshot scope for the view, not to every
+Decision row individually.
+
+| `GraphReadiness.state` | Meaning | Automatic daemon action | Surface action | Required actor |
+|---|---|---|---|---|
+| `ready` | Required graph snapshot is available for the requested compliance or grounded read. | None. | Show grounded compliance, bindings, and grounded conflict state normally. | None. |
+| `indexing` | Snapshot or graph neighborhood is being built. | Continue indexing or lazy expansion. | Show view-level indexing state and allow status refresh. | Daemon. |
+| `stale` | Index exists but does not match the requested commit, index version, parser version, or resolver version. | Revalidate or rebuild the graph snapshot. | Show view-level stale state; offer rebuild, fetch base ref, or compute merge-base when needed. | Daemon; workspace member when fetching refs is required. |
+| `failed` | Indexing or revalidation failed. | None after failure, except retry when recoverable. | Show the failure reason, offer retry, and allow source-only review when policy permits. | Daemon or workspace member, depending on the failure. |
+| `not_configured` | Local graph support is unavailable for this workspace. | None. | Configure local graph support, request hosted/team graph check, or proceed source-only when policy permits. | Workspace member or admin. |
+
+### GraphEvidenceState
+
+Allowed graph evidence states:
 
 - `verified`: proven against the requested snapshot.
 - `not_found`: the relevant snapshot and required files were inspected, and the symbol or edge is absent.
@@ -117,6 +137,46 @@ Allowed states:
 - `approximate_candidate`: search or ranking found a possible match, but it is not verified graph evidence.
 
 Only `verified` graph claims may materialize bindings, support compliance conclusions, or produce blocking governance results. `approximate_candidate`, `unknown_*`, `ambiguous`, and `unsupported` results may suggest next steps, but they cannot be promoted into verified `BindingEvidence`.
+
+Evidence states map to product behavior as follows:
+
+| `GraphEvidenceState` | Classification | Retryable | Surface behavior | Required actor |
+|---|---|---|---|---|
+| `verified` | Positive verified evidence. | No. | May materialize `BindingEvidence`, support compliance conclusions, or support blocking governance results when policy accepts the evidence. | None unless policy requires review. |
+| `not_found` | Verified negative evidence: the requested snapshot was inspected and the target symbol, file, edge, or range was absent. | Yes, with a different target or snapshot. | Show that the inspected target was absent. If that contradicts the intended binding, offer binding refinement, retry at another snapshot, or source-only review. | Reviewer or workspace member only when correction is needed. |
+| `unknown_not_indexed` | Usually a readiness or lazy-expansion gap. | Yes. | Queue indexing or lazy expansion and show view-level `indexing`, unless the unresolved gap remains scoped to one Decision after retry. | Daemon first. |
+| `unknown_stale` | Usually a readiness or revalidation gap. | Yes. | Rebuild or revalidate the snapshot and show view-level `stale`. If accepted binding evidence no longer matches its declared snapshot, mark the Decision `needs_grounding_review`. | Daemon first; reviewer for mismatched accepted evidence. |
+| `ambiguous` | Decision-specific grounding issue. | Yes, with disambiguation. | Mark the Decision `needs_grounding_review`, show candidate occurrences, and allow the reviewer to choose an occurrence or refine the binding hint. | Reviewer or workspace member. |
+| `unsupported` | Capability limit for exact local validation. | Sometimes. | Block verified binding or compliance from this evidence. If tied to a Decision binding, show `needs_grounding_review`; allow hosted check, source-only/advisory review, or manual binding revision. | Reviewer, workspace member, or admin depending on the action. |
+| `approximate_candidate` | Search hint, not graph evidence. | Yes, by exact validation. | Show as a suggestion only. Allow exact validation or query refinement. It must not materialize a binding or produce a blocking governance result. | Daemon or reviewer. |
+
+Graph readiness and graph evidence states are graph facts unless policy or a
+reviewer accepts them as governance facts. A failure mode such as `stale`,
+`unknown_not_indexed`, or `ambiguous` must not by itself become a durable
+Decision lifecycle event.
+
+## Graph Facts vs Governance Facts
+
+A graph fact is a recomputable claim about code evidence at a `GraphSnapshot`.
+For example: "this binding still verifies at snapshot X" or "this symbol is
+not found at snapshot Y." Graph facts belong in graph stores, local caches,
+view models, preflight output, and advisory UI unless they are accepted as
+shared authority.
+
+A governance fact is an accepted authority transition that affects Decision
+Ledger state, review state, compliance state, signoff, or enforcement. For
+example: "this verified binding was accepted as `BindingEvidence`," "this
+revalidation resolved `needs_grounding_review`," or "this compliance verdict is
+safe enough to block or unblock a merge." Governance facts must be materialized
+through the selected event store substrate so they replay from the Decision
+Ledger.
+
+Successful revalidation at a later snapshot is therefore derived view state by
+default. It becomes durable only when policy or a reviewer accepts it as shared
+authority. The original `BindingEvidence` remains immutable and continues to
+describe the snapshot where it was first verified; later snapshots may produce
+derived currentness, a durable revalidation/compliance event, or a grounding
+review state, but they must not rewrite the original evidence.
 
 ## Required API Contract
 

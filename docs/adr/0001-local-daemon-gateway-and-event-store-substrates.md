@@ -21,10 +21,14 @@ The daemon/core is boring. It validates objects, evaluates governance policy, pr
 
 Define an **event store substrate** boundary for canonical decision state. The selected event store substrate owns the durable, replayable event stream for a workspace. The bot's local database, dashboard state, MCP materialization, hosted code graph state, and search indexes are caches/materializations rebuilt from that substrate plus code/source indexes. They are not canonical authority.
 
+The event store substrate boundary expresses the purpose of the Decision Ledger, not the mechanics of a particular storage system. Git and Google Drive must both satisfy the same ledger contract: accepted governance events are durably stored, replayable into the same materialized decision state, auditable, idempotent, ordered, and health/freshness-reportable. A basic shared store such as Google Drive is sufficient when it preserves that contract.
+
+Git is a richer substrate, not a different ledger ontology. It extends the baseline Decision Ledger contract with repository-native review and resolution capabilities: branch-local proposals, PR diff review, merge conflict resolution, CI checks, and merge-gate enforcement where the repository actually has that boundary. Those capabilities must be advertised separately from the baseline ledger contract so non-git substrates are not forced to pretend they can provide PR resolution.
+
 First-class substrate flows:
 
-1. **Git-backed event store** — canonical decisions and review events live as reviewable text in the repository.
-2. **Google Drive-backed event store** — canonical decisions and review events live as replayable files in a user-provisioned Drive folder.
+1. **Google Drive-backed event store** — canonical decisions and review events live as replayable files in a user-provisioned Drive folder. This is the baseline shared-store shape for the Decision Ledger contract.
+2. **Git-backed event store** — canonical decisions and review events live as reviewable text in the repository, with optional PR/merge/CI capabilities layered on top of the baseline ledger contract.
 3. **Future event store adapters** — must implement the same replay/materialization contract before they can claim canonical authority.
 
 ADR-0007 defines the substrate-neutral governance flow: how source evidence, candidates, review commands, policy, and governance results become eligible for materialization. ADR-0001 only defines how accepted domain events are stored, replayed, and exposed by the chosen substrate.
@@ -84,7 +88,24 @@ Secrets must not be persisted as canonical event content; adapters should store 
 
 ### 6. Capability declaration
 
-Each adapter must declare what it can enforce. It must not claim CI/merge blocking unless the selected substrate actually provides a merge boundary.
+Each adapter must declare which substrate capabilities it can provide beyond the baseline ledger contract. Capability declaration is separate from append/replay/health semantics.
+
+Baseline capabilities every durable substrate must provide:
+
+- durable event preservation;
+- deterministic replay into the same Decision Ledger state;
+- audit inspection of accepted events and retained evidence pointers;
+- idempotence/conflict detection sufficient to avoid silent corruption;
+- health/freshness reporting.
+
+Additional capabilities may include:
+
+- branch-local proposals;
+- PR-native review of event/materialization changes;
+- native merge conflict resolution;
+- CI or merge-gate enforcement.
+
+An adapter must not claim CI/merge blocking unless the selected substrate actually provides a merge boundary. Drive-backed substrates should expose advisory review, dashboard flags, queued actions, or paused review states instead of claiming PR resolution.
 
 ## Shared Domain Objects
 
@@ -107,6 +128,10 @@ A substrate does not have to store all objects as separate files. It must store 
 ## Git-Backed Event Store
 
 Use git when the workspace wants boring, predictable, text-in-repo review.
+
+Git uses the same Decision Ledger event contract as Drive and future substrates. Its distinguishing feature is that accepted and proposed ledger artifacts can participate in ordinary repository review. Git can therefore extend the ledger with PR resolution: branch-local proposals are reviewed in diffs, merge conflicts expose competing event/materialization changes, and CI may enforce governance policy before merge.
+
+This extension must not leak into the baseline ledger contract. Append/replay/audit semantics must remain substrate-neutral so the same accepted domain events can be represented by a basic shared store.
 
 The canonical filesystem format is event-first. Accepted governance events are
 the durable authority. Human-readable materialized files may exist for review
@@ -167,7 +192,7 @@ infrastructure.
 
 Use Drive when the workspace starts from shared product/team memory rather than a repo PR boundary.
 
-Drive-backed events must still be replayable, ordered, idempotent, and auditable. Because Drive cannot block a merge, enforcement should surface as dashboard flags, agent warnings, queued actions, or paused review states rather than pretending to be CI.
+Drive-backed events must still be replayable, ordered, idempotent, and auditable. Drive is the reference shape for a basic shared store: it satisfies the Decision Ledger contract without adding repository-native resolution. Because Drive cannot block a merge, enforcement should surface as dashboard flags, agent warnings, queued actions, or paused review states rather than pretending to be CI.
 
 ## Non-Goals
 

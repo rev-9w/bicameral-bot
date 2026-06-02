@@ -86,6 +86,12 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `GraphEvidenceState`
 : Evidence state of a graph or symbol claim, such as verified, not found, unknown_not_indexed, unknown_stale, ambiguous, unsupported, or approximate candidate. Only verified graph claims can become BindingEvidence or support blocking governance results.
 
+`Graph fact`
+: Recomputable claim about code evidence at a GraphSnapshot.
+
+`Governance fact`
+: Accepted authority transition that affects Decision Ledger state, review state, compliance state, signoff, or enforcement.
+
 `Known evidence`
 : Evidence available to Bicameral at a point in time, including reviewed source evidence, explicit conflict metadata, feature/scope hints, verified binding evidence, accepted hosted advisories, and drift/compliance evidence. Unknown evidence is not assumed clean.
 

@@ -109,6 +109,7 @@ impl AppState {
     ///
     /// Called on daemon startup so the dashboard reflects previously
     /// persisted events after a restart/replay cycle.
+    #[allow(clippy::too_many_arguments)]
     pub async fn hydrate(
         &self,
         replayed_sources: HashMap<String, SourceRecord>,

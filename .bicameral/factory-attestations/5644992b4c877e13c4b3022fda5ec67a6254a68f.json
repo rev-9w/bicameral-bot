@@ -1,21 +1,38 @@
 {
-  "factory_commit": "6cdcedac3cd28cf6936dbe0b56ad2fdc0f1f1ff1",
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "5644992b4c877e13c4b3022fda5ec67a6254a68f",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
+  ],
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "No local setup divergence detected. Factory context loaded from latest main."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "factory_pr": null,
+    "notes": "ComplianceEvaluator implementation session. No factory-side changes required."
+  },
+  "attested_by": "Devin (Cognition AI)",
+  "timestamp": "2026-06-02T10:45:00Z",
+  "target_repo": "BicameralAI/bicameral-bot",
+  "target_branch": "devin/1780396067-compliance-evaluator",
   "issue": "#52",
   "title": "Implement ComplianceEvaluator for reflected partial drifted pending",
-  "timestamp": "2026-06-02T10:38:00Z",
   "validation": {
     "cargo_fmt": "pass",
     "cargo_test_workspace": "pass — 76 tests, 0 failures",
     "npm_run_build": "pass — dashboard built in 794ms"
   },
   "domain_entity_candidates": [
-    {
-      "entity": "ComplianceState",
-      "type": "enum",
-      "location": "bicameral-api/src/dashboard.rs",
-      "variants": ["Reflected", "Partial", "Drifted", "Pending", "Ungrounded"],
-      "role": "Technical reality axis for decision compliance"
-    },
     {
       "entity": "ComplianceEvaluator",
       "type": "struct",
@@ -44,7 +61,7 @@
       "entity": "binding_content_hashes",
       "type": "field on ReplayedState",
       "location": "bicameral-runtime/src/replay.rs",
-      "role": "Content hashes from BindToCode payloads, keyed by BindingEvidence.id, used for drift detection"
+      "role": "Content hashes from BindToCode payloads keyed by BindingEvidence.id for drift detection"
     }
   ],
   "factory_learning_signals": [
@@ -54,30 +71,19 @@
     },
     {
       "signal": "graph_readiness_boundary",
-      "detail": "Gateway operates without FileInspector (no workspace access), so compliance evaluation degrades to ungrounded/pending. Full reflected/partial/drifted requires runtime-side ComplianceEvaluator with live FileInspector"
+      "detail": "Gateway operates without FileInspector so compliance evaluation degrades to ungrounded/pending. Full reflected/partial/drifted requires runtime-side ComplianceEvaluator with live FileInspector"
     },
     {
       "signal": "content_hash_provenance",
-      "detail": "Content hashes are stored in BindToCodePayload at bind time but not in BindingEvidence.metadata. Extended ReplayedState tracks them separately via binding_content_hashes HashMap"
+      "detail": "Content hashes stored in BindToCodePayload at bind time tracked separately in ReplayedState.binding_content_hashes HashMap"
     },
     {
       "signal": "compliance_signoff_independence",
-      "detail": "Compliance state and signoff state are strictly independent axes per ADR-0006. ResolveCompliance events only mutate compliance_state, never signoff_state"
+      "detail": "Compliance state and signoff state are strictly independent axes per ADR-0006. ResolveCompliance events only mutate compliance_state never signoff_state"
     },
     {
       "signal": "replay_determinism",
       "detail": "ComplianceState is replayable via ResolveCompliance events in the event store. The replay engine handles this event type to reconstruct compliance state deterministically"
     }
-  ],
-  "adr_references": ["ADR-0006", "ADR-0007", "ADR-0010", "ADR-0011"],
-  "files_changed": [
-    "crates/bicameral-runtime/src/compliance.rs (new)",
-    "crates/bicameral-runtime/src/lib.rs",
-    "crates/bicameral-runtime/src/replay.rs",
-    "crates/bicameral-runtime/src/daemon.rs",
-    "crates/bicameral-api/src/event_store.rs",
-    "crates/bicameral-gateway/src/routes.rs",
-    "crates/bicameral-gateway/src/state.rs",
-    "crates/bicameral-gateway/src/lib.rs"
   ]
 }

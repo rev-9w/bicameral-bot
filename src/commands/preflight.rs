@@ -1,4 +1,5 @@
 use bicameral_config::WorkspaceDiscovery;
+use bicameral_runtime::grounding::SnapshotResolver;
 use std::path::Path;
 
 pub async fn run(target: &str, workspace: Option<&Path>) -> anyhow::Result<()> {
@@ -10,6 +11,24 @@ pub async fn run(target: &str, workspace: Option<&Path>) -> anyhow::Result<()> {
 
     println!("Running preflight checks for: {}", target);
     println!("  Workspace: {}", paths.workspace_root.display());
+
+    // Resolve graph snapshot identity for this workspace.
+    let resolver = SnapshotResolver::new(&paths.workspace_root);
+    match resolver.resolve_head() {
+        Ok(snapshot) => {
+            println!("  Graph snapshot:");
+            println!("    graph_snapshot_id: {}", snapshot.graph_snapshot_id);
+            println!("    repo_id:           {}", snapshot.repo_id);
+            println!("    commit_sha:        {}", snapshot.commit_sha);
+            println!("    index_version:     {}", snapshot.index_version);
+            if let Some(ref ref_name) = snapshot.ref_name {
+                println!("    ref_name:          {}", ref_name);
+            }
+        }
+        Err(e) => {
+            println!("  Graph snapshot: unavailable ({e})");
+        }
+    }
 
     // Load pending candidates from inbox for comparison
     let inbox_dir = &paths.candidates_inbox_dir;

@@ -43,6 +43,34 @@ pub async fn run_with_dashboard(
     let audit = AuditStore::open(&daemon_config.paths.audit_dir)?;
     let state = AppState::new(audit);
 
+    // Replay event store to hydrate in-memory state from prior events.
+    {
+        let replayed = crate::replay::replay_from_adapter(state.event_store.as_ref());
+        match replayed {
+            Ok(rs) => {
+                let count = rs.candidates.len() + rs.decisions.len();
+                state
+                    .hydrate(
+                        rs.sources,
+                        rs.snapshots,
+                        rs.evidence,
+                        rs.candidates,
+                        rs.decisions,
+                    )
+                    .await;
+                if count > 0 {
+                    tracing::info!(
+                        candidates = count,
+                        "Hydrated in-memory state from event-store replay"
+                    );
+                }
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "Event-store replay failed; starting with empty state");
+            }
+        }
+    }
+
     // Record daemon start
     {
         let mut audit = state.audit.write().await;

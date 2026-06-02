@@ -72,6 +72,9 @@ pub struct BindingEvidence {
     pub bound_at: DateTime<Utc>,
     #[serde(default)]
     pub metadata: serde_json::Value,
+    /// Snapshot identity at which the binding was validated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub graph_snapshot_id: Option<String>,
 }
 
 impl BindingEvidence {
@@ -90,6 +93,7 @@ impl BindingEvidence {
             explanation: None,
             bound_at: Utc::now(),
             metadata: serde_json::Value::Null,
+            graph_snapshot_id: None,
         }
     }
 }
@@ -110,4 +114,138 @@ pub enum BindingConfidence {
     Low,
     Medium,
     High,
+}
+
+/// Graph evidence state from ADR-0010 §Evidence States.
+///
+/// Distinguishes evidence state from ranking confidence. Only `Verified` graph
+/// claims may materialize bindings, support compliance conclusions, or produce
+/// blocking governance results.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphEvidenceState {
+    /// Proven against the requested snapshot.
+    Verified,
+    /// The relevant snapshot and required files were inspected; symbol/edge absent.
+    NotFound,
+    /// Required files or neighborhoods have not been parsed or resolved.
+    UnknownNotIndexed,
+    /// Available index data does not match the requested snapshot, parser version, or index version.
+    UnknownStale,
+    /// Multiple occurrences match; API cannot select one without more caller input.
+    Ambiguous,
+    /// Language, file type, generated artifact, or resolver behavior is outside supported exact validation.
+    Unsupported,
+    /// Search or ranking found a possible match, but it is not verified graph evidence.
+    ApproximateCandidate,
+}
+
+/// Identifies the code snapshot against which graph claims are made.
+///
+/// Per ADR-0010 §Definitions: a `GraphSnapshot` carries identity fields
+/// (`graph_snapshot_id`, `repo_id`, `commit_sha`, `index_version`) and
+/// optional provenance fields (`ref_name`, `merge_base_sha`, `indexed_at`,
+/// `index_source`).
+///
+/// Graph indexes are cache/runtime data only, not canonical `.bicameral/`
+/// artifacts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphSnapshot {
+    pub graph_snapshot_id: String,
+    pub repo_id: String,
+    pub commit_sha: String,
+    pub index_version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ref_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merge_base_sha: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub indexed_at: Option<DateTime<Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub index_source: Option<IndexSource>,
+}
+
+/// Where the graph index was produced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IndexSource {
+    LocalDaemon,
+    Hosted,
+    Imported,
+}
+
+/// Result of inspecting a file (or file range) against a `GraphSnapshot`.
+///
+/// Returns one of the ADR-0010 evidence states for file-level grounding.
+/// Only `verified` results may feed into binding materialization.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileInspectionResult {
+    pub path: String,
+    pub evidence_state: GraphEvidenceState,
+    pub graph_snapshot_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line_start: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line_end: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn graph_evidence_state_serializes_to_snake_case() {
+        let cases = vec![
+            (GraphEvidenceState::Verified, "\"verified\""),
+            (GraphEvidenceState::NotFound, "\"not_found\""),
+            (
+                GraphEvidenceState::UnknownNotIndexed,
+                "\"unknown_not_indexed\"",
+            ),
+            (GraphEvidenceState::UnknownStale, "\"unknown_stale\""),
+            (GraphEvidenceState::Ambiguous, "\"ambiguous\""),
+            (GraphEvidenceState::Unsupported, "\"unsupported\""),
+            (
+                GraphEvidenceState::ApproximateCandidate,
+                "\"approximate_candidate\"",
+            ),
+        ];
+        for (variant, expected) in cases {
+            assert_eq!(serde_json::to_string(&variant).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn graph_evidence_state_deserializes_from_snake_case() {
+        let cases = vec![
+            ("\"verified\"", GraphEvidenceState::Verified),
+            ("\"not_found\"", GraphEvidenceState::NotFound),
+            (
+                "\"unknown_not_indexed\"",
+                GraphEvidenceState::UnknownNotIndexed,
+            ),
+            ("\"unknown_stale\"", GraphEvidenceState::UnknownStale),
+            ("\"ambiguous\"", GraphEvidenceState::Ambiguous),
+            ("\"unsupported\"", GraphEvidenceState::Unsupported),
+            (
+                "\"approximate_candidate\"",
+                GraphEvidenceState::ApproximateCandidate,
+            ),
+        ];
+        for (json, expected) in cases {
+            assert_eq!(
+                serde_json::from_str::<GraphEvidenceState>(json).unwrap(),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn graph_evidence_state_rejects_unknown_variant() {
+        assert!(serde_json::from_str::<GraphEvidenceState>("\"ratified\"").is_err());
+    }
 }

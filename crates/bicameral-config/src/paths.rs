@@ -24,6 +24,10 @@ pub struct BicameralPaths {
     pub mods_dir: PathBuf,
     /// Factory attestations directory: `.bicameral/factory-attestations/`
     pub attestations_dir: PathBuf,
+    /// Event-store directory: `.bicameral/events/`
+    pub events_dir: PathBuf,
+    /// Retained source snapshots/evidence: `.bicameral/sources/`
+    pub sources_dir: PathBuf,
 }
 
 impl BicameralPaths {
@@ -38,6 +42,8 @@ impl BicameralPaths {
             audit_dir: dot_bicameral.join("audit"),
             mods_dir: dot_bicameral.join("mods"),
             attestations_dir: dot_bicameral.join("factory-attestations"),
+            events_dir: dot_bicameral.join("events"),
+            sources_dir: dot_bicameral.join("sources"),
             dot_bicameral,
             workspace_root,
         }
@@ -56,6 +62,8 @@ impl BicameralPaths {
         std::fs::create_dir_all(&self.audit_dir)?;
         std::fs::create_dir_all(&self.mods_dir)?;
         std::fs::create_dir_all(&self.attestations_dir)?;
+        std::fs::create_dir_all(&self.events_dir)?;
+        std::fs::create_dir_all(&self.sources_dir)?;
         Ok(())
     }
 }

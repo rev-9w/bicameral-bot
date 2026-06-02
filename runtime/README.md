@@ -37,4 +37,4 @@ Do not expose ZeroClaw's broad personal-assistant surface in the first Bicameral
 - EM-safe mod manifests and fixture runs;
 - eventual local dashboard/review queue.
 
-Agents and mods may emit candidates, evidence, hints, review commands, and advisory governance results. They must not directly create canonical decisions, ratify decisions, mark compliance resolved, or write canonical storage.
+Agents and mods may emit candidates, evidence, hints, review commands, and advisory governance results. They must not directly create canonical decisions, approve decisions, mark compliance resolved, or write canonical storage.

@@ -72,11 +72,7 @@ fn custom_stale_threshold_is_respected() {
     // Marker is 5 seconds old.
     let ts = Utc::now() - Duration::seconds(5);
     std::fs::create_dir_all(dir.path()).unwrap();
-    std::fs::write(
-        dir.path().join(".bicameral-sync-marker"),
-        ts.to_rfc3339(),
-    )
-    .unwrap();
+    std::fs::write(dir.path().join(".bicameral-sync-marker"), ts.to_rfc3339()).unwrap();
 
     // With a 10-second threshold, it should be fresh.
     let adapter = DriveFolderAdapter::with_stale_threshold(dir.path(), 10);
@@ -130,10 +126,7 @@ fn health_check_offline_reports_warnings() {
 
     assert!(!health.reachable);
     assert_eq!(health.freshness, Some(FreshnessState::Offline));
-    assert!(health
-        .warnings
-        .iter()
-        .any(|w| w.contains("not reachable")));
+    assert!(health.warnings.iter().any(|w| w.contains("not reachable")));
 }
 
 #[test]
@@ -220,7 +213,10 @@ fn replay_is_deterministic_by_timestamp_then_uuid() {
     let replayed = adapter.replay().unwrap();
     let replayed_ids: Vec<_> = replayed.iter().map(|e| e.id).collect();
     let expected_ids: Vec<_> = entries.iter().map(|e| e.id).collect();
-    assert_eq!(replayed_ids, expected_ids, "UUID tie-breaking must be deterministic");
+    assert_eq!(
+        replayed_ids, expected_ids,
+        "UUID tie-breaking must be deterministic"
+    );
 }
 
 #[test]
@@ -238,7 +234,10 @@ fn replay_is_deterministic_across_reopen() {
     let adapter2 = DriveFolderAdapter::new(dir.path());
     let replay2: Vec<_> = adapter2.replay().unwrap().iter().map(|e| e.id).collect();
 
-    assert_eq!(replay1, replay2, "Replay must be identical across re-instantiation");
+    assert_eq!(
+        replay1, replay2,
+        "Replay must be identical across re-instantiation"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -291,20 +290,17 @@ fn replay_skips_temp_files() {
     adapter.append(entry).unwrap();
 
     // Write a leftover temp file.
-    let tmp_content = serde_json::to_string_pretty(&make_entry(
-        EventType::PolicyUpdated,
-        "temp-leftover",
-        1,
-    ))
-    .unwrap();
-    std::fs::write(
-        dir.path().join(".tmp-leftover.json"),
-        &tmp_content,
-    )
-    .unwrap();
+    let tmp_content =
+        serde_json::to_string_pretty(&make_entry(EventType::PolicyUpdated, "temp-leftover", 1))
+            .unwrap();
+    std::fs::write(dir.path().join(".tmp-leftover.json"), &tmp_content).unwrap();
 
     let replayed = adapter.replay().unwrap();
-    assert_eq!(replayed.len(), 1, "Temp files must be skipped during replay");
+    assert_eq!(
+        replayed.len(),
+        1,
+        "Temp files must be skipped during replay"
+    );
     assert_eq!(replayed[0].actor, "normal");
 }
 

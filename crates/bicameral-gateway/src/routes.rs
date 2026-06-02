@@ -144,7 +144,9 @@ async fn ingest_candidate(
         .unwrap_or_else(|| "manual".to_string());
 
     // Infer decision level when omitted (ports MCP #340 heuristic).
-    let level = req.level.unwrap_or_else(|| classify_decision_level(&source_type));
+    let level = req
+        .level
+        .unwrap_or_else(|| classify_decision_level(&source_type));
 
     // 1. Build Source (portable identifier — URI, not path)
     let source_record = Source {

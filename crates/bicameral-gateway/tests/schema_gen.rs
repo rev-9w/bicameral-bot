@@ -11,8 +11,7 @@ use schemars::schema_for;
 use bicameral_gateway::routes::{IngestRequest, IngestResponse};
 
 fn schema_dir() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../protocol/schemas/v1")
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../protocol/schemas/v1")
 }
 
 fn assert_or_write(filename: &str, fresh: &str) {

@@ -1,18 +1,35 @@
 {
-  "factory_commit": "5644992b4c877e13c4b3022fda5ec67a6254a68f",
+  "version": 1,
   "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "5644992b4c877e13c4b3022fda5ec67a6254a68f",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
+  ],
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "not_applicable"
+  },
+  "end_of_session_capture": {
+    "run": true
+  },
+  "attested_by": "devin-6fa08258d20a45bbaf06eb7fadde1b4c",
+  "timestamp": "2026-06-02T11:58:00+00:00",
   "playbook": "playbooks/devin-bicameral-factory-run.md",
   "target_repo": "BicameralAI/bicameral-bot",
   "base_branch": "dev",
   "issue": "https://github.com/BicameralAI/bicameral-bot/issues/53",
   "execution_surface": "devin",
-  "session_id": "devin-6fa08258d20a45bbaf06eb7fadde1b4c",
   "validation": {
     "cargo_fmt_check": "pass",
     "cargo_test_workspace": "pass",
     "test_count": 141,
     "failed_count": 0
   },
-  "attestation_time": "2026-06-02T11:58:00Z",
   "scope": "Bot-side MCP v0.2 integration tests for ingest, preflight, bind, review, history, and search contracts."
 }

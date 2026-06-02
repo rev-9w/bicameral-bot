@@ -73,12 +73,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "The session recorded ADR 0013 for the release-artifact-backed install flow and will publish implementation follow-up as a GitHub issue."
+    "notes": "The session clarified ADR-0001 so the Decision Ledger substrate contract is distinct from optional Git PR-resolution capabilities. Follow-up implementation/RFQ issues were published separately."
   },
   "attested_by": "Codex",
-  "timestamp": "2026-06-02T07:03:50Z",
+  "timestamp": "2026-06-02T11:17:17Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/release-backed-install-flow",
+  "target_branch": "docs/ledger-substrate-baseline",
   "agent": "Codex",
   "session": "local-cli-session"
 }

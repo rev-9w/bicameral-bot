@@ -4,8 +4,9 @@
   "factory_commit": "c3684e4df9268ba3dd4069eb123bc3a4454de5dd",
   "loaded_context": [
     "README.md",
-    "CONTRIBUTING.md",
+    "CONTEXT.md",
     "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-contract.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
     "blueprints/factory-run-signals/factory-learning-signals.md",
@@ -16,13 +17,17 @@
       "source": "agent-declared",
       "reason": "Factory repo README read during playbook startup checklist."
     },
-    "CONTRIBUTING.md": {
+    "CONTEXT.md": {
       "source": "agent-declared",
-      "reason": "Factory repo CONTRIBUTING read during playbook startup checklist."
+      "reason": "Factory domain context read during playbook startup checklist."
     },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
       "reason": "Canonical factory playbook governing this implementation run."
+    },
+    "blueprints/factory-run-contract.md": {
+      "source": "agent-declared",
+      "reason": "Factory run contract defining PR evidence and validation requirements."
     },
     "blueprints/factory-run-signals/artifact-boundary.md": {
       "source": "agent-declared",
@@ -41,10 +46,10 @@
       "reason": "Factory signal contract: minimum deterministic product validation."
     }
   },
-  "task": "Implement GitHub issue #48 — Source-only preflight history and search over materialized ledger",
+  "task": "Implement GitHub issue #50 — Add tree-sitter SymbolResolver for Rust first",
   "audit_strength": "agent-declared",
   "attested_by": "Devin (Bicameral Factory Run playbook)",
-  "timestamp": "2026-05-31T22:10:00.000000+00:00",
+  "timestamp": "2026-06-02T03:55:00.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
@@ -54,12 +59,11 @@
     "run": true,
     "checks_run": [
       "cargo fmt --all -- --check",
-      "cargo test --workspace",
-      "npm run build"
+      "cargo test --workspace"
     ],
     "checks_passed": true,
     "factory_artifacts_in_diff": false,
-    "notes": "Merge conflict between #48 (query surfaces) and dev (includes #49 BindingEvidence + #51 dashboard wiring) resolved by PM — all features combined."
+    "notes": "All 108 tests pass. Rust SymbolResolver implemented per #54 decision. Capture-kind audit performed against tree-sitter-rust TAGS_QUERY."
   },
-  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at c3684e4. Issue #48 query surfaces merged with #49 BindingEvidence and #51 dashboard wiring. PM resolved merge conflict."
+  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at c3684e4. Issue #50 implements bot-owned Rust SymbolResolver per #54 decision. Carries forward lessons from bicameral-mcp#399: audited capture kinds, real fixture crate, honest evidence states, structural hashes."
 }

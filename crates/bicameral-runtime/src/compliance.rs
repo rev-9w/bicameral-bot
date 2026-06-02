@@ -120,12 +120,11 @@ impl<'a> ComplianceEvaluator<'a> {
             ComplianceState::Reflected
         } else if drifted_count == total {
             ComplianceState::Drifted
-        } else if reflected_count > 0 && (drifted_count > 0 || pending_count > 0) {
-            ComplianceState::Partial
-        } else if drifted_count > 0 && pending_count > 0 {
+        } else if (reflected_count > 0 && (drifted_count > 0 || pending_count > 0))
+            || (drifted_count > 0 && pending_count > 0)
+        {
             ComplianceState::Partial
         } else if pending_count > 0 {
-            // All non-pending are either reflected or drifted but some are pending
             ComplianceState::Pending
         } else {
             ComplianceState::Drifted

@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "5644992b4c877e13c4b3022fda5ec67a6254a68f",
+  "loaded_context": [
+    "README.md",
+    "CONTEXT.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/README.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Baseline factory guidance for the session.",
+      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
+    },
+    "CONTEXT.md": {
+      "source": "agent-declared",
+      "reason": "Factory domain glossary and context layering.",
+      "sha256": "cf6251fe81961ebc36fac6ef62104f7c5775515862c8f19ca22b404a554a0066"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical factory implementation playbook and required PR evidence fields.",
+      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+    },
+    "blueprints/factory-run-signals/README.md": {
+      "source": "agent-declared",
+      "reason": "Factory run signal contract index and freshness enforcement guidance.",
+      "sha256": "702fe83d2fa7962444bb0d5a771d8cc71ffd592ce53f7551c49065c825292e10"
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for product PR artifact boundaries.",
+      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for domain entity candidate reporting.",
+      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for raw factory learning signal reporting.",
+      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for minimum product validation evidence.",
+      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+    }
+  },
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "Factory context loaded from main (5644992). No local setup divergence."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "notes": "Substrate capability contract added per issue #76. All 116 workspace tests pass, cargo clippy clean."
+  },
+  "attested_by": "Devin",
+  "timestamp": "2026-06-02T11:54:00Z",
+  "target_repo": "BicameralAI/bicameral-bot",
+  "target_branch": "devin/1780401437-substrate-capabilities",
+  "agent": "Devin",
+  "session": "https://app.devin.ai/sessions/0cecb2c8fded473da97f65446f7f632e"
+}

@@ -6,8 +6,10 @@
 //! included so the runtime knows when data may be stale.
 
 use bicameral_api::event_store::{
-    EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateHealth, SubstrateKind,
+    EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateCapability, SubstrateHealth,
+    SubstrateKind,
 };
+use std::collections::BTreeSet;
 use chrono::Utc;
 use std::path::{Path, PathBuf};
 
@@ -127,6 +129,11 @@ impl EventStoreAdapter for DriveFolderAdapter {
             last_synced: None,
             entry_count,
             warnings,
+            capabilities: self.capabilities(),
         })
+    }
+
+    fn capabilities(&self) -> BTreeSet<SubstrateCapability> {
+        BTreeSet::from([SubstrateCapability::DurableReplay])
     }
 }

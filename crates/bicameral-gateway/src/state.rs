@@ -2,8 +2,10 @@
 
 use bicameral_api::candidate::{Decision, DecisionCandidate};
 use bicameral_api::event_store::{
-    EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateHealth, SubstrateKind,
+    EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateCapability, SubstrateHealth,
+    SubstrateKind,
 };
+use std::collections::BTreeSet;
 use bicameral_api::evidence::{BindingEvidence, SourceEvidence};
 use bicameral_api::review::ReviewState;
 use bicameral_api::source::{Source as SourceRecord, SourceSnapshot as SnapshotRecord};
@@ -68,7 +70,12 @@ impl EventStoreAdapter for GatewayEventStore {
             last_synced: None,
             entry_count: count,
             warnings: Vec::new(),
+            capabilities: self.capabilities(),
         })
+    }
+
+    fn capabilities(&self) -> BTreeSet<SubstrateCapability> {
+        BTreeSet::new()
     }
 }
 

@@ -21,7 +21,7 @@ pub use candidate::{
 };
 pub use event_store::{
     BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventStoreError, IngestPayload,
-    IngestRejection, IngestRejectionReason, SubstrateKind,
+    IngestRejection, IngestRejectionReason, SubstrateCapability, SubstrateKind,
 };
 pub use evidence::{
     BindingEvidence, FileInspectionResult, GraphEvidenceState, GraphSnapshot, IndexSource,

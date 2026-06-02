@@ -4,6 +4,7 @@
   "factory_commit": "c3684e4df9268ba3dd4069eb123bc3a4454de5dd",
   "loaded_context": [
     "README.md",
+    "CONTRIBUTING.md",
     "CONTEXT.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-contract.md",
@@ -16,6 +17,10 @@
     "README.md": {
       "source": "agent-declared",
       "reason": "Factory repo README read during playbook startup checklist."
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "Factory repo CONTRIBUTING read during playbook startup checklist."
     },
     "CONTEXT.md": {
       "source": "agent-declared",

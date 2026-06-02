@@ -25,7 +25,7 @@ pub use event_store::{
 };
 pub use evidence::{
     BindingEvidence, FileInspectionResult, GraphEvidenceState, GraphSnapshot, IndexSource,
-    SourceEvidence,
+    SourceEvidence, SymbolInspectionResult, SymbolKind, SymbolOccurrence,
 };
 pub use governance::{GovernancePolicy, GovernanceResult, GovernanceVerdict};
 pub use review::{ReviewCommand, ReviewCommandKind, ReviewState};

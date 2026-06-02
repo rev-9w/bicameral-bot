@@ -140,6 +140,63 @@ pub enum GraphEvidenceState {
     ApproximateCandidate,
 }
 
+/// Symbol category produced by exact local symbol grounding.
+///
+/// This is intentionally smaller than Rust syntax. It maps the audited
+/// tree-sitter Rust tags query capture kinds into Bicameral domain vocabulary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SymbolKind {
+    Class,
+    Function,
+    Interface,
+    Method,
+    Module,
+    Macro,
+}
+
+/// Symbol observed at a specific `GraphSnapshot`.
+///
+/// A `SymbolOccurrence` is verified evidence only when the resolver proves it
+/// against the requested snapshot and preserves enough parser/resolver metadata
+/// for later audit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SymbolOccurrence {
+    pub id: String,
+    pub name: String,
+    pub qualified_name: String,
+    pub symbol_kind: SymbolKind,
+    pub file: String,
+    pub graph_snapshot_id: String,
+    pub repo_id: String,
+    pub commit_sha: String,
+    pub index_version: String,
+    pub line_start: u32,
+    pub line_end: u32,
+    pub byte_start: usize,
+    pub byte_end: usize,
+    pub content_hash: String,
+    pub parser_identity: String,
+    pub resolver_identity: String,
+    pub capture_kind: String,
+    pub structural_hash: String,
+}
+
+/// Result of resolving a symbol request against a `GraphSnapshot`.
+///
+/// Only `evidence_state = verified` with exactly one occurrence may feed
+/// binding materialization. Other states are explicit next-step signals.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SymbolInspectionResult {
+    pub symbol: String,
+    pub evidence_state: GraphEvidenceState,
+    pub graph_snapshot_id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub occurrences: Vec<SymbolOccurrence>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
 /// Identifies the code snapshot against which graph claims are made.
 ///
 /// Per ADR-0010 §Definitions: a `GraphSnapshot` carries identity fields
@@ -247,5 +304,20 @@ mod tests {
     #[test]
     fn graph_evidence_state_rejects_unknown_variant() {
         assert!(serde_json::from_str::<GraphEvidenceState>("\"ratified\"").is_err());
+    }
+
+    #[test]
+    fn symbol_kind_serializes_to_snake_case() {
+        let cases = vec![
+            (SymbolKind::Class, "\"class\""),
+            (SymbolKind::Function, "\"function\""),
+            (SymbolKind::Interface, "\"interface\""),
+            (SymbolKind::Method, "\"method\""),
+            (SymbolKind::Module, "\"module\""),
+            (SymbolKind::Macro, "\"macro\""),
+        ];
+        for (variant, expected) in cases {
+            assert_eq!(serde_json::to_string(&variant).unwrap(), expected);
+        }
     }
 }

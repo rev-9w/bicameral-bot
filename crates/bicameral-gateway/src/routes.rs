@@ -13,11 +13,13 @@ use bicameral_api::dashboard::{
     CandidateCommandKind, CandidatePreview, DashboardReviewCommand, DecisionCommandKind,
     IngestionGateItem, LedgerCandidate, LedgerDecision, LedgerReviewItem, SignoffState,
 };
-use bicameral_api::event_store::{EventStoreAdapter, EventStoreEntry, EventType};
-#[allow(unused_imports)]
-use bicameral_api::evidence::SourceEvidence;
+use bicameral_api::event_store::{
+    BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventType, IngestPayload,
+    IngestRejection, IngestRejectionReason,
+};
+use bicameral_api::evidence::{GraphEvidenceState, SourceEvidence};
 use bicameral_api::review::{ReviewCommand, ReviewState, ReviewStatus};
-use bicameral_api::source::{Source, SourceFreshness, SourceSnapshot};
+use bicameral_api::source::{Source, SourceEvidenceRef, SourceFreshness, SourceSnapshot};
 use bicameral_audit::receipt::AuditAction;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -98,58 +100,57 @@ struct IngestGovernanceResult {
     candidate_id: String,
     action: String,
     reason: String,
-    review_state: String,
-    candidate_state: String,
+    review_state: ReviewLifecycleState,
+    candidate_state: CandidateState,
 }
 
 async fn ingest_candidate(
     State(state): State<AppState>,
     Json(req): Json<IngestRequest>,
-) -> Result<(StatusCode, Json<IngestResponse>), StatusCode> {
+) -> Result<(StatusCode, Json<IngestResponse>), (StatusCode, Json<IngestRejection>)> {
+    // Gate: reject empty evidence with a typed governance reason.
+    if req.evidence.is_empty() {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::EmptyEvidence,
+                message: "At least one evidence item is required for ingest".to_string(),
+            }),
+        ));
+    }
+
     let source_uri = req.source.clone();
     let source_type = req
         .source_type
         .clone()
         .unwrap_or_else(|| "manual".to_string());
 
-    // 1. Record Source
+    // 1. Build Source (portable identifier — URI, not path)
     let source_record = Source {
         uri: source_uri.clone(),
         source_type: source_type.clone(),
         label: req.label.clone(),
     };
-    state
-        .sources
-        .write()
-        .await
-        .insert(source_uri.clone(), source_record);
 
-    // 2. Record SourceSnapshot if content provided
-    let mut snapshot_id: Option<String> = None;
-    if let Some(ref content) = req.snapshot_content {
+    // 2. Build SourceSnapshot if content provided (content-addressed)
+    let snapshot = req.snapshot_content.as_ref().map(|content| {
         let hash = sha256_hex(content);
         let snap_addr = format!("sha256:{}", hash);
-        let snap = SourceSnapshot {
-            snapshot_addr: snap_addr.clone(),
+        SourceSnapshot {
+            snapshot_addr: snap_addr,
             snapshot_ref: source_uri.clone(),
             captured_at: chrono::Utc::now(),
             content: Some(content.clone()),
             content_hash: Some(hash),
             capture_method: None,
-        };
-        state
-            .snapshots
-            .write()
-            .await
-            .insert(snap_addr.clone(), snap);
-        snapshot_id = Some(snap_addr);
-    }
+        }
+    });
+    let snapshot_addr = snapshot.as_ref().map(|s| s.snapshot_addr.clone());
 
-    // 3. Record SourceEvidence items
-    let mut evidence_ids: Vec<String> = Vec::new();
-    let mut evidence_uuids: Vec<Uuid> = Vec::new();
+    // 3. Build SourceEvidence items
+    let mut evidence_records: Vec<SourceEvidence> = Vec::new();
     for ev_item in &req.evidence {
-        let snap_id = snapshot_id
+        let snap_id = snapshot_addr
             .clone()
             .unwrap_or_else(|| format!("inline:{}", source_uri));
         let ev = SourceEvidence::new(
@@ -159,34 +160,70 @@ async fn ingest_candidate(
             ev_item.excerpt.clone(),
             ev_item.confidence,
         );
-        let ev_id = ev.id;
-        evidence_ids.push(ev_id.to_string());
-        evidence_uuids.push(ev_id);
-        state.evidence.write().await.insert(ev_id, ev);
+        evidence_records.push(ev);
     }
 
-    // 4. Create DecisionCandidate with evidence refs
+    // 4. Build DecisionCandidate with evidence refs
     let mut candidate =
         DecisionCandidate::new(req.title, req.description, req.level, req.source.clone());
     candidate.tags = req.tags;
-    candidate.evidence_refs = evidence_uuids;
+    candidate.evidence_refs = evidence_records.iter().map(|e| e.id).collect();
     let cand_id = candidate.id;
 
-    // 5. Emit ingest event to event store
-    {
-        let entry = EventStoreEntry::new(
-            EventType::Ingest,
-            serde_json::json!({
-                "candidate_id": cand_id.to_string(),
-                "source_uri": source_uri,
-                "evidence_count": evidence_ids.len(),
-            }),
-            "gateway".to_string(),
-        );
-        let _ = state.event_store.append(entry);
-    }
+    // 5. Build portable IngestPayload and emit to event store
+    let ingest_payload = IngestPayload {
+        source: source_record.clone(),
+        snapshot: snapshot.clone(),
+        evidence: evidence_records.clone(),
+        candidate: candidate.clone(),
+    };
 
-    // 6. Audit
+    let payload_value = serde_json::to_value(&ingest_payload).map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::InvalidPayload,
+                message: "Failed to serialize ingest payload".to_string(),
+            }),
+        )
+    })?;
+
+    let entry = EventStoreEntry::new(EventType::Ingest, payload_value, "gateway".to_string());
+    state.event_store.append(entry).map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::InvalidPayload,
+                message: "Failed to append event to store".to_string(),
+            }),
+        )
+    })?;
+
+    // 6. Materialize into in-memory state
+    state
+        .sources
+        .write()
+        .await
+        .insert(source_uri.clone(), source_record);
+    if let Some(snap) = snapshot {
+        state
+            .snapshots
+            .write()
+            .await
+            .insert(snap.snapshot_addr.clone(), snap);
+    }
+    for ev in &evidence_records {
+        state.evidence.write().await.insert(ev.id, ev.clone());
+    }
+    state
+        .candidates
+        .write()
+        .await
+        .insert(cand_id, candidate.clone());
+    let review = ReviewState::new(cand_id);
+    state.reviews.write().await.insert(cand_id, review);
+
+    // 7. Audit
     {
         let mut audit = state.audit.write().await;
         let _ = audit.record(
@@ -197,28 +234,20 @@ async fn ingest_candidate(
         );
     }
 
-    // 7. Store candidate + review state
-    state
-        .candidates
-        .write()
-        .await
-        .insert(cand_id, candidate.clone());
-    let review = ReviewState::new(cand_id);
-    state.reviews.write().await.insert(cand_id, review);
-
+    let evidence_ids: Vec<String> = evidence_records.iter().map(|e| e.id.to_string()).collect();
     tracing::info!(candidate_id = %cand_id, evidence_count = evidence_ids.len(), "Candidate ingested via gateway");
 
     let response = IngestResponse {
         source_id: source_uri,
-        snapshot_id,
+        snapshot_id: snapshot_addr,
         evidence_ids,
         candidate_ids: vec![cand_id.to_string()],
         governance_results: vec![IngestGovernanceResult {
             candidate_id: cand_id.to_string(),
             action: "accepted_as_candidate".to_string(),
             reason: "Schema valid, evidence recorded".to_string(),
-            review_state: "proposed".to_string(),
-            candidate_state: "proposed".to_string(),
+            review_state: ReviewLifecycleState::Proposed,
+            candidate_state: CandidateState::Proposed,
         }],
     };
 
@@ -350,9 +379,9 @@ pub fn dashboard_api_routes() -> Router<AppState> {
 /// wrappers. Now also includes source evidence refs when available.
 async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<IngestionGateItem>> {
     let candidates = state.candidates.read().await;
-    let reviews = state.reviews.read().await;
     let stored_sources = state.sources.read().await;
     let stored_snapshots = state.snapshots.read().await;
+    let stored_evidence = state.evidence.read().await;
 
     let mut by_source: std::collections::HashMap<String, Vec<&DecisionCandidate>> =
         std::collections::HashMap::new();
@@ -393,12 +422,34 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
                     capture_method: None,
                 });
 
+            // Collect evidence refs from all candidates for this source
+            let evidence_refs: Vec<SourceEvidenceRef> = cands
+                .iter()
+                .flat_map(|c| &c.evidence_refs)
+                .filter_map(|ev_id| stored_evidence.get(ev_id))
+                .map(|ev| {
+                    let snap = stored_snapshots
+                        .values()
+                        .find(|s| s.snapshot_addr == ev.snapshot_id);
+                    SourceEvidenceRef {
+                        id: ev.id.to_string(),
+                        source_uri: source_key.clone(),
+                        snapshot_addr: ev.snapshot_id.clone(),
+                        snapshot_ref: snap
+                            .map(|s| s.snapshot_ref.clone())
+                            .unwrap_or_else(|| source_key.clone()),
+                        pointer_type: "span".to_string(),
+                        pointer_value: format!("{}:{}", ev.span_start, ev.span_end),
+                        excerpt: ev.excerpt.clone(),
+                        captured_at: ev.captured_at,
+                    }
+                })
+                .collect();
+
             let previews: Vec<CandidatePreview> = cands
                 .iter()
                 .map(|c| {
-                    let review_state = reviews
-                        .get(&c.id)
-                        .map(|r| format!("{:?}", r.status).to_lowercase());
+                    let review_state = Some(c.review_state);
                     let confidence: Option<f64> = match c.extraction_confidence {
                         bicameral_api::candidate::ExtractionConfidence::Low => Some(0.3),
                         bicameral_api::candidate::ExtractionConfidence::Medium => Some(0.6),
@@ -421,7 +472,7 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
                 snapshot,
                 source_title: source_key,
                 source_freshness: SourceFreshness::Unknown,
-                evidence: Vec::new(),
+                evidence: evidence_refs,
                 candidates: previews,
                 tracked: true,
             }
@@ -435,24 +486,63 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
 /// Returns the Ledger View projection.
 ///
 /// Now includes both promoted Decisions and queued Candidates, per spec §7 step 9.
+/// Persisted code regions from verified `BindToCode` events are surfaced here.
 async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerReviewItem>> {
+    use bicameral_api::dashboard::CodeRegion;
+
     let candidates = state.candidates.read().await;
     let decisions = state.decisions.read().await;
-    let reviews = state.reviews.read().await;
+    let stored_evidence = state.evidence.read().await;
+    let stored_snapshots = state.snapshots.read().await;
+    let bindings = state.bindings.read().await;
+
+    let resolve_sources = |evidence_refs: &[Uuid], source_uri: &str| -> Vec<SourceEvidenceRef> {
+        evidence_refs
+            .iter()
+            .filter_map(|ev_id| stored_evidence.get(ev_id))
+            .map(|ev| {
+                let snap = stored_snapshots
+                    .values()
+                    .find(|s| s.snapshot_addr == ev.snapshot_id);
+                SourceEvidenceRef {
+                    id: ev.id.to_string(),
+                    source_uri: source_uri.to_string(),
+                    snapshot_addr: ev.snapshot_id.clone(),
+                    snapshot_ref: snap
+                        .map(|s| s.snapshot_ref.clone())
+                        .unwrap_or_else(|| source_uri.to_string()),
+                    pointer_type: "span".to_string(),
+                    pointer_value: format!("{}:{}", ev.span_start, ev.span_end),
+                    excerpt: ev.excerpt.clone(),
+                    captured_at: ev.captured_at,
+                }
+            })
+            .collect()
+    };
 
     let mut items: Vec<LedgerReviewItem> = Vec::new();
 
-    // Promoted decisions
+    // Promoted decisions — with persisted code regions from bindings.
     for d in decisions.values() {
+        let source_uri = d.source_id.clone().unwrap_or_else(|| "unknown".to_string());
+        let sources = resolve_sources(&d.evidence_refs, &source_uri);
+        let regions: Option<Vec<CodeRegion>> = bindings
+            .get(&d.id)
+            .map(|bs| bs.iter().filter_map(parse_binding_to_region).collect());
+        let regions = match regions {
+            Some(ref r) if r.is_empty() => None,
+            other => other,
+        };
         items.push(LedgerReviewItem::Decision(LedgerDecision {
             id: d.id.to_string(),
             summary: d.title.clone(),
-            feature: d.source_id.clone().unwrap_or_else(|| "unknown".to_string()),
+            feature: source_uri,
             parent_id: None,
             signoff: d.signoff_state,
             compliance: d.compliance_state,
-            sources: Vec::new(),
-            regions: None,
+            review_state: d.review_state,
+            sources,
+            regions,
             conflicts_with: None,
             discovered: None,
             allowed_commands: allowed_decision_commands(d.signoff_state),
@@ -464,16 +554,14 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
         if c.candidate_state == CandidateState::Promoted {
             continue; // already shown as decision
         }
-        let review_state = reviews
-            .get(&c.id)
-            .map(|r| format!("{:?}", r.status).to_lowercase())
-            .unwrap_or_else(|| "pending".to_string());
+        let review_state = c.review_state;
+        let sources = resolve_sources(&c.evidence_refs, &c.source);
 
         items.push(LedgerReviewItem::Candidate(LedgerCandidate {
             id: c.id.to_string(),
             summary: c.title.clone(),
             feature_hint: c.tags.first().cloned(),
-            sources: Vec::new(),
+            sources,
             review_state,
             allowed_commands: vec![
                 CandidateCommandKind::AcceptCandidate,
@@ -529,6 +617,61 @@ async fn dashboard_command(
     State(state): State<AppState>,
     Json(cmd): Json<DashboardReviewCommand>,
 ) -> Result<StatusCode, StatusCode> {
+    // ingest_batch uses a snapshot_addr (not UUID) as target_id
+    if cmd.command == "ingest_batch" {
+        let snapshot_addr = &cmd.target_id;
+        let mut candidates = state.candidates.write().await;
+        let mut decisions_map = state.decisions.write().await;
+        let to_promote: Vec<Uuid> = candidates
+            .values()
+            .filter(|c| {
+                if c.candidate_state != CandidateState::Proposed {
+                    return false;
+                }
+                c.source == *snapshot_addr
+                    || state
+                        .snapshots
+                        .try_read()
+                        .map(|snaps| {
+                            snaps.values().any(|s| {
+                                s.snapshot_addr == *snapshot_addr && s.snapshot_ref == c.source
+                            })
+                        })
+                        .unwrap_or(false)
+            })
+            .map(|c| c.id)
+            .collect();
+
+        let actor = cmd
+            .reason
+            .clone()
+            .unwrap_or_else(|| "dashboard".to_string());
+
+        for cand_id in &to_promote {
+            if let Some(c) = candidates.get_mut(cand_id) {
+                c.candidate_state = CandidateState::Promoted;
+                c.review_state = ReviewLifecycleState::NeedsSignoffReview;
+
+                let decision = Decision::from_candidate(c, actor.clone());
+                let decision_id = decision.id;
+
+                let _ = state.event_store.append(EventStoreEntry::new(
+                    EventType::AcceptCandidate,
+                    serde_json::json!({
+                        "candidate_id": cand_id.to_string(),
+                        "decision_id": decision_id.to_string(),
+                    }),
+                    "dashboard".to_string(),
+                ));
+
+                decisions_map.insert(decision_id, decision);
+            }
+        }
+
+        tracing::info!(count = to_promote.len(), snapshot = %snapshot_addr, "Batch ingest promoted candidates");
+        return Ok(StatusCode::ACCEPTED);
+    }
+
     let target_id = Uuid::parse_str(&cmd.target_id).map_err(|_| StatusCode::BAD_REQUEST)?;
 
     match cmd.command.as_str() {
@@ -655,6 +798,632 @@ async fn dashboard_command(
     Ok(StatusCode::ACCEPTED)
 }
 
+// ── Query surface routes (history, search, preflight) ────────────
+
+pub fn query_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/history", get(query_history_handler))
+        .route("/api/v1/search", post(query_search_handler))
+        .route("/api/v1/preflight", post(query_preflight_handler))
+}
+
+/// History query params aligned with spec §2.2 `bicameral.history`.
+#[derive(Deserialize)]
+struct HistoryParams {
+    #[serde(default)]
+    decision_id: Option<Uuid>,
+    #[serde(default)]
+    include_events: Option<bool>,
+    #[serde(default)]
+    include_candidates: Option<bool>,
+    #[serde(default)]
+    since: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(Serialize)]
+struct HistoryDecisionEntry {
+    decision_id: Uuid,
+    candidate_id: Uuid,
+    title: String,
+    body: String,
+    level: bicameral_api::candidate::DecisionLevel,
+    signoff_state: bicameral_api::dashboard::SignoffState,
+    compliance_state: bicameral_api::dashboard::ComplianceState,
+    review_state: ReviewLifecycleState,
+    source_id: Option<String>,
+    promoted_at: chrono::DateTime<chrono::Utc>,
+    promoted_by: String,
+}
+
+#[derive(Serialize)]
+struct HistoryCandidateEntry {
+    candidate_id: Uuid,
+    title: String,
+    description: String,
+    level: bicameral_api::candidate::DecisionLevel,
+    candidate_state: CandidateState,
+    source: String,
+}
+
+#[derive(Serialize)]
+struct HistoryResponseBody {
+    decisions: Vec<HistoryDecisionEntry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    candidates: Option<Vec<HistoryCandidateEntry>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    events: Option<Vec<bicameral_api::event_store::EventStoreEntry>>,
+}
+
+async fn query_history_handler(
+    State(state): State<AppState>,
+    axum::extract::Query(params): axum::extract::Query<HistoryParams>,
+) -> Json<HistoryResponseBody> {
+    let decisions = state.decisions.read().await;
+    let mut entries: Vec<HistoryDecisionEntry> = decisions
+        .values()
+        .filter(|d| {
+            if let Some(id) = params.decision_id {
+                d.id == id
+            } else {
+                true
+            }
+        })
+        .filter(|d| {
+            if let Some(since) = params.since {
+                d.promoted_at >= since
+            } else {
+                true
+            }
+        })
+        .map(|d| HistoryDecisionEntry {
+            decision_id: d.id,
+            candidate_id: d.candidate_id,
+            title: d.title.clone(),
+            body: d.body.clone(),
+            level: d.level,
+            signoff_state: d.signoff_state,
+            compliance_state: d.compliance_state,
+            review_state: d.review_state,
+            source_id: d.source_id.clone(),
+            promoted_at: d.promoted_at,
+            promoted_by: d.promoted_by.clone(),
+        })
+        .collect();
+    entries.sort_by_key(|e| std::cmp::Reverse(e.promoted_at));
+    drop(decisions);
+
+    let candidates = if params.include_candidates.unwrap_or(false) {
+        let cands = state.candidates.read().await;
+        let mut cand_entries: Vec<HistoryCandidateEntry> = cands
+            .values()
+            .map(|c| HistoryCandidateEntry {
+                candidate_id: c.id,
+                title: c.title.clone(),
+                description: c.description.clone(),
+                level: c.level,
+                candidate_state: c.candidate_state,
+                source: c.source.clone(),
+            })
+            .collect();
+        cand_entries.sort_by(|a, b| a.title.cmp(&b.title));
+        Some(cand_entries)
+    } else {
+        None
+    };
+
+    let events = if params.include_events.unwrap_or(false) {
+        let mut evts = state.event_store.replay().unwrap_or_default();
+        if let Some(since) = params.since {
+            evts.retain(|e| e.timestamp >= since);
+        }
+        Some(evts)
+    } else {
+        None
+    };
+
+    Json(HistoryResponseBody {
+        decisions: entries,
+        candidates,
+        events,
+    })
+}
+
+/// Search request body aligned with spec §2.2 `bicameral.search`.
+#[derive(Deserialize)]
+struct SearchRequest {
+    query: String,
+    #[serde(default = "default_search_scope")]
+    scope: SearchScope,
+    #[serde(default)]
+    filters: SearchFilters,
+    #[serde(default = "default_search_limit")]
+    limit: usize,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum SearchScope {
+    Decisions,
+    Candidates,
+    All,
+}
+
+fn default_search_scope() -> SearchScope {
+    SearchScope::All
+}
+
+fn default_search_limit() -> usize {
+    20
+}
+
+#[derive(Deserialize, Default)]
+struct SearchFilters {
+    #[serde(default)]
+    level: Option<bicameral_api::candidate::DecisionLevel>,
+    #[serde(default)]
+    signoff_state: Option<bicameral_api::dashboard::SignoffState>,
+    #[serde(default)]
+    compliance_state: Option<bicameral_api::dashboard::ComplianceState>,
+}
+
+#[derive(Serialize)]
+struct SearchResult {
+    #[serde(rename = "type")]
+    result_type: String,
+    id: String,
+    title: String,
+    snippet: String,
+    relevance_score: f64,
+}
+
+#[derive(Serialize)]
+struct SearchResponseBody {
+    results: Vec<SearchResult>,
+}
+
+async fn query_search_handler(
+    State(state): State<AppState>,
+    Json(req): Json<SearchRequest>,
+) -> Json<SearchResponseBody> {
+    let q = req.query.to_lowercase();
+    let mut results = Vec::new();
+
+    if matches!(req.scope, SearchScope::All | SearchScope::Decisions) {
+        let decisions = state.decisions.read().await;
+        for d in decisions.values() {
+            if let Some(ref level) = req.filters.level {
+                if d.level != *level {
+                    continue;
+                }
+            }
+            if let Some(ref signoff) = req.filters.signoff_state {
+                if d.signoff_state != *signoff {
+                    continue;
+                }
+            }
+            if let Some(ref compliance) = req.filters.compliance_state {
+                if d.compliance_state != *compliance {
+                    continue;
+                }
+            }
+            let title_match = d.title.to_lowercase().contains(&q);
+            let body_match = d.body.to_lowercase().contains(&q);
+            if title_match || body_match {
+                let score = if title_match { 1.0 } else { 0.7 };
+                let snippet = if title_match {
+                    d.title.clone()
+                } else {
+                    search_snippet(&d.body, &q)
+                };
+                results.push(SearchResult {
+                    result_type: "decision".to_string(),
+                    id: d.id.to_string(),
+                    title: d.title.clone(),
+                    snippet,
+                    relevance_score: score,
+                });
+            }
+        }
+    }
+
+    if matches!(req.scope, SearchScope::All | SearchScope::Candidates) {
+        let candidates = state.candidates.read().await;
+        for c in candidates.values() {
+            if let Some(ref level) = req.filters.level {
+                if c.level != *level {
+                    continue;
+                }
+            }
+            let title_match = c.title.to_lowercase().contains(&q);
+            let desc_match = c.description.to_lowercase().contains(&q);
+            if title_match || desc_match {
+                let score = if title_match { 0.9 } else { 0.6 };
+                let snippet = if title_match {
+                    c.title.clone()
+                } else {
+                    search_snippet(&c.description, &q)
+                };
+                results.push(SearchResult {
+                    result_type: "candidate".to_string(),
+                    id: c.id.to_string(),
+                    title: c.title.clone(),
+                    snippet,
+                    relevance_score: score,
+                });
+            }
+        }
+
+        let evidence = state.evidence.read().await;
+        for ev in evidence.values() {
+            if ev.excerpt.to_lowercase().contains(&q) {
+                results.push(SearchResult {
+                    result_type: "source_excerpt".to_string(),
+                    id: ev.id.to_string(),
+                    title: format!("Evidence from {}", ev.snapshot_id),
+                    snippet: ev.excerpt.clone(),
+                    relevance_score: 0.5,
+                });
+            }
+        }
+    }
+
+    results.sort_by(|a, b| {
+        b.relevance_score
+            .partial_cmp(&a.relevance_score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    results.truncate(req.limit);
+
+    Json(SearchResponseBody { results })
+}
+
+fn search_snippet(text: &str, query: &str) -> String {
+    let lower = text.to_lowercase();
+    if let Some(pos) = lower.find(query) {
+        let start = pos.saturating_sub(40);
+        let end = (pos + query.len() + 40).min(text.len());
+        let slice = &text[start..end];
+        if start > 0 || end < text.len() {
+            format!("...{}...", slice.trim())
+        } else {
+            slice.to_string()
+        }
+    } else {
+        text.chars().take(80).collect()
+    }
+}
+
+/// Preflight request body aligned with spec §2.2 `bicameral.preflight`.
+#[derive(Deserialize)]
+struct PreflightRequest {
+    #[serde(default)]
+    files: Vec<String>,
+    #[serde(default)]
+    symbols: Vec<String>,
+    #[serde(default)]
+    diff_context: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    branch: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PreflightDecisionEntry {
+    decision_id: Uuid,
+    title: String,
+    level: bicameral_api::candidate::DecisionLevel,
+    signoff_state: bicameral_api::dashboard::SignoffState,
+    compliance_state: bicameral_api::dashboard::ComplianceState,
+    review_state: ReviewLifecycleState,
+    relevance: String,
+}
+
+#[derive(Serialize)]
+struct PreflightCandidateEntry {
+    candidate_id: Uuid,
+    title: String,
+    candidate_state: CandidateState,
+}
+
+#[derive(Serialize)]
+struct PreflightResponseBody {
+    relevant_decisions: Vec<PreflightDecisionEntry>,
+    relevant_candidates: Vec<PreflightCandidateEntry>,
+    warnings: Vec<String>,
+}
+
+async fn query_preflight_handler(
+    State(state): State<AppState>,
+    Json(req): Json<PreflightRequest>,
+) -> Json<PreflightResponseBody> {
+    let mut warnings = Vec::new();
+
+    if !req.symbols.is_empty() {
+        warnings.push(
+            "Symbol grounding is not available in source-only preflight. \
+             Symbols are matched against decision text only."
+                .to_string(),
+        );
+    }
+
+    let has_query_terms =
+        !req.files.is_empty() || !req.symbols.is_empty() || req.diff_context.is_some();
+
+    let query_terms = build_preflight_terms(&req);
+
+    let decisions = state.decisions.read().await;
+    let mut relevant_decisions: Vec<PreflightDecisionEntry> = decisions
+        .values()
+        .filter(|d| {
+            if !has_query_terms {
+                return true;
+            }
+            let text = format!("{} {}", d.title, d.body).to_lowercase();
+            query_terms.iter().any(|term| text.contains(term))
+        })
+        .map(|d| PreflightDecisionEntry {
+            decision_id: d.id,
+            title: d.title.clone(),
+            level: d.level,
+            signoff_state: d.signoff_state,
+            compliance_state: bicameral_api::dashboard::ComplianceState::Ungrounded,
+            review_state: d.review_state,
+            relevance: if has_query_terms {
+                "source_text_match".to_string()
+            } else {
+                "full_ledger".to_string()
+            },
+        })
+        .collect();
+    relevant_decisions.sort_by(|a, b| a.title.cmp(&b.title));
+    drop(decisions);
+
+    let candidates = state.candidates.read().await;
+    let mut relevant_candidates: Vec<PreflightCandidateEntry> = candidates
+        .values()
+        .filter(|c| {
+            if c.candidate_state == CandidateState::Promoted {
+                return false;
+            }
+            if !has_query_terms {
+                return true;
+            }
+            let text = format!("{} {}", c.title, c.description).to_lowercase();
+            query_terms.iter().any(|term| text.contains(term))
+        })
+        .map(|c| PreflightCandidateEntry {
+            candidate_id: c.id,
+            title: c.title.clone(),
+            candidate_state: c.candidate_state,
+        })
+        .collect();
+    relevant_candidates.sort_by(|a, b| a.title.cmp(&b.title));
+    drop(candidates);
+
+    if !has_query_terms && (!relevant_decisions.is_empty() || !relevant_candidates.is_empty()) {
+        warnings.push("No file/symbol/diff filter specified. Returning full ledger.".to_string());
+    }
+
+    if has_query_terms && relevant_decisions.is_empty() && relevant_candidates.is_empty() {
+        warnings.push("No decisions or candidates match the query terms.".to_string());
+    }
+
+    Json(PreflightResponseBody {
+        relevant_decisions,
+        relevant_candidates,
+        warnings,
+    })
+}
+
+fn build_preflight_terms(req: &PreflightRequest) -> Vec<String> {
+    let mut terms = Vec::new();
+    for file in &req.files {
+        let lower = file.to_lowercase();
+        terms.push(lower.clone());
+        if let Some(name) = std::path::Path::new(file).file_name() {
+            let n = name.to_string_lossy().to_lowercase();
+            terms.push(n.clone());
+            terms.push(n.replace('_', " "));
+        }
+        if let Some(stem) = std::path::Path::new(file).file_stem() {
+            let s = stem.to_string_lossy().to_lowercase();
+            terms.push(s.clone());
+            terms.push(s.replace('_', " "));
+        }
+    }
+    for sym in &req.symbols {
+        let lower = sym.to_lowercase();
+        terms.push(lower.clone());
+        terms.push(lower.replace('_', " "));
+        if let Some(last) = sym.rsplit("::").next() {
+            let l = last.to_lowercase();
+            terms.push(l.clone());
+            terms.push(l.replace('_', " "));
+        }
+    }
+    if let Some(diff) = &req.diff_context {
+        for line in diff.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with('+') || trimmed.starts_with('-') {
+                let content = trimmed[1..].trim();
+                if content.len() >= 4 {
+                    terms.push(content.to_lowercase());
+                }
+                for word in content.split_whitespace() {
+                    let w = word.to_lowercase();
+                    if w.len() >= 3 {
+                        terms.push(w);
+                    }
+                }
+            }
+        }
+    }
+    terms
+}
+
+// ── Bind-to-code routes ──────────────────────────────────────────
+
+pub fn bind_routes() -> Router<AppState> {
+    Router::new().route("/api/v1/bind", post(bind_to_code))
+}
+
+/// Bind request — accepts pre-validated binding evidence from the runtime.
+///
+/// The gateway is a thin event-store surface. Validation (file inspection,
+/// snapshot resolution) happens in the runtime/daemon layer before this call.
+/// The gateway gate-checks that the evidence state is `verified` before
+/// emitting the BindToCode event. Non-verified evidence is rejected.
+#[derive(Deserialize)]
+struct BindRequest {
+    decision_id: Uuid,
+    /// Pre-validated binding evidence from runtime.
+    binding: bicameral_api::evidence::BindingEvidence,
+    graph_snapshot_id: String,
+    validated_sha: String,
+    evidence_state: GraphEvidenceState,
+    #[serde(default)]
+    content_hash: Option<String>,
+    #[serde(default)]
+    line_start: Option<u32>,
+    #[serde(default)]
+    line_end: Option<u32>,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum BindResponse {
+    Bound {
+        binding_id: String,
+        decision_id: String,
+        target: String,
+        graph_snapshot_id: String,
+        validated_sha: String,
+        content_hash: Option<String>,
+    },
+    Rejected {
+        evidence_state: GraphEvidenceState,
+        detail: String,
+    },
+}
+
+async fn bind_to_code(
+    State(state): State<AppState>,
+    Json(req): Json<BindRequest>,
+) -> Result<(StatusCode, Json<BindResponse>), StatusCode> {
+    // Verify the decision exists.
+    {
+        let decisions = state.decisions.read().await;
+        if !decisions.contains_key(&req.decision_id) {
+            return Err(StatusCode::NOT_FOUND);
+        }
+    }
+
+    // Gate: only verified evidence may materialize (ADR-0010).
+    if req.evidence_state != GraphEvidenceState::Verified {
+        return Ok((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(BindResponse::Rejected {
+                evidence_state: req.evidence_state,
+                detail: format!(
+                    "Only verified evidence may materialize bindings; got {:?}",
+                    req.evidence_state
+                ),
+            }),
+        ));
+    }
+
+    let binding_id = req.binding.id;
+    let target = req.binding.target.clone();
+
+    // Emit BindToCode event to event store.
+    let payload = BindToCodePayload {
+        decision_id: req.decision_id,
+        binding: req.binding.clone(),
+        graph_snapshot_id: req.graph_snapshot_id.clone(),
+        validated_sha: req.validated_sha.clone(),
+        evidence_state: GraphEvidenceState::Verified,
+        content_hash: req.content_hash.clone(),
+        line_start: req.line_start,
+        line_end: req.line_end,
+    };
+
+    let _ = state.event_store.append(EventStoreEntry::new(
+        EventType::BindToCode,
+        serde_json::to_value(&payload).unwrap_or_default(),
+        "gateway".to_string(),
+    ));
+
+    // Materialize binding into in-memory state.
+    state
+        .bindings
+        .write()
+        .await
+        .entry(req.decision_id)
+        .or_default()
+        .push(req.binding);
+
+    // Audit
+    {
+        let mut audit = state.audit.write().await;
+        let _ = audit.record(
+            AuditAction::ReviewCommandIssued,
+            "gateway".to_string(),
+            Some(req.decision_id),
+            format!("Bound decision {} to {}", req.decision_id, target),
+        );
+    }
+
+    tracing::info!(decision_id = %req.decision_id, binding_id = %binding_id, "bind_to_code: bound");
+    Ok((
+        StatusCode::CREATED,
+        Json(BindResponse::Bound {
+            binding_id: binding_id.to_string(),
+            decision_id: req.decision_id.to_string(),
+            target,
+            graph_snapshot_id: req.graph_snapshot_id,
+            validated_sha: req.validated_sha,
+            content_hash: req.content_hash,
+        }),
+    ))
+}
+
+/// Parse a `BindingEvidence` target into a `CodeRegion` for Ledger View display.
+fn parse_binding_to_region(
+    binding: &bicameral_api::evidence::BindingEvidence,
+) -> Option<bicameral_api::dashboard::CodeRegion> {
+    // Target format: "file:start-end" or "file:line" or "file"
+    let target = &binding.target;
+
+    if let Some((file, range)) = target.rsplit_once(':') {
+        if let Some((start_s, end_s)) = range.split_once('-') {
+            if let (Ok(start), Ok(end)) = (start_s.parse::<u32>(), end_s.parse::<u32>()) {
+                return Some(bicameral_api::dashboard::CodeRegion {
+                    file: file.to_string(),
+                    start_line: start,
+                    end_line: end,
+                    content_hash: None,
+                });
+            }
+        }
+        if let Ok(line) = range.parse::<u32>() {
+            return Some(bicameral_api::dashboard::CodeRegion {
+                file: file.to_string(),
+                start_line: line,
+                end_line: line,
+                content_hash: None,
+            });
+        }
+    }
+
+    // Whole-file binding: use line 0-0 as sentinel.
+    Some(bicameral_api::dashboard::CodeRegion {
+        file: target.clone(),
+        start_line: 0,
+        end_line: 0,
+        content_hash: None,
+    })
+}
+
 fn sha256_hex(input: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(input.as_bytes());
@@ -684,6 +1453,8 @@ mod tests {
             .merge(review_routes())
             .merge(status_routes())
             .merge(dashboard_api_routes())
+            .merge(query_routes())
+            .merge(bind_routes())
             .with_state(state)
     }
 
@@ -762,7 +1533,8 @@ mod tests {
             "title": "Promote me",
             "description": "Should become decision",
             "level": "product",
-            "source": "test"
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
         });
         let resp = app
             .clone()
@@ -843,7 +1615,8 @@ mod tests {
             "title": "Approve me",
             "description": "Will be approved",
             "level": "architecture",
-            "source": "test"
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
         });
         app.clone()
             .oneshot(
@@ -944,7 +1717,8 @@ mod tests {
                                 "title": title,
                                 "description": "test",
                                 "level": "product",
-                                "source": "test"
+                                "source": "test",
+                                "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
                             }))
                             .unwrap(),
                         ))
@@ -1036,7 +1810,8 @@ mod tests {
             "title": "Test",
             "description": "test",
             "level": "implementation",
-            "source": "test"
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
         });
         app.clone()
             .oneshot(
@@ -1076,5 +1851,385 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::ACCEPTED);
+    }
+
+    // ── Query surface tests ──────────────────────────────────────
+
+    #[tokio::test]
+    async fn history_returns_empty_initially() {
+        let app = test_app();
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/history")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert!(parsed["decisions"].as_array().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn history_returns_decisions_after_promotion() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(dashboard_api_routes())
+            .merge(query_routes())
+            .with_state(state.clone());
+
+        // Ingest
+        let body = serde_json::json!({
+            "title": "History test decision",
+            "description": "Should appear in history",
+            "level": "architecture",
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
+        });
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let cand_id = state
+            .candidates
+            .read()
+            .await
+            .keys()
+            .next()
+            .unwrap()
+            .to_string();
+
+        // Accept candidate
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/dashboard/command")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "target_id": cand_id,
+                            "command": "accept_candidate"
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        // Query history
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/history?include_candidates=true")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(parsed["decisions"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            parsed["decisions"][0]["title"].as_str().unwrap(),
+            "History test decision"
+        );
+        assert!(parsed["candidates"].as_array().unwrap().len() >= 1);
+    }
+
+    #[tokio::test]
+    async fn search_returns_empty_for_no_match() {
+        let app = test_app();
+        let body = serde_json::json!({
+            "query": "nonexistent_term_xyz"
+        });
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/search")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert!(parsed["results"].as_array().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn search_finds_ingested_candidates() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(query_routes())
+            .with_state(state.clone());
+
+        let body = serde_json::json!({
+            "title": "Microservice architecture",
+            "description": "Use microservices for scalability",
+            "level": "architecture",
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test excerpt"}]
+        });
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let search = serde_json::json!({
+            "query": "microservice"
+        });
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/search")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&search).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let results = parsed["results"].as_array().unwrap();
+        assert!(!results.is_empty());
+        assert_eq!(results[0]["type"].as_str().unwrap(), "candidate");
+    }
+
+    #[tokio::test]
+    async fn preflight_returns_ungrounded_compliance() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(dashboard_api_routes())
+            .merge(query_routes())
+            .with_state(state.clone());
+
+        // Ingest + promote
+        let body = serde_json::json!({
+            "title": "Auth service JWT validation",
+            "description": "All auth endpoints must validate JWT tokens",
+            "level": "architecture",
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "jwt validation"}]
+        });
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let cand_id = state
+            .candidates
+            .read()
+            .await
+            .keys()
+            .next()
+            .unwrap()
+            .to_string();
+
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/dashboard/command")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "target_id": cand_id,
+                            "command": "accept_candidate"
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        // Preflight with matching file
+        let preflight = serde_json::json!({
+            "files": ["src/auth_service.rs"]
+        });
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/preflight")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&preflight).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let decisions = parsed["relevant_decisions"].as_array().unwrap();
+        assert!(!decisions.is_empty());
+        assert_eq!(
+            decisions[0]["compliance_state"].as_str().unwrap(),
+            "ungrounded"
+        );
+    }
+
+    #[tokio::test]
+    async fn preflight_no_false_conflicts() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(dashboard_api_routes())
+            .merge(query_routes())
+            .with_state(state.clone());
+
+        // Ingest + promote
+        let body = serde_json::json!({
+            "title": "Database migration strategy",
+            "description": "Use PostgreSQL for production",
+            "level": "architecture",
+            "source": "test",
+            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "postgres"}]
+        });
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let cand_id = state
+            .candidates
+            .read()
+            .await
+            .keys()
+            .next()
+            .unwrap()
+            .to_string();
+
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/dashboard/command")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "target_id": cand_id,
+                            "command": "accept_candidate"
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        // Preflight with unrelated file
+        let preflight = serde_json::json!({
+            "files": ["src/totally_unrelated_module.rs"]
+        });
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/preflight")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&preflight).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let decisions = parsed["relevant_decisions"].as_array().unwrap();
+        assert!(
+            decisions.is_empty(),
+            "Preflight must not claim false relevance for unrelated files"
+        );
+    }
+
+    #[tokio::test]
+    async fn preflight_warns_about_symbols() {
+        let app = test_app();
+        let preflight = serde_json::json!({
+            "symbols": ["foo::bar::Baz"]
+        });
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/preflight")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_string(&preflight).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let warnings = parsed["warnings"].as_array().unwrap();
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.as_str().unwrap().contains("Symbol grounding")),
+            "Should warn that symbol grounding is unavailable"
+        );
     }
 }

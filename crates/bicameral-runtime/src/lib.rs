@@ -7,10 +7,22 @@
 //! Derived from ZeroClaw's runtime layer (daemon, service, approval, SOP).
 //! See NOTICE and runtime/UPSTREAM-ZEROCLAW.md for attribution.
 
+pub mod bind_to_code;
 pub mod daemon;
 pub mod event_store_adapters;
 pub mod governance;
+pub mod grounding;
+pub mod history;
+pub mod preflight;
+pub mod replay;
+pub mod search;
 pub mod service;
 
+pub use bind_to_code::{bind_to_code as bind_to_code_fn, BindToCodeRequest, BindToCodeResult};
 pub use daemon::{DaemonConfig, DaemonExit};
 pub use governance::GovernanceEngine;
+pub use grounding::{FileInspector, GroundingError, SnapshotResolver};
+pub use history::{query_history, HistoryQuery, HistoryResponse};
+pub use preflight::{query_preflight, PreflightQuery, PreflightResponse};
+pub use replay::{replay_from_adapter, ReplayedState};
+pub use search::{query_search, SearchQuery, SearchResponse};

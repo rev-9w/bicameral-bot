@@ -4,7 +4,7 @@ use bicameral_api::candidate::{Decision, DecisionCandidate};
 use bicameral_api::event_store::{
     EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateHealth, SubstrateKind,
 };
-use bicameral_api::evidence::SourceEvidence;
+use bicameral_api::evidence::{BindingEvidence, SourceEvidence};
 use bicameral_api::review::ReviewState;
 use bicameral_api::source::{Source as SourceRecord, SourceSnapshot as SnapshotRecord};
 use bicameral_audit::AuditStore;
@@ -81,6 +81,8 @@ pub struct AppState {
     pub sources: Arc<RwLock<HashMap<String, SourceRecord>>>,
     pub snapshots: Arc<RwLock<HashMap<String, SnapshotRecord>>>,
     pub evidence: Arc<RwLock<HashMap<Uuid, SourceEvidence>>>,
+    /// Binding evidence grouped by decision ID.
+    pub bindings: Arc<RwLock<HashMap<Uuid, Vec<BindingEvidence>>>>,
     pub event_store: Arc<GatewayEventStore>,
     pub audit: Arc<RwLock<AuditStore>>,
 }
@@ -94,8 +96,47 @@ impl AppState {
             sources: Arc::new(RwLock::new(HashMap::new())),
             snapshots: Arc::new(RwLock::new(HashMap::new())),
             evidence: Arc::new(RwLock::new(HashMap::new())),
+            bindings: Arc::new(RwLock::new(HashMap::new())),
             event_store: Arc::new(GatewayEventStore::new()),
             audit: Arc::new(RwLock::new(audit)),
+        }
+    }
+
+    /// Hydrate in-memory maps from replayed event-store state.
+    ///
+    /// Called on daemon startup so the dashboard reflects previously
+    /// persisted events after a restart/replay cycle.
+    pub async fn hydrate(
+        &self,
+        replayed_sources: HashMap<String, SourceRecord>,
+        replayed_snapshots: HashMap<String, SnapshotRecord>,
+        replayed_evidence: HashMap<Uuid, SourceEvidence>,
+        replayed_candidates: HashMap<Uuid, DecisionCandidate>,
+        replayed_decisions: HashMap<Uuid, Decision>,
+    ) {
+        let mut sources = self.sources.write().await;
+        for (k, v) in replayed_sources {
+            sources.insert(k, v);
+        }
+
+        let mut snapshots = self.snapshots.write().await;
+        for (k, v) in replayed_snapshots {
+            snapshots.insert(k, v);
+        }
+
+        let mut evidence = self.evidence.write().await;
+        for (k, v) in replayed_evidence {
+            evidence.insert(k, v);
+        }
+
+        let mut candidates = self.candidates.write().await;
+        for (k, v) in replayed_candidates {
+            candidates.insert(k, v);
+        }
+
+        let mut decisions = self.decisions.write().await;
+        for (k, v) in replayed_decisions {
+            decisions.insert(k, v);
         }
     }
 }

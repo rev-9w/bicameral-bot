@@ -6,7 +6,6 @@
     "README.md",
     "CONTRIBUTING.md",
     "CONTEXT.md",
-    "INSTRUCTIONS.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/README.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
@@ -17,58 +16,69 @@
   "context_evidence": {
     "README.md": {
       "source": "agent-declared",
-      "reason": "Baseline factory guidance for the session."
-    },
-    "CONTEXT.md": {
-      "source": "agent-declared",
-      "reason": "Factory domain glossary and context layering."
-    },
-    "INSTRUCTIONS.md": {
-      "source": "agent-declared",
-      "reason": "Factory product-session setup instructions."
-    },
-    "playbooks/devin-bicameral-factory-run.md": {
-      "source": "agent-declared",
-      "reason": "Canonical factory implementation playbook and required PR evidence fields."
+      "reason": "Factory repo README read during playbook startup checklist.",
+      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
     },
     "CONTRIBUTING.md": {
       "source": "agent-declared",
-      "reason": "PAMA contribution and demotion-loop rules."
+      "reason": "Factory repo CONTRIBUTING read during playbook startup checklist.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "CONTEXT.md": {
+      "source": "agent-declared",
+      "reason": "Factory repo CONTEXT read during playbook startup checklist for domain term boundaries.",
+      "sha256": "cf6251fe81961ebc36fac6ef62104f7c5775515862c8f19ca22b404a554a0066"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical factory playbook governing this implementation run.",
+      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
     },
     "blueprints/factory-run-signals/README.md": {
       "source": "agent-declared",
-      "reason": "Factory run signal contract index and freshness enforcement guidance."
+      "reason": "Signal contracts index read during startup checklist.",
+      "sha256": "702fe83d2fa7962444bb0d5a771d8cc71ffd592ce53f7551c49065c825292e10"
     },
     "blueprints/factory-run-signals/artifact-boundary.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for product PR artifact boundaries."
+      "reason": "Artifact boundary signal contract — verified no factory scratch artifacts in diff.",
+      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
     },
     "blueprints/factory-run-signals/domain-entity-candidates.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for domain entity candidate reporting."
+      "reason": "Domain entity candidates signal contract — candidates listed in PR body.",
+      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
     },
     "blueprints/factory-run-signals/factory-learning-signals.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for raw factory learning signal reporting."
+      "reason": "Factory learning signals contract — observations recorded in PR body.",
+      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
     },
     "blueprints/factory-run-signals/minimum-product-validation.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for minimum product validation evidence."
+      "reason": "Minimum product validation contract — cargo test/clippy run and results recorded.",
+      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
     }
   },
+  "task": "Implement GitHub issue #79 — Harden Drive basic-store substrate for baseline Decision Ledger",
+  "audit_strength": "agent-declared",
+  "attested_by": "Devin (Bicameral Factory Run playbook)",
+  "timestamp": "2026-06-02T22:16:53.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
-    "notes": "Factory context loaded from main (5644992). No local setup divergence."
+    "notes": "No local setup divergence. Factory context loaded from main at 5644992."
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "EventStoreAdapter conformance test harness per issue #77. All 11 conformance tests pass across MemoryAdapter, GitAdapter, DriveFolderAdapter. Full workspace tests pass, cargo clippy clean."
+    "checks_run": [
+      "cargo test -p bicameral-runtime",
+      "cargo test --workspace",
+      "cargo clippy --workspace"
+    ],
+    "checks_passed": true,
+    "factory_artifacts_in_diff": false,
+    "notes": "All checks pass. 33 runtime tests (22 hardening + 11 conformance). 0 clippy warnings. No factory scratch artifacts in product diff."
   },
-  "attested_by": "Devin",
-  "timestamp": "2026-06-02T13:15:00Z",
-  "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780405834-event-store-conformance-harness",
-  "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/0e03163212284cb4a9338e38573ddb7d"
+  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at 5644992. Followed startup checklist, implementation boundaries, verification, and PR evidence requirements. No factory scratch artifacts committed. Domain entity candidates and factory learning signals recorded in PR body."
 }

@@ -73,12 +73,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "The session clarified ADR-0001 so the Decision Ledger substrate contract is distinct from optional Git PR-resolution capabilities. Follow-up implementation/RFQ issues were published separately."
+    "notes": "The session clarified graph facts versus governance facts and made ADR-0010 the single source of truth for graph validation/readiness failure modes. Follow-up RFQs were published separately."
   },
   "attested_by": "Codex",
-  "timestamp": "2026-06-02T11:17:17Z",
+  "timestamp": "2026-06-02T11:43:12Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/ledger-substrate-baseline",
+  "target_branch": "docs/graph-failure-mode-sot",
   "agent": "Codex",
   "session": "local-cli-session"
 }

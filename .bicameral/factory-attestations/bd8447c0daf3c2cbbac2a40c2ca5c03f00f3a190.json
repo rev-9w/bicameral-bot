@@ -11,7 +11,12 @@
     "blueprints/factory-attestation.md",
     "skills/factory-skill-manifest.json",
     "skills/bic/pre-pr-factory-attestation/SKILL.md",
-    "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md"
+    "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
   ],
   "context_evidence": {
     "README.md": {
@@ -68,12 +73,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "The session discovered a reusable CONTEXT.md formatting rule: separate domain entities from formal relationship facts and reserve terminology notes for likely misuse. Promoted to bicameral-factory in PR #18."
+    "notes": "The session recorded ADR 0013 for the release-artifact-backed install flow and will publish implementation follow-up as a GitHub issue."
   },
   "attested_by": "Codex",
-  "timestamp": "2026-05-30T09:03:07Z",
+  "timestamp": "2026-06-02T07:03:50Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "document-promotion-demotion-workflow",
+  "target_branch": "docs/release-backed-install-flow",
   "agent": "Codex",
   "session": "local-cli-session"
 }

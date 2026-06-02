@@ -177,9 +177,7 @@ mod tests {
         let yamls: Vec<_> = std::fs::read_dir(dir.path())
             .unwrap()
             .filter_map(|e| e.ok())
-            .filter(|e| {
-                e.path().extension().and_then(|ext| ext.to_str()) == Some("yaml")
-            })
+            .filter(|e| e.path().extension().and_then(|ext| ext.to_str()) == Some("yaml"))
             .collect();
         assert_eq!(yamls.len(), 1, "exactly one YAML event file expected");
 
@@ -208,9 +206,7 @@ mod tests {
         let yamls: Vec<_> = std::fs::read_dir(dir.path())
             .unwrap()
             .filter_map(|e| e.ok())
-            .filter(|e| {
-                e.path().extension().and_then(|ext| ext.to_str()) == Some("yaml")
-            })
+            .filter(|e| e.path().extension().and_then(|ext| ext.to_str()) == Some("yaml"))
             .collect();
 
         let content = std::fs::read_to_string(yamls[0].path()).unwrap();
@@ -218,10 +214,7 @@ mod tests {
             content.contains("human-readable-test"),
             "YAML must contain actor string in readable form"
         );
-        assert!(
-            content.contains("ingest"),
-            "YAML must contain event type"
-        );
+        assert!(content.contains("ingest"), "YAML must contain event type");
     }
 
     #[test]

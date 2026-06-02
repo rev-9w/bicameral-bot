@@ -155,9 +155,7 @@ impl GitAdapter {
         std::fs::read_dir(dir)
             .map(|rd| {
                 rd.filter_map(|e| e.ok())
-                    .filter(|e| {
-                        e.path().extension().and_then(|ext| ext.to_str()) == Some("yaml")
-                    })
+                    .filter(|e| e.path().extension().and_then(|ext| ext.to_str()) == Some("yaml"))
                     .count()
             })
             .unwrap_or(0)

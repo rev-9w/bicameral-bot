@@ -6,7 +6,6 @@
     "README.md",
     "CONTRIBUTING.md",
     "CONTEXT.md",
-    "INSTRUCTIONS.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/README.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
@@ -23,17 +22,13 @@
       "source": "agent-declared",
       "reason": "Factory domain glossary and context layering."
     },
-    "INSTRUCTIONS.md": {
+    "CONTRIBUTING.md": {
       "source": "agent-declared",
-      "reason": "Factory product-session setup instructions."
+      "reason": "PAMA contribution and demotion-loop rules."
     },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
       "reason": "Canonical factory implementation playbook and required PR evidence fields."
-    },
-    "CONTRIBUTING.md": {
-      "source": "agent-declared",
-      "reason": "PAMA contribution and demotion-loop rules."
     },
     "blueprints/factory-run-signals/README.md": {
       "source": "agent-declared",
@@ -63,12 +58,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "EventStoreAdapter conformance test harness per issue #77. All 11 conformance tests pass across MemoryAdapter, GitAdapter, DriveFolderAdapter. Full workspace tests pass, cargo clippy clean."
+    "notes": "Optional level/span fields on IngestRequest + versioned JSON Schema under protocol/schemas/. cargo test --workspace passes (all tests). cargo clippy clean."
   },
   "attested_by": "Devin",
-  "timestamp": "2026-06-02T13:15:00Z",
+  "timestamp": "2026-06-02T22:15:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780405834-event-store-conformance-harness",
+  "target_branch": "devin/1748905620-optional-ingest-fields-schema",
   "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/0e03163212284cb4a9338e38573ddb7d"
+  "session": "https://app.devin.ai/sessions/b42ed9312a1f474e8b03ad89a0d78108"
 }

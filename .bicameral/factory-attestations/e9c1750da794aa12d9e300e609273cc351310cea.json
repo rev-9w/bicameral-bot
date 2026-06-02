@@ -8,16 +8,16 @@
     "INSTRUCTIONS.md",
     "CONTEXT.md",
     "PAMA.md",
-    "skills/factory-skill-manifest.json",
-    "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md",
-    "skills/bic/mattpocock/engineering/grill-with-docs/ADR-FORMAT.md",
-    "skills/bic/pre-pr-factory-attestation/SKILL.md",
-    "blueprints/factory-attestation.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
     "blueprints/factory-run-signals/factory-learning-signals.md",
-    "blueprints/factory-run-signals/minimum-product-validation.md"
+    "blueprints/factory-run-signals/minimum-product-validation.md",
+    "skills/factory-skill-manifest.json",
+    "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md",
+    "skills/bic/mattpocock/engineering/grill-with-docs/ADR-FORMAT.md",
+    "skills/bic/pre-pr-factory-attestation/SKILL.md",
+    "blueprints/factory-attestation.md"
   ],
   "context_evidence": {
     "README.md": {
@@ -79,11 +79,11 @@
   "end_of_session_capture": {
     "run": true,
     "factory_pr": null,
-    "notes": "No reusable factory artifact or correction was discovered. The ADR update uses existing product-domain terms and does not promote new CONTEXT.md vocabulary."
+    "notes": "ADR-0012 records the Rust SymbolResolver boundary and follow-up scope after #50 was implemented by Devin. No new reusable factory artifact or correction was discovered; product-context terms GraphSnapshot, GraphEvidenceState, and SymbolOccurrence were already promoted into CONTEXT.md."
   },
   "attested_by": "Codex",
-  "timestamp": "2026-06-02T02:15:02Z",
+  "timestamp": "2026-06-02T05:30:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/19-grounding-readiness-actions",
+  "target_branch": "docs/50-rust-symbolresolver-adr",
   "agent": "Codex"
 }

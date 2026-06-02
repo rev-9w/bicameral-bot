@@ -121,6 +121,24 @@ pub enum SubstrateCapability {
     CiMergeGateEnforcement,
 }
 
+/// Freshness assessment of the substrate's local state.
+///
+/// Used by shared-store substrates (Drive, future cloud adapters) to surface
+/// staleness, offline state, and sync-unknown conditions. Git substrates
+/// typically report `Fresh` because the working copy is the authority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FreshnessState {
+    /// Local data is current (sync marker within threshold).
+    Fresh,
+    /// Sync marker exists but is older than the configured threshold.
+    Stale,
+    /// Folder exists but no sync marker — freshness cannot be determined.
+    Unknown,
+    /// Folder is not reachable or does not exist.
+    Offline,
+}
+
 /// Health/freshness status of the event-store substrate.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SubstrateHealth {
@@ -128,6 +146,8 @@ pub struct SubstrateHealth {
     pub reachable: bool,
     pub last_synced: Option<DateTime<Utc>>,
     pub entry_count: usize,
+    #[serde(default)]
+    pub freshness: Option<FreshnessState>,
     #[serde(default)]
     pub warnings: Vec<String>,
     #[serde(default)]

@@ -59,6 +59,7 @@ impl EventStoreAdapter for MemoryAdapter {
             reachable: true,
             last_synced: None,
             entry_count,
+            freshness: None,
             warnings: vec!["In-memory adapter — not persistent".to_string()],
             capabilities: self.capabilities(),
         })

@@ -5,10 +5,7 @@
   "loaded_context": [
     "README.md",
     "CONTRIBUTING.md",
-    "CONTEXT.md",
-    "INSTRUCTIONS.md",
     "playbooks/devin-bicameral-factory-run.md",
-    "blueprints/factory-run-signals/README.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
     "blueprints/factory-run-signals/factory-learning-signals.md",
@@ -17,58 +14,53 @@
   "context_evidence": {
     "README.md": {
       "source": "agent-declared",
-      "reason": "Baseline factory guidance for the session."
-    },
-    "CONTEXT.md": {
-      "source": "agent-declared",
-      "reason": "Factory domain glossary and context layering."
-    },
-    "INSTRUCTIONS.md": {
-      "source": "agent-declared",
-      "reason": "Factory product-session setup instructions."
-    },
-    "playbooks/devin-bicameral-factory-run.md": {
-      "source": "agent-declared",
-      "reason": "Canonical factory implementation playbook and required PR evidence fields."
+      "reason": "Factory repo README for governance context.",
+      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
     },
     "CONTRIBUTING.md": {
       "source": "agent-declared",
-      "reason": "PAMA contribution and demotion-loop rules."
+      "reason": "PAMA contribution and demotion-loop rules.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
     },
-    "blueprints/factory-run-signals/README.md": {
+    "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
-      "reason": "Factory run signal contract index and freshness enforcement guidance."
+      "reason": "Canonical factory implementation playbook governing this run.",
+      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
     },
     "blueprints/factory-run-signals/artifact-boundary.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for product PR artifact boundaries."
+      "reason": "Required factory signal contract for product PR artifact boundaries.",
+      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
     },
     "blueprints/factory-run-signals/domain-entity-candidates.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for domain entity candidate reporting."
+      "reason": "Required factory signal contract for domain entity candidate reporting.",
+      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
     },
     "blueprints/factory-run-signals/factory-learning-signals.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for raw factory learning signal reporting."
+      "reason": "Required factory signal contract for raw factory learning signal reporting.",
+      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
     },
     "blueprints/factory-run-signals/minimum-product-validation.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for minimum product validation evidence."
+      "reason": "Required factory signal contract for minimum product validation evidence.",
+      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
     }
   },
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
-    "notes": "Factory context loaded from main (5644992). No local setup divergence."
+    "notes": "Factory context loaded from bicameral-factory main at commit 5644992. No local divergence."
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "EventStoreAdapter conformance test harness per issue #77. All 11 conformance tests pass across MemoryAdapter, GitAdapter, DriveFolderAdapter. Full workspace tests pass, cargo clippy clean."
+    "notes": "Release workflow, onboard/service/doctor CLI implementation per issue #70. Validation: cargo fmt/build/test/clippy all pass."
   },
   "attested_by": "Devin",
-  "timestamp": "2026-06-02T13:15:00Z",
+  "timestamp": "2026-06-02T12:00:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780405834-event-store-conformance-harness",
+  "target_branch": "devin/1780401337-release-install-onboard",
   "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/0e03163212284cb4a9338e38573ddb7d"
+  "session": "Bicameral Factory Run: issue #70 release workflow and install CLI"
 }

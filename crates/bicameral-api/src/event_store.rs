@@ -7,6 +7,7 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use uuid::Uuid;
 
 /// Substrate-neutral event store adapter trait.
@@ -26,6 +27,10 @@ pub trait EventStoreAdapter: Send + Sync {
 
     /// Check connectivity/freshness of the substrate.
     fn health_check(&self) -> Result<SubstrateHealth, EventStoreError>;
+
+    /// Declare the optional capabilities this substrate supports beyond
+    /// the baseline append/replay/health contract.
+    fn capabilities(&self) -> BTreeSet<SubstrateCapability>;
 }
 
 /// A single entry in the event store.
@@ -94,6 +99,28 @@ pub enum SubstrateKind {
     Memory,
 }
 
+/// Optional capabilities a substrate may advertise beyond the baseline
+/// append/replay/health contract.
+///
+/// The baseline contract (append, replay, health_check) is always present on
+/// every `EventStoreAdapter`. Capabilities declared here represent additional
+/// substrate-specific behaviors that higher layers can query at runtime to
+/// decide which governance or resolution workflows are available.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SubstrateCapability {
+    /// Events survive process restarts and are recoverable from durable storage.
+    DurableReplay,
+    /// The substrate supports branch-local proposal isolation (e.g. git branches).
+    BranchLocalProposals,
+    /// Review discussion is native to the substrate (e.g. GitHub PR reviews).
+    PrNativeReview,
+    /// The substrate can detect and surface merge conflicts natively.
+    NativeMergeConflictResolution,
+    /// CI or merge-gate enforcement is available on the substrate.
+    CiMergeGateEnforcement,
+}
+
 /// Health/freshness status of the event-store substrate.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SubstrateHealth {
@@ -103,6 +130,8 @@ pub struct SubstrateHealth {
     pub entry_count: usize,
     #[serde(default)]
     pub warnings: Vec<String>,
+    #[serde(default)]
+    pub capabilities: BTreeSet<SubstrateCapability>,
 }
 
 /// Portable ingest event payload — the domain data recorded in an `Ingest` event.

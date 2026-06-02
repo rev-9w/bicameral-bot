@@ -4,8 +4,10 @@
 //! line in the events file. Sync happens through normal git push/pull.
 
 use bicameral_api::event_store::{
-    EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateHealth, SubstrateKind,
+    EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateCapability, SubstrateHealth,
+    SubstrateKind,
 };
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// Git-backed event store adapter.
@@ -90,6 +92,17 @@ impl EventStoreAdapter for GitAdapter {
             last_synced: None,
             entry_count,
             warnings: Vec::new(),
+            capabilities: self.capabilities(),
         })
+    }
+
+    fn capabilities(&self) -> BTreeSet<SubstrateCapability> {
+        BTreeSet::from([
+            SubstrateCapability::DurableReplay,
+            SubstrateCapability::BranchLocalProposals,
+            SubstrateCapability::PrNativeReview,
+            SubstrateCapability::NativeMergeConflictResolution,
+            SubstrateCapability::CiMergeGateEnforcement,
+        ])
     }
 }

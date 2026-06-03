@@ -369,6 +369,14 @@ struct ServiceStatusResponse {
     decision_count: usize,
     review_count: usize,
     event_count: usize,
+    substrate: SubstrateStatusResponse,
+}
+
+#[derive(Serialize)]
+struct SubstrateStatusResponse {
+    kind: bicameral_api::event_store::SubstrateKind,
+    capabilities: Vec<bicameral_api::event_store::SubstrateCapability>,
+    explanation: String,
 }
 
 async fn service_status(State(state): State<AppState>) -> Json<ServiceStatusResponse> {
@@ -377,12 +385,35 @@ async fn service_status(State(state): State<AppState>) -> Json<ServiceStatusResp
     let review_count = state.reviews.read().await.len();
     let event_count = state.event_store.replay().map(|e| e.len()).unwrap_or(0);
 
+    let kind = state.event_store.substrate_kind();
+    let caps = state.event_store.capabilities();
+    let explanation = match kind {
+        bicameral_api::event_store::SubstrateKind::Git => {
+            if caps.contains(&bicameral_api::event_store::SubstrateCapability::CiMergeGateEnforcement) {
+                "Git substrate with PR-resolution and CI/merge-gate enforcement".to_string()
+            } else {
+                "Git substrate with PR-resolution capabilities (CI gate not configured)".to_string()
+            }
+        }
+        bicameral_api::event_store::SubstrateKind::DriveFolder => {
+            "Drive/basic-store substrate: baseline Decision Ledger (no PR/CI capabilities)".to_string()
+        }
+        bicameral_api::event_store::SubstrateKind::Memory => {
+            "In-memory substrate (testing only, no durable capabilities)".to_string()
+        }
+    };
+
     Json(ServiceStatusResponse {
         status: "running".to_string(),
         candidate_count,
         decision_count,
         review_count,
         event_count,
+        substrate: SubstrateStatusResponse {
+            kind,
+            capabilities: caps.into_iter().collect(),
+            explanation,
+        },
     })
 }
 
@@ -2437,6 +2468,37 @@ mod tests {
                 .iter()
                 .any(|w| w.as_str().unwrap().contains("Symbol grounding")),
             "Should warn that symbol grounding is unavailable"
+        );
+    }
+
+    #[tokio::test]
+    async fn status_endpoint_includes_substrate_info() {
+        let app = test_app();
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/status")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+        // In-memory gateway store is SubstrateKind::Memory
+        assert_eq!(parsed["substrate"]["kind"].as_str().unwrap(), "memory");
+        assert!(parsed["substrate"]["capabilities"].is_array());
+        assert!(parsed["substrate"]["explanation"].is_string());
+        // Memory substrate does not claim CI/merge enforcement
+        let explanation = parsed["substrate"]["explanation"].as_str().unwrap();
+        assert!(
+            !explanation.contains("CI") || explanation.contains("no durable"),
+            "Memory substrate must not claim CI enforcement"
         );
     }
 }

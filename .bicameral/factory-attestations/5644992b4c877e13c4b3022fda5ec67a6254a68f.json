@@ -6,7 +6,12 @@
     "README.md",
     "CONTRIBUTING.md",
     "CONTEXT.md",
-    "playbooks/devin-bicameral-factory-run.md"
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/README.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
   ],
   "context_evidence": {
     "README.md": {
@@ -24,6 +29,26 @@
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
       "reason": "Canonical factory implementation playbook and required PR evidence fields."
+    },
+    "blueprints/factory-run-signals/README.md": {
+      "source": "agent-declared",
+      "reason": "Factory run signal contract index and freshness enforcement guidance."
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for product PR artifact boundaries."
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for domain entity candidate reporting."
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for raw factory learning signal reporting."
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for minimum product validation evidence."
     }
   },
   "local_setup_divergence": {
@@ -33,7 +58,7 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Issue #80 terminal integration slice: substrate UX, docs, config, migration note. cargo test --workspace passes (193 tests). No clippy errors."
+    "notes": "Issue #80 terminal integration slice: substrate UX, docs, config, migration note. cargo test --workspace passes (193 tests). cargo clippy clean. cargo fmt clean."
   },
   "attested_by": "Devin",
   "timestamp": "2026-06-03T02:30:00Z",

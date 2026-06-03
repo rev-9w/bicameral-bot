@@ -389,14 +389,17 @@ async fn service_status(State(state): State<AppState>) -> Json<ServiceStatusResp
     let caps = state.event_store.capabilities();
     let explanation = match kind {
         bicameral_api::event_store::SubstrateKind::Git => {
-            if caps.contains(&bicameral_api::event_store::SubstrateCapability::CiMergeGateEnforcement) {
+            if caps
+                .contains(&bicameral_api::event_store::SubstrateCapability::CiMergeGateEnforcement)
+            {
                 "Git substrate with PR-resolution and CI/merge-gate enforcement".to_string()
             } else {
                 "Git substrate with PR-resolution capabilities (CI gate not configured)".to_string()
             }
         }
         bicameral_api::event_store::SubstrateKind::DriveFolder => {
-            "Drive/basic-store substrate: baseline Decision Ledger (no PR/CI capabilities)".to_string()
+            "Drive/basic-store substrate: baseline Decision Ledger (no PR/CI capabilities)"
+                .to_string()
         }
         bicameral_api::event_store::SubstrateKind::Memory => {
             "In-memory substrate (testing only, no durable capabilities)".to_string()

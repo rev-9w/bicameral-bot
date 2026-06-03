@@ -97,9 +97,7 @@ fn substrate_display_name(kind: SubstrateKind) -> &'static str {
 
 fn substrate_purpose(kind: SubstrateKind) -> &'static str {
     match kind {
-        SubstrateKind::Git => {
-            "Extends baseline Decision Ledger with PR-resolution capabilities"
-        }
+        SubstrateKind::Git => "Extends baseline Decision Ledger with PR-resolution capabilities",
         SubstrateKind::DriveFolder => {
             "Satisfies baseline Decision Ledger contract via shared file store"
         }

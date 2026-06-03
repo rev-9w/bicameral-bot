@@ -99,6 +99,30 @@ pub enum SubstrateKind {
     Memory,
 }
 
+impl std::fmt::Display for SubstrateKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Git => write!(f, "git"),
+            Self::DriveFolder => write!(f, "drive_folder"),
+            Self::Memory => write!(f, "memory"),
+        }
+    }
+}
+
+impl std::fmt::Display for SubstrateCapability {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::DurableReplay => write!(f, "durable_replay"),
+            Self::BranchLocalProposals => write!(f, "branch_local_proposals"),
+            Self::PrNativeReview => write!(f, "pr_native_review"),
+            Self::NativeMergeConflictResolution => {
+                write!(f, "native_merge_conflict_resolution")
+            }
+            Self::CiMergeGateEnforcement => write!(f, "ci_merge_gate_enforcement"),
+        }
+    }
+}
+
 /// Optional capabilities a substrate may advertise beyond the baseline
 /// append/replay/health contract.
 ///

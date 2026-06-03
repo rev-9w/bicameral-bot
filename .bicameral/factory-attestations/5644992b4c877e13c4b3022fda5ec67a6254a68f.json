@@ -58,12 +58,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Optional level/span fields on IngestRequest + versioned JSON Schema under protocol/schemas/. cargo test --workspace passes (all tests). cargo clippy clean."
+    "notes": "Issue #80 terminal integration slice: substrate UX, docs, config, migration note. cargo test --workspace passes (193 tests). cargo clippy clean. cargo fmt clean."
   },
   "attested_by": "Devin",
-  "timestamp": "2026-06-02T22:15:00Z",
+  "timestamp": "2026-06-03T02:30:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1748905620-optional-ingest-fields-schema",
+  "target_branch": "devin/1780452550-integrate-substrate-ux",
   "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/b42ed9312a1f474e8b03ad89a0d78108"
+  "session": "https://app.devin.ai/sessions/c9ed07904e5c46a1b051b12c1abbae32"
 }

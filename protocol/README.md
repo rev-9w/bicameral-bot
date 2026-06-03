@@ -18,7 +18,48 @@ The former standalone `bicameral-protocol` repository is deprecated. Keep schema
 - `GovernanceResult`
 - `ConflictSignal`
 - `GroundingSuggestion`
+- `ToolRequest` — canonical local tool API request (ADR-0002, issue #103)
+- `ToolResponse` — canonical local tool API response
+- `AuthorityContext` — actor identity, auth method, policy scope, audit metadata
+- `ToolCommand` — the local command registry (ingest, preflight, binding, review, history, search)
+- `ExternalIngestEnvelope` — external/source-system evidence submission (separate from ToolRequest)
 
 ## Rule
 
 Protocol objects are reviewable claims, evidence, commands, or advisories. They are not canonical authority until governance policy accepts them and an event store adapter materializes the accepted event.
+
+## ToolRequest contract (v2)
+
+Per ADR-0002 and issue #103, `ToolRequest` is the transport-neutral local action/query object. All local surfaces (MCP, CLI, TUI, dashboard) map their actions into a `ToolRequest` before the daemon validates and evaluates governance policy.
+
+**MCP v0.2 direct payload compatibility is not preserved.** MCP clients must migrate to tool calls that map into canonical `ToolRequest` commands.
+
+### Interface rule
+
+```text
+surface action
+  → ToolRequest (command + AuthorityContext)
+  → daemon validation and governance policy
+  → ToolResponse (status + result + governance_result)
+  → event store adapter materialization, if accepted
+```
+
+### Local command registry
+
+| Command | Description |
+|---------|-------------|
+| `ingest.submit_local` | Submit source evidence and/or decision candidates |
+| `preflight.run` | Surface relevant decisions before implementation |
+| `binding.create` | Propose binding evidence for a decision/candidate |
+| `binding.inspect` | Inspect existing bindings |
+| `review.accept_candidate` | Accept a candidate through governance |
+| `review.reject_candidate` | Reject a candidate |
+| `review.approve_signoff` | Approve signoff on a promoted decision |
+| `review.reject_signoff` | Reject signoff on a promoted decision |
+| `review.resolve_compliance` | Resolve compliance state for a decision |
+| `history.list` | Read replayed/materialized decision state |
+| `search.query` | Search decisions, candidates, and bindings |
+
+### External ingest separation
+
+`ExternalIngestEnvelope` is **not** a `ToolRequest`. It enters the daemon through the external ingest gate and cannot carry review commands, authority context, tool commands, policy grants, canonical decisions, event-store writes, signoff approval, compliance resolution, or blocking governance results. See `v2/fixtures/invalid-external-ingest-*.json` for forbidden-path examples.

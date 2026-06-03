@@ -58,12 +58,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Optional level/span fields on IngestRequest + versioned JSON Schema under protocol/schemas/. cargo test --workspace passes (all tests). cargo clippy clean."
+    "notes": "Canonical ToolRequest/ToolResponse local tool API (#103). cargo test --workspace passes (18 tests in bicameral-api, all workspace tests green). cargo fmt clean. cargo clippy clean."
   },
   "attested_by": "Devin",
-  "timestamp": "2026-06-02T22:15:00Z",
+  "timestamp": "2026-06-03T02:15:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1748905620-optional-ingest-fields-schema",
+  "target_branch": "devin/1780452620-tool-request-api",
   "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/b42ed9312a1f474e8b03ad89a0d78108"
+  "session": "https://app.devin.ai/sessions/f590fac058f1469782b37a93b24a8738"
 }

@@ -24,6 +24,9 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `BindingEvidence`
 : Reviewable evidence relating a Decision to a code path, symbol, diff, dependency, workflow, or deploy surface.
 
+`ReasoningArtifact`
+: Immutable advisory output from a configured reasoning provider for one reasoning task and canonical request. It may support candidates, hints, summaries, and rationale, but it is not Decision Ledger authority.
+
 `BindingLineage`
 : Derived or governed relationship that connects BindingEvidence observations for the same Decision target across multiple GraphSnapshots.
 
@@ -50,9 +53,17 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `Demote`
 : Governed Ledger View transition that lowers a Decision's authority without recreating it as a candidate.
 
+`Refresh extraction`
+: User-facing action that requests a new hosted ReasoningArtifact for the same extraction task despite an existing memoized artifact.
+
+`ReasoningArtifact replacement`
+: Team-visible hosted transition that marks a refreshed ReasoningArtifact as current and supersedes the prior hosted artifact for that extraction task.
+
 ## Relationships
 
 `DecisionCandidate` cites `SourceEvidence` [0..*].
+
+`DecisionCandidate` may reference `ReasoningArtifact` [0..*].
 
 `Decision` cites `SourceEvidence` [1..*].
 
@@ -65,6 +76,10 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `Promote` turns `DecisionCandidate` into `Decision` [0..1].
 
 `Demote` targets `Decision` [1].
+
+`Refresh extraction` creates `ReasoningArtifact` [1].
+
+`ReasoningArtifact replacement` supersedes `ReasoningArtifact` [1].
 
 ## Supporting Terms
 
@@ -114,6 +129,8 @@ Bicameral captures implementation-constraining decisions from product, code, and
 
 - `Decision` is not a suggestion, opinion, note, or general product knowledge.
 - `DecisionCandidate` is non-canonical until governance policy accepts a review command and the selected event store substrate materializes the event.
+- `ReasoningArtifact` is not canonical Decision Ledger authority, model truth, ReviewEvent authority, or a substitute for governance policy.
+- `Refresh extraction` is not Decision promotion; it creates a new hosted advisory artifact for team-visible replacement review.
 - `Source` is not immutable evidence; immutable evidence is cited through `SourceSnapshot` and `SourceEvidence`.
 - `Ledger View`, dashboards, SurrealDB, search indexes, and hosted graphs are not durable authority.
 - `Signoff` is not compliance, drift, or grounding status.

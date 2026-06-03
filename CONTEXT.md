@@ -24,6 +24,9 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `BindingEvidence`
 : Reviewable evidence relating a Decision to a code path, symbol, diff, dependency, workflow, or deploy surface.
 
+`BindingLineage`
+: Derived or governed relationship that connects BindingEvidence observations for the same Decision target across multiple GraphSnapshots.
+
 `GraphSnapshot`
 : Named code snapshot against which local or hosted graph evidence is validated. In git-backed workspaces this is anchored by repository identity, commit SHA, and graph index version; branch names are provenance, not durable identity.
 

@@ -91,6 +91,7 @@ impl EventStoreAdapter for GitAdapter {
             reachable: true,
             last_synced: None,
             entry_count,
+            freshness: None,
             warnings: Vec::new(),
             capabilities: self.capabilities(),
         })

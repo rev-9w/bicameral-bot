@@ -69,6 +69,7 @@ impl EventStoreAdapter for GatewayEventStore {
             reachable: true,
             last_synced: None,
             entry_count: count,
+            freshness: None,
             warnings: Vec::new(),
             capabilities: self.capabilities(),
         })

@@ -14,6 +14,7 @@ pub mod evidence;
 pub mod governance;
 pub mod review;
 pub mod source;
+pub mod tool_request;
 
 pub use candidate::{
     CandidateState, Decision, DecisionCandidate, DecisionLevel, ExtractionConfidence,
@@ -30,3 +31,7 @@ pub use evidence::{
 };
 pub use governance::{GovernancePolicy, GovernanceResult, GovernanceVerdict};
 pub use review::{ReviewCommand, ReviewCommandKind, ReviewState};
+pub use tool_request::{
+    AuthMethod, AuthorityContext, ExternalIngestEnvelope, ToolCommand, ToolRequest, ToolResponse,
+    ToolResponseStatus,
+};

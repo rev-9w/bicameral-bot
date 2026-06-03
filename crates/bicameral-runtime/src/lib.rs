@@ -27,6 +27,8 @@ pub use compliance::{
 pub use daemon::{DaemonConfig, DaemonExit};
 pub use governance::GovernanceEngine;
 pub use grounding::{FileInspector, GroundingError, SnapshotResolver};
+// Re-export snapshot resolution types from the API crate for convenience.
+pub use bicameral_api::evidence::{GraphReadiness, SnapshotResolution};
 pub use history::{query_history, HistoryQuery, HistoryResponse};
 pub use preflight::{query_preflight, PreflightQuery, PreflightResponse};
 pub use replay::{replay_from_adapter, ReplayedState};

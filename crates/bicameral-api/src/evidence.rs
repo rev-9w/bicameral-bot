@@ -116,11 +116,107 @@ pub enum BindingConfidence {
     High,
 }
 
+/// Graph readiness state from ADR-0010 §GraphReadiness.
+///
+/// Checked before a Ledger View compliance or grounded-conflict read. Applies
+/// to the requested snapshot scope for the view, not to every Decision row
+/// individually.
+///
+/// Downstream consumers (`bind_to_code`, `preflight`, `compliance`) should
+/// inspect this state before attempting graph operations. Only `Ready` permits
+/// verified graph claims.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphReadiness {
+    /// Required graph snapshot is available for the requested compliance or
+    /// grounded read.
+    Ready,
+    /// Snapshot or graph neighborhood is being built.
+    Indexing,
+    /// Index exists but does not match the requested commit, index version,
+    /// parser version, or resolver version.
+    Stale,
+    /// Indexing or revalidation failed.
+    Failed,
+    /// Local graph support is unavailable for this workspace.
+    NotConfigured,
+}
+
+/// Result of resolving a requested ref to a `GraphSnapshot`.
+///
+/// When the ref is locally available and resolves to a commit, the result is
+/// `Resolved` with the snapshot. Otherwise, the result describes why the
+/// ref could not be resolved. This is distinct from `GraphEvidenceState::NotFound`,
+/// which means the snapshot *was* inspected and the target symbol/file/range was
+/// absent.
+///
+/// Downstream consumers (`bind_to_code`, `preflight`, `compliance`) can pattern-match
+/// on this type to distinguish a usable snapshot from a typed unavailability reason.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum SnapshotResolution {
+    /// Ref resolved to a locally inspectable snapshot.
+    Resolved { snapshot: GraphSnapshot },
+    /// The requested ref does not exist in the local repository.
+    RefNotAvailable {
+        requested_ref: String,
+        detail: String,
+    },
+    /// The ref exists but the index is stale (wrong commit, parser version,
+    /// or index version).
+    StaleIndex {
+        requested_ref: String,
+        detail: String,
+    },
+    /// Resolution requires hosted or team graph visibility that is not
+    /// available locally.
+    HostedRequired {
+        requested_ref: String,
+        detail: String,
+    },
+    /// Resolution failed for an unexpected reason (e.g. git command error).
+    Failed {
+        requested_ref: String,
+        detail: String,
+    },
+}
+
+impl SnapshotResolution {
+    /// Returns the resolved snapshot if available, or `None`.
+    pub fn snapshot(&self) -> Option<&GraphSnapshot> {
+        match self {
+            SnapshotResolution::Resolved { snapshot } => Some(snapshot),
+            _ => None,
+        }
+    }
+
+    /// Returns `true` when the resolution succeeded.
+    pub fn is_resolved(&self) -> bool {
+        matches!(self, SnapshotResolution::Resolved { .. })
+    }
+
+    /// Returns the `GraphReadiness` that corresponds to this resolution outcome.
+    pub fn readiness(&self) -> GraphReadiness {
+        match self {
+            SnapshotResolution::Resolved { .. } => GraphReadiness::Ready,
+            SnapshotResolution::StaleIndex { .. } => GraphReadiness::Stale,
+            SnapshotResolution::RefNotAvailable { .. } => GraphReadiness::Failed,
+            SnapshotResolution::HostedRequired { .. } => GraphReadiness::NotConfigured,
+            SnapshotResolution::Failed { .. } => GraphReadiness::Failed,
+        }
+    }
+}
+
 /// Graph evidence state from ADR-0010 §Evidence States.
 ///
 /// Distinguishes evidence state from ranking confidence. Only `Verified` graph
 /// claims may materialize bindings, support compliance conclusions, or produce
 /// blocking governance results.
+///
+/// **Important**: `NotFound` is verified negative evidence — the snapshot was
+/// inspected and the target was absent. It must not be used for unavailable
+/// refs or unresolved snapshots. Use `SnapshotResolution::RefNotAvailable` for
+/// those cases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GraphEvidenceState {
@@ -334,5 +430,89 @@ mod tests {
     #[test]
     fn graph_evidence_state_rejects_unknown_variant() {
         assert!(serde_json::from_str::<GraphEvidenceState>("\"ratified\"").is_err());
+    }
+
+    #[test]
+    fn graph_readiness_serializes_to_snake_case() {
+        let cases = vec![
+            (GraphReadiness::Ready, "\"ready\""),
+            (GraphReadiness::Indexing, "\"indexing\""),
+            (GraphReadiness::Stale, "\"stale\""),
+            (GraphReadiness::Failed, "\"failed\""),
+            (GraphReadiness::NotConfigured, "\"not_configured\""),
+        ];
+        for (variant, expected) in cases {
+            assert_eq!(serde_json::to_string(&variant).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn graph_readiness_round_trips() {
+        for variant in [
+            GraphReadiness::Ready,
+            GraphReadiness::Indexing,
+            GraphReadiness::Stale,
+            GraphReadiness::Failed,
+            GraphReadiness::NotConfigured,
+        ] {
+            let json = serde_json::to_string(&variant).unwrap();
+            let back: GraphReadiness = serde_json::from_str(&json).unwrap();
+            assert_eq!(variant, back);
+        }
+    }
+
+    #[test]
+    fn snapshot_resolution_resolved_serializes_with_tag() {
+        let snap = GraphSnapshot {
+            graph_snapshot_id: "gs-abc".into(),
+            repo_id: "owner/repo".into(),
+            commit_sha: "abc123".into(),
+            index_version: "v1".into(),
+            ref_name: None,
+            merge_base_sha: None,
+            indexed_at: None,
+            index_source: None,
+        };
+        let res = SnapshotResolution::Resolved {
+            snapshot: snap.clone(),
+        };
+        let json = serde_json::to_value(&res).unwrap();
+        assert_eq!(json["status"], "resolved");
+        assert_eq!(json["snapshot"]["graph_snapshot_id"], "gs-abc");
+        assert!(res.is_resolved());
+        assert_eq!(res.snapshot().unwrap().commit_sha, "abc123");
+        assert_eq!(res.readiness(), GraphReadiness::Ready);
+    }
+
+    #[test]
+    fn snapshot_resolution_ref_not_available_serializes() {
+        let res = SnapshotResolution::RefNotAvailable {
+            requested_ref: "origin/feature".into(),
+            detail: "ref not found locally".into(),
+        };
+        let json = serde_json::to_value(&res).unwrap();
+        assert_eq!(json["status"], "ref_not_available");
+        assert_eq!(json["requested_ref"], "origin/feature");
+        assert!(!res.is_resolved());
+        assert!(res.snapshot().is_none());
+        assert_eq!(res.readiness(), GraphReadiness::Failed);
+    }
+
+    #[test]
+    fn snapshot_resolution_stale_index_readiness() {
+        let res = SnapshotResolution::StaleIndex {
+            requested_ref: "main".into(),
+            detail: "index version mismatch".into(),
+        };
+        assert_eq!(res.readiness(), GraphReadiness::Stale);
+    }
+
+    #[test]
+    fn snapshot_resolution_hosted_required_readiness() {
+        let res = SnapshotResolution::HostedRequired {
+            requested_ref: "pr/42".into(),
+            detail: "requires team graph".into(),
+        };
+        assert_eq!(res.readiness(), GraphReadiness::NotConfigured);
     }
 }

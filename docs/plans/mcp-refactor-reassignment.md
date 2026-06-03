@@ -167,7 +167,7 @@ This is not the RFQ set. It is the reassignment map used to create RFQs.
 **Recommended owner:** `@Knapp-Kevin`  
 **Secondary reviewer:** `@jinhongkuan`  
 **MCP code stripped:** `dashboard/`, `dashboard/frontend/`, `pulse/`, `assets/dashboard*`, `handlers/dashboard.py`  
-**Historical evidence:** PRs #437/#461/#463/#464, #465, #466, #472; dashboard ADRs under MCP `docs/architecture/`.  
+**Historical evidence:** PRs #37, #106, #437/#461/#463/#464, #465, #466, #472; issues #76, #278, #437; dashboard ADRs under MCP `docs/architecture/`.  
 **Bot output:** Bot owns review UI/Ledger View; MCP may later expose only a `bicameral.dashboard` convenience command if bot provides a URL.  
 **Dependency:** RFQs 1, 2, 9, 11 for live data.
 
@@ -177,19 +177,39 @@ This is not the RFQ set. It is the reassignment map used to create RFQs.
 **Recommended owner:** `@jinhongkuan`  
 **Secondary reviewers:** `@Knapp-Kevin`, `@silongtan`  
 **MCP code stripped:** `setup_wizard.py`, `cli/*`, `skills/`, `.claude/skills`, release/install hooks, reset/update/diagnose CLIs  
-**Historical evidence:** PRs #491-#496, #506, #512, #521, #525; bot ADR-0013.  
+**Historical evidence:** PRs #55, #95, #107, #117, #201, #239, #459, #491-#496, #506, #508, #512, #521, #525; issues #124, #146, #147, #154, #156, #199, #200, #209, #218, #252, #263, #277, #278, #300; bot ADR-0013.  
 **Bot output:** Bot owns onboarding, daemon install, service lifecycle, state migrations, diagnostics. MCP setup only registers the MCP server and points to bot.  
-**Risk:** Keep contributor symlink/platform handling only where still relevant.
+**Risk:** Keep contributor symlink/platform handling only where still relevant. Decide which CLI/skill behavior remains in MCP as transport help versus moves to bot onboarding, factory-governed skills, or retires.
 
 ### 16. Observability, Usage, Feedback, and Skill Telemetry
 
 **RFQ title:** Retire MCP-local telemetry or map it to bot observability ToolRequests  
 **Recommended owner:** `@jinhongkuan`  
-**Secondary reviewer:** `@Knapp-Kevin`  
-**MCP code stripped:** `handlers/usage_summary.py`, `handlers/feedback.py`, `handlers/skill.py`, `local_counters.py`, telemetry helpers  
-**Historical evidence:** PRs #503, #510, #511; issues #39, #42, #43, #65.  
+**Secondary reviewers:** `@Knapp-Kevin`, `@silongtan`  
+**MCP code stripped:** `handlers/usage_summary.py`, `handlers/feedback.py`, `handlers/skill.py`, `handlers/update.py`, `handlers/diagnose.py`, `cli/diagnose.py`, `cli/_diagnose_gather.py`, `local_counters.py`, `telemetry.py`, `telemetry_flags.py`, `preflight_telemetry.py`, update/diagnose/doctor skills  
+**Historical evidence:** PRs #95, #101, #406, #488, #491, #498, #500, #503, #510, #511; issues #39, #42, #43, #65, #199, #200, #252, #301.  
 **Bot output:** Either bot-owned observability contract or explicit removal from MCP.  
-**Risk:** Do not retain telemetry write commands that look like governance commands.
+**Risk:** Do not retain telemetry write commands that look like governance commands. Diagnose/operator recovery likely belongs with bot-owned daemon lifecycle, while privacy-preserving report/consent behavior needs explicit product policy.
+
+### 16A. CLI Retention Boundary
+
+**RFQ title:** Define bicameral-mcp CLI retention boundary after bot migration  
+**Recommended owner:** `@jinhongkuan`  
+**Secondary reviewers:** `@Knapp-Kevin`, `@silongtan`  
+**MCP code stripped:** `cli/*.py`, command entry points, release/update/reset/diagnose wrappers  
+**Historical evidence:** PRs #107, #117, #406, #508; issues #124, #252, #277, #437.  
+**Bot output:** Clear split between bot CLI commands and any MCP package helper commands that remain only for registration/smoke testing.  
+**Risk:** Leaving operational CLI commands in MCP recreates the old hidden daemon/runtime boundary.
+
+### 16B. Skills and Slash Command Rehome
+
+**RFQ title:** Rehome slash-command skills into bot or factory-governed skill contracts  
+**Recommended owner:** `@Knapp-Kevin`  
+**Secondary reviewers:** `@jinhongkuan`, `@silongtan`  
+**MCP code stripped:** `skills/**`, `.claude/skills`, skill packaging/release checks  
+**Historical evidence:** PRs #55, #172, #174, #201, #521; issues #146, #147, #154, #156, #200, #218, #263, #278, #300, #357.  
+**Bot output:** Skills either call bot/MCP ToolRequest surfaces, move to factory-governed skill distribution, or are retired with migration notes.  
+**Risk:** Skills can silently preserve obsolete commands after MCP server removal unless treated as part of the refactor.
 
 ### 17. MCP Thin-Client Refactor and Compatibility Tests
 
@@ -211,7 +231,7 @@ This is not the RFQ set. It is the reassignment map used to create RFQs.
 6. RFQs 11-12 - Review commands and collision/context review.
 7. RFQs 4-5 - Source adapters and team sync, with repo-target decisions.
 8. RFQ 10 - CodeGenome replacement/retirement.
-9. RFQs 13-16 - removal, dashboard, setup, observability retirements.
+9. RFQs 13-16B - removal, dashboard, setup, CLI, skills, observability retirements.
 10. RFQ 17 - MCP thin-client strip and compatibility tests.
 
 ## RFQ Creation Notes
@@ -221,4 +241,3 @@ This is not the RFQ set. It is the reassignment map used to create RFQs.
 - RFQs should name both `bicameral-bot` and `bicameral-mcp` acceptance effects when relevant.
 - RFQs involving source adapters should decide whether implementation belongs in bot or `bicameral-integrations`.
 - RFQs involving hosted/team behavior should not conflict with ADR-0015: hosted advisory artifacts remain cloud-owned when applicable.
-

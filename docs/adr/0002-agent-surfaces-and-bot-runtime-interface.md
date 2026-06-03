@@ -4,6 +4,7 @@
 **Status:** proposed  
 **Level:** L1  
 **Carries forward:** `bicameral-daemon` ADR-0002 plus the original `bicameral-bot` protocol ownership ADR
+**Updated:** 2026-06-03 — `ToolRequest` is the canonical local tool request contract.
 
 ## Problem
 
@@ -13,29 +14,36 @@ We still need the same boundary: agent-facing tools can propose, query, and subm
 
 ## Decision
 
-`bicameral-bot` owns the local runtime interface. It exposes protocol-shaped command/query surfaces to:
+`bicameral-bot` owns the local runtime interface. It exposes a canonical `ToolRequest` contract for local tools to request governed actions or queries from the daemon.
+
+`ToolRequest` is the transport-neutral request object for local Bicameral tools to ask the daemon to perform governed actions or queries under local actor/session authority. MCP, CLI, TUI, and dashboard actions map to `ToolRequest` before daemon validation and policy evaluation. `ToolRequest` is not an external evidence-submission format and not an outbound write-back format.
+
+The local runtime interface is exposed to:
 
 - `bicameral-mcp` stdio tools;
 - CLI/TUI commands;
 - local dashboard actions;
-- source integrations;
 - EM-safe mod runners;
 - optional cloud advisory clients.
 
-These surfaces submit `SourceEvidence`, `DecisionCandidate`, `BindingHint`, `DependencySignal`, `ComplianceVerdict`, and `ReviewCommand` objects. The bot validates them, runs governance policy, and delegates accepted materialization to the selected event store substrate.
+These local surfaces submit `ToolRequest` objects whose commands may carry shared protocol objects such as `SourceEvidence`, `DecisionCandidate`, `BindingHint`, `DependencySignal`, `ComplianceVerdict`, and `ReviewCommand`. The bot validates authority context, runs governance policy, and delegates accepted materialization to the selected event store substrate.
+
+External source integrations do not use `ToolRequest`. They submit `ExternalIngestEnvelope` objects at the ingest boundary. The gateway or daemon maps those envelopes into internal ingest behavior without granting local actor authority.
+
+Outbound write-back, notification, sync, or annotation is a separate future `Egress` contract category. It must not be modeled as `ToolRequest` or `ExternalIngestEnvelope`.
 
 ## MCP Server
 
-`bicameral-mcp` is the coding agent's direct tool surface. It should provide tools such as:
+`bicameral-mcp` is the coding agent's direct tool surface. Its MCP tool calls map to `ToolRequest` commands such as:
 
-- `bicameral.ingest` — submit source/session evidence or candidates;
-- `bicameral.preflight` — surface relevant decisions before implementation;
-- `bicameral.bind` — propose or inspect binding evidence;
-- `bicameral.review` — submit review commands such as `accept_candidate`, `reject_candidate`, `approve_signoff`, `reject_signoff`, and `resolve_compliance`;
-- `bicameral.history` / `bicameral.search` — read replayed/materialized decision state;
+- `ingest.submit_local` — local actor submits source/session evidence or candidates;
+- `preflight.run` — surface relevant decisions before implementation;
+- `binding.create` / `binding.inspect` — propose or inspect binding evidence;
+- `review.accept_candidate`, `review.reject_candidate`, `review.approve_signoff`, `review.reject_signoff`, and `review.resolve_compliance`;
+- `history.list` / `search.query` — read replayed/materialized decision state;
 - `bicameral.dashboard` — open the local review UI.
 
-MCP may keep helper caches for speed, but it is not canonical authority.
+MCP may keep helper caches for speed, but it is not canonical authority. MCP v0.2 direct tool input/output contracts are not preserved as a compatibility requirement. The MCP refactor may break v0.2 clients if the new `ToolRequest` contract requires different command names, authority context, or payload shapes.
 
 ## CLI / TUI
 
@@ -52,15 +60,21 @@ bicameral mod run mods/jira-dependency-risk --input fixtures/jira-issue.json
 
 ## Dashboard / Review UX
 
-The dashboard is a review surface, not a database editor. It renders allowed commands and emits `ReviewCommand`s. It must not write substrate-specific files directly.
+The dashboard is a review surface, not a database editor. It renders allowed commands and emits `ToolRequest`s carrying review commands. It must not write substrate-specific files directly.
 
 ## Integrations and Mods
 
-Integrations and mods are edge producers. They can create candidates, hints, evidence, dependency signals, suggested reviewers, and advisory governance results. They cannot approve signoff, resolve compliance, or write canonical state directly.
+Integrations and mods are edge producers. External integrations use `ExternalIngestEnvelope`, not `ToolRequest`. They can create candidates, hints, evidence, dependency signals, suggested reviewers, and advisory governance results. They cannot approve signoff, resolve compliance, emit review commands, claim local actor/session authority, or write canonical state directly.
 
 ## Protocol Ownership
 
 `bicameral-bot/protocol/` owns the public-local contract vocabulary for bot, MCP, integrations, and cloud clients: schemas, conformance fixtures, object vocabulary, compatibility notes, and command/result contracts.
+
+The protocol must keep three surface categories separate:
+
+- `ExternalIngestEnvelope` for external/source-system evidence submission.
+- `ToolRequest` for local actor/agent/UI actions and queries.
+- `Egress` for future outbound publication, notification, sync, or annotation.
 
 This replaces the old idea that `bicameral-daemon/protocol/` is the sole internal contract module and also replaces the temporary standalone `bicameral-protocol` repository. `bicameral-protocol` should remain a deprecated pointer until an independent protocol package is justified.
 
@@ -70,7 +84,7 @@ All surfaces must follow this path:
 
 ```text
 surface action
-  → protocol-shaped object or ReviewCommand
+  → ToolRequest
   → bot validation and governance policy
   → ReviewEvent / GovernanceResult
   → event store adapter materialization, if accepted
@@ -78,6 +92,18 @@ surface action
 ```
 
 No surface bypasses this path.
+
+External source ingest follows a separate path:
+
+```text
+external/source-system evidence
+  → ExternalIngestEnvelope
+  → ingest validation and mapping
+  → candidates/evidence/hints/signals
+  → governance policy and review routing
+```
+
+External ingest must not carry `ToolRequest` authority fields such as local actor identity, session identity, policy grants, review commands, signoff approval, compliance resolution, canonical mutations, or blocking governance results.
 
 ## What MCP / Agents Do Not Own
 

@@ -16,69 +16,55 @@
   "context_evidence": {
     "README.md": {
       "source": "agent-declared",
-      "reason": "Factory repo README read during playbook startup checklist.",
-      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
+      "reason": "Baseline factory guidance for the session."
     },
     "CONTRIBUTING.md": {
       "source": "agent-declared",
-      "reason": "Factory repo CONTRIBUTING read during playbook startup checklist.",
-      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+      "reason": "PAMA contribution and demotion-loop rules."
     },
     "CONTEXT.md": {
       "source": "agent-declared",
-      "reason": "Factory repo CONTEXT read during playbook startup checklist for domain term boundaries.",
-      "sha256": "cf6251fe81961ebc36fac6ef62104f7c5775515862c8f19ca22b404a554a0066"
+      "reason": "Factory domain glossary and context layering."
     },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
-      "reason": "Canonical factory playbook governing this implementation run.",
-      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+      "reason": "Canonical factory implementation playbook and required PR evidence fields."
     },
     "blueprints/factory-run-signals/README.md": {
       "source": "agent-declared",
-      "reason": "Signal contracts index read during startup checklist.",
-      "sha256": "702fe83d2fa7962444bb0d5a771d8cc71ffd592ce53f7551c49065c825292e10"
+      "reason": "Factory run signal contract index."
     },
     "blueprints/factory-run-signals/artifact-boundary.md": {
       "source": "agent-declared",
-      "reason": "Artifact boundary signal contract — verified no factory scratch artifacts in diff.",
-      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+      "reason": "Required factory signal contract for product PR artifact boundaries."
     },
     "blueprints/factory-run-signals/domain-entity-candidates.md": {
       "source": "agent-declared",
-      "reason": "Domain entity candidates signal contract — candidates listed in PR body.",
-      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+      "reason": "Required factory signal contract for domain entity candidate reporting."
     },
     "blueprints/factory-run-signals/factory-learning-signals.md": {
       "source": "agent-declared",
-      "reason": "Factory learning signals contract — observations recorded in PR body.",
-      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+      "reason": "Required factory signal contract for raw factory learning signal reporting."
     },
     "blueprints/factory-run-signals/minimum-product-validation.md": {
       "source": "agent-declared",
-      "reason": "Minimum product validation contract — cargo test/clippy run and results recorded.",
-      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+      "reason": "Required factory signal contract for minimum product validation evidence."
     }
   },
-  "task": "Implement GitHub issue #79 — Harden Drive basic-store substrate for baseline Decision Ledger",
-  "audit_strength": "agent-declared",
-  "attested_by": "Devin (Bicameral Factory Run playbook)",
-  "timestamp": "2026-06-02T22:16:53.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
-    "notes": "No local setup divergence. Factory context loaded from main at 5644992."
+    "notes": "Factory context loaded from main (5644992). No local setup divergence."
   },
   "end_of_session_capture": {
     "run": true,
-    "checks_run": [
-      "cargo test -p bicameral-runtime",
-      "cargo test --workspace",
-      "cargo clippy --workspace"
-    ],
-    "checks_passed": true,
-    "factory_artifacts_in_diff": false,
-    "notes": "All checks pass. 33 runtime tests (22 hardening + 11 conformance). 0 clippy warnings. No factory scratch artifacts in product diff."
+    "notes": "Harden Git substrate per issue #78. GitAdapter evolved to event-first YAML layout with backward-compat JSONL replay. CiMergeGateEnforcement made conditional via GitAdapterConfig. All workspace tests pass (103 in bicameral-runtime), cargo clippy clean."
   },
-  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at 5644992. Followed startup checklist, implementation boundaries, verification, and PR evidence requirements. No factory scratch artifacts committed. Domain entity candidates and factory learning signals recorded in PR body."
+  "attested_by": "Devin",
+  "timestamp": "2026-06-02T22:30:00Z",
+  "target_repo": "BicameralAI/bicameral-bot",
+  "target_branch": "devin/1780438266-harden-git-substrate",
+  "source_issue": "https://github.com/BicameralAI/bicameral-bot/issues/78",
+  "agent": "Devin",
+  "session": "https://app.devin.ai/sessions/52dbb38aeffe4e8595c028bbdca2fc35"
 }

@@ -45,13 +45,40 @@ Governance decides what becomes canonical.
 
 ## Quick Start
 
-This repository is currently the public product/runtime boundary and architecture seed. The implementation will grow around the ADRs in `docs/adr/` and the protocol contracts in `protocol/`.
+### Public Install
 
-Target local flow:
+Download the prebuilt binary for your platform. No Rust, Node, or Cargo required.
+
+```bash
+curl -fsSL https://install.bicameral-ai.com/install.sh | sh
+bicameral onboard --install-daemon
+bicameral doctor
+```
+
+The install script downloads the correct archive, verifies the SHA256 checksum, and places the `bicameral` binary on your PATH.
+
+After onboarding:
+
+```bash
+bicameral init
+bicameral service start
+bicameral dashboard
+```
+
+### Developer Install
+
+Clone the repo and build from source (requires Rust 1.75+):
 
 ```bash
 git clone https://github.com/BicameralAI/bicameral-bot.git
 cd bicameral-bot
+cargo build --release
+# Binary at target/release/bicameral
+```
+
+Then initialize a workspace:
+
+```bash
 bicameral init
 bicameral connect github --repo .
 bicameral dashboard

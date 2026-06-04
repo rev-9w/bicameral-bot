@@ -58,12 +58,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Canonical ToolRequest/ToolResponse local tool API (#103). cargo test --workspace passes (18 tests in bicameral-api, all workspace tests green). cargo fmt clean. cargo clippy clean."
+    "notes": "Issue #109 ingest guard research and factory handoff. Deliverable is docs/plans/109-ingest-guards-factory-handoff.md for Devin implementation planning. No product code changed; rust-workspace CI passed on PR #113."
   },
-  "attested_by": "Devin",
-  "timestamp": "2026-06-03T02:15:00Z",
+  "attested_by": "OpenAI Codex",
+  "timestamp": "2026-06-04T01:50:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780452620-tool-request-api",
-  "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/f590fac058f1469782b37a93b24a8738"
+  "target_branch": "fix/109-ingest-guards",
+  "agent": "OpenAI Codex",
+  "session": "Issue #109 ingest guards factory handoff"
 }

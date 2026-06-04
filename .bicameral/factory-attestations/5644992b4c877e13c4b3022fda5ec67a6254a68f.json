@@ -58,12 +58,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Canonical ToolRequest/ToolResponse local tool API (#103). cargo test --workspace passes (18 tests in bicameral-api, all workspace tests green). cargo fmt clean. cargo clippy clean."
+    "notes": "Issue #116 bot-owned binding evidence RFQ research and cautious factory handoff. Deliverable is docs/plans/116-binding-evidence-rfq-handoff.md. No product code changed because issue #116 is HITL-blocked on payload confirmation and depends on issue #114 dispatch-boundary acceptance."
   },
-  "attested_by": "Devin",
-  "timestamp": "2026-06-03T02:15:00Z",
+  "attested_by": "OpenAI Codex",
+  "timestamp": "2026-06-04T02:05:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780452620-tool-request-api",
-  "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/f590fac058f1469782b37a93b24a8738"
+  "target_branch": "docs/116-binding-evidence-rfq",
+  "agent": "OpenAI Codex",
+  "session": "Issue #116 binding evidence RFQ handoff"
 }

@@ -10,7 +10,12 @@
     "PAMA.md",
     "blueprints/factory-attestation.md",
     "skills/factory-skill-manifest.json",
-    "skills/bic/pre-pr-factory-attestation/SKILL.md"
+    "skills/bic/pre-pr-factory-attestation/SKILL.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
   ],
   "context_evidence": {
     "README.md": {
@@ -52,6 +57,26 @@
       "source": "agent-declared",
       "reason": "Materially shaped creation and validation of this product PR attestation.",
       "sha256": "56c0c0e0cb1fce20cafbe4f485894a8126a0756debffcf4678e1e0e03ef1aa2e"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     }
   },
   "local_setup_divergence": {

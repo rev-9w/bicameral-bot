@@ -4,7 +4,12 @@
   "factory_commit": "5644992b4c877e13c4b3022fda5ec67a6254a68f",
   "loaded_context": [
     "README.md",
-    "CONTRIBUTING.md"
+    "CONTRIBUTING.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
   ],
   "context_evidence": {
     "README.md": {
@@ -14,6 +19,26 @@
     "CONTRIBUTING.md": {
       "source": "agent-declared",
       "reason": "Historical PAMA contribution and demotion-loop rules for the two prior PR runs that collided on this filename."
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     }
   },
   "local_setup_divergence": {

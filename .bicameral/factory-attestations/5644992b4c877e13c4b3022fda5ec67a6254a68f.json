@@ -63,12 +63,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "EventStoreAdapter conformance test harness per issue #77. All 11 conformance tests pass across MemoryAdapter, GitAdapter, DriveFolderAdapter. Full workspace tests pass, cargo clippy clean."
+    "notes": "Issue #108 gateway authority boundary research and ADR handoff. Deliverable is docs/adr/0014-gateway-authority-boundary.md for factory/Devin implementation planning. No product code changed; rust-workspace CI passed on PR #112."
   },
-  "attested_by": "Devin",
-  "timestamp": "2026-06-02T13:15:00Z",
+  "attested_by": "OpenAI Codex",
+  "timestamp": "2026-06-04T01:45:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780405834-event-store-conformance-harness",
-  "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/0e03163212284cb4a9338e38573ddb7d"
+  "target_branch": "fix/108-gateway-authority-boundary",
+  "agent": "OpenAI Codex",
+  "session": "Issue #108 gateway authority boundary ADR/handoff"
 }

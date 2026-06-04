@@ -40,6 +40,14 @@ only reviewed graph evidence and snapshot identity. The git-backed event store
 must not grow a canonical `.bicameral/graphsnapshots/` directory for graph
 internals.
 
+The code graph validates code facts; it does not own Bicameral's durable
+decision-to-code relationship semantics. A verified graph fact may support a
+binding proposal, but the selected event store substrate is the only place where
+that proposal becomes accepted `BindingEvidence`. SurrealDB materializes those
+accepted binding events into queryable enforcement-memory edges, such as
+`decision -binds_to-> code_region`, so preflight, Ledger View, compliance reads,
+and architecture-viability evaluation can traverse them efficiently.
+
 ## Definitions
 
 ### GraphSnapshot
@@ -86,9 +94,12 @@ It carries:
 - structural hash, when available
 - parser/resolver evidence metadata
 
-### DecisionBinding
+### BindingEvidence
 
-A `DecisionBinding` links a decision or candidate to either a verified `SymbolOccurrence` or a stable symbol identity plus the snapshot where that identity was validated.
+`BindingEvidence` is a governance/evidence object that records an accepted
+relationship between a decision or candidate and either a verified
+`SymbolOccurrence` or a stable symbol identity plus the snapshot where that
+identity was validated.
 
 It carries:
 
@@ -98,9 +109,12 @@ It carries:
 - `validated_sha`
 - occurrence evidence or stable symbol evidence
 
-`DecisionBinding` or `BindingEvidence` is the canonical record that a graph
-claim influenced Ledger state. It stores the graph snapshot identity and
-reviewed evidence needed for audit; it does not store the full graph index.
+`BindingEvidence` is the canonical record that a verified graph fact influenced
+Ledger state. It stores the graph snapshot identity and reviewed evidence
+needed for audit; it does not store the full graph index. The code graph does
+not own this record after acceptance. The event store replays it, and the
+Enforcement Memory Projection turns it into operational relationships for
+queries and views.
 
 ### BindingLineage
 
@@ -147,13 +161,18 @@ Allowed graph evidence states:
 - `unsupported`: language, file type, generated artifact, or resolver behavior is outside supported exact validation.
 - `approximate_candidate`: search or ranking found a possible match, but it is not verified graph evidence.
 
-Only `verified` graph claims may materialize bindings, support compliance conclusions, or produce blocking governance results. `approximate_candidate`, `unknown_*`, `ambiguous`, and `unsupported` results may suggest next steps, but they cannot be promoted into verified `BindingEvidence`.
+Only `verified` graph claims may be accepted as `BindingEvidence`, support
+compliance conclusions, or produce blocking governance results. The code graph
+does not materialize those outcomes by itself; policy/review and the selected
+event store substrate do. `approximate_candidate`, `unknown_*`, `ambiguous`,
+and `unsupported` results may suggest next steps, but they cannot be promoted
+into verified `BindingEvidence`.
 
 Evidence states map to product behavior as follows:
 
 | `GraphEvidenceState` | Classification | Retryable | Surface behavior | Required actor |
 |---|---|---|---|---|
-| `verified` | Positive verified evidence. | No. | May materialize `BindingEvidence`, support compliance conclusions, or support blocking governance results when policy accepts the evidence. | None unless policy requires review. |
+| `verified` | Positive verified evidence. | No. | May support accepted `BindingEvidence`, compliance conclusions, or blocking governance results when policy accepts the evidence. | None unless policy requires review. |
 | `not_found` | Verified negative evidence: the requested snapshot was inspected and the target symbol, file, edge, or range was absent. | Yes, with a different target or snapshot. | Show that the inspected target was absent. If that contradicts the intended binding, offer binding refinement, retry at another snapshot, or source-only review. | Reviewer or workspace member only when correction is needed. |
 | `unknown_not_indexed` | Usually a readiness or lazy-expansion gap. | Yes. | Queue indexing or lazy expansion and show view-level `indexing`, unless the unresolved gap remains scoped to one Decision after retry. | Daemon first. |
 | `unknown_stale` | Usually a readiness or revalidation gap. | Yes. | Rebuild or revalidate the snapshot and show view-level `stale`. If accepted binding evidence no longer matches its declared snapshot, mark the Decision `needs_grounding_review`. | Daemon first; reviewer for mismatched accepted evidence. |
@@ -165,6 +184,29 @@ Graph readiness and graph evidence states are graph facts unless policy or a
 reviewer accepts them as governance facts. A failure mode such as `stale`,
 `unknown_not_indexed`, or `ambiguous` must not by itself become a durable
 Decision lifecycle event.
+
+## Graph Facts vs Governance Facts
+
+A graph fact is a recomputable claim about code evidence at a `GraphSnapshot`.
+For example: "this binding still verifies at snapshot X" or "this symbol is
+not found at snapshot Y." Graph facts belong in graph stores, local caches,
+view models, preflight output, and advisory UI unless they are accepted as
+shared authority.
+
+A governance fact is an accepted authority transition that affects Decision
+Ledger state, review state, compliance state, signoff, or enforcement. For
+example: "this verified binding was accepted as `BindingEvidence`," "this
+revalidation resolved `needs_grounding_review`," or "this compliance verdict is
+safe enough to block or unblock a merge." Governance facts must be materialized
+through the selected event store substrate so they replay from the Decision
+Ledger.
+
+Successful revalidation at a later snapshot is therefore derived view state by
+default. It becomes durable only when policy or a reviewer accepts it as shared
+authority. The original `BindingEvidence` remains immutable and continues to
+describe the snapshot where it was first verified; later snapshots may produce
+derived currentness, a durable revalidation/compliance event, or a grounding
+review state, but they must not rewrite the original evidence.
 
 ## Graph Facts vs Governance Facts
 

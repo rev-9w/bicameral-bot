@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "8177e5d060e33b2ffcecbab5e0fd42e822d9ed17",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "INSTRUCTIONS.md",
+    "CONTEXT.md",
+    "PAMA.md",
+    "blueprints/factory-attestation.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md",
+    "skills/factory-skill-manifest.json",
+    "skills/bic/pre-pr-factory-attestation/SKILL.md",
+    "skills/bic/mattpocock/engineering/to-issues/SKILL.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Baseline factory guidance for product PR provenance.",
+      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped product PR posture and local setup divergence handling.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "INSTRUCTIONS.md": {
+      "source": "agent-declared",
+      "reason": "Required product-session setup context and copied factory skill preference rules.",
+      "sha256": "e5a24a29587ec8b1c480257c85cbd8769474036808e060b2f81e3adf85ab37df"
+    },
+    "CONTEXT.md": {
+      "source": "agent-declared",
+      "reason": "Provided the Boundary Challenge term and factory language for authority-boundary RFQ failures.",
+      "sha256": "5a57c9945bb2440a96a661dbc7d4bd0d73406503df5cc289fba29cb704809da3"
+    },
+    "PAMA.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped responsibility, promotion, reversibility, and authority-boundary language.",
+      "sha256": "608b4bf5e33aacfdd882b8adf27c7062cf591bcac8a265724b7d476c9332dfa2"
+    },
+    "blueprints/factory-attestation.md": {
+      "source": "agent-declared",
+      "reason": "Defined the attestation shape and validator requirements used for this PR.",
+      "sha256": "5daf259c8390f5e99547ae2ef6ff9e6f4783b5a54afb9d5588560d8ff98a534a"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate.",
+      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate.",
+      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate.",
+      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate.",
+      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate.",
+      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+    },
+    "skills/factory-skill-manifest.json": {
+      "source": "agent-declared",
+      "reason": "Used to identify factory-shipped copied skill provenance.",
+      "sha256": "541ec9b35e8df926546801f05a8348589798d42eb4d16a4826005dedcc185c16"
+    },
+    "skills/bic/pre-pr-factory-attestation/SKILL.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped creation and validation of this product PR attestation.",
+      "sha256": "56c0c0e0cb1fce20cafbe4f485894a8126a0756debffcf4678e1e0e03ef1aa2e"
+    },
+    "skills/bic/mattpocock/engineering/to-issues/SKILL.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped the Boundary Challenge correction for future RFQ-to-issue flow.",
+      "sha256": "ba8b92530a512b3bcc8dbd3876c4a3d923179e1bb6647fa6262b906ab156721b"
+    }
+  },
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "promoted",
+    "factory_pr": "https://github.com/BicameralAI/bicameral-factory/pull/34",
+    "unresolved_items": [],
+    "notes": "The product repo local factory context pointed at a removed /private/tmp checkout. This PR attests against the live factory PR worktree that promoted the Boundary Challenge term created from the BindingEvidence/codegraph/SurrealDB authority-boundary failure."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "factory_pr": "https://github.com/BicameralAI/bicameral-factory/pull/34",
+    "notes": "The session produced a factory PR adding Boundary Challenge to RFQ generation so overloaded inherited terms become explicit authority questions before implementation."
+  },
+  "attested_by": "OpenAI Codex",
+  "timestamp": "2026-06-04T09:06:45Z",
+  "target_repo": "BicameralAI/bicameral-bot",
+  "target_branch": "main",
+  "agent": "OpenAI Codex",
+  "session": "Enforcement memory projection ADR/spec PR"
+}

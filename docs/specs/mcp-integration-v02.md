@@ -396,19 +396,19 @@ Agent (MCP client)
 | **FileInspector** | Filesystem paths against `GraphSnapshot` | File existence, blob hash, line count |
 | **SymbolResolver** | Source files via tree-sitter (Rust, TypeScript, Python initially) | `SymbolOccurrence` records: qualified name, file, line/range, structural hash |
 | **DiffAnalyzer** | `git diff` between snapshots | Changed files, changed symbols, new/removed symbols |
-| **BindingValidator** | `SymbolOccurrence` + `DecisionBinding` | Evidence state: `verified`, `not_found`, `unknown_not_indexed`, etc. |
-| **ComplianceEvaluator** | Decision bindings + current code state | `ComplianceVerdict`: `reflected`, `partial`, `drifted`, `pending`, `ungrounded` |
+| **BindingValidator** | Proposed binding target + `SymbolOccurrence` or file/range evidence | Evidence state: `verified`, `not_found`, `unknown_not_indexed`, etc. |
+| **ComplianceEvaluator** | Accepted `BindingEvidence` + current code state | `ComplianceVerdict`: `reflected`, `partial`, `drifted`, `pending`, `ungrounded` |
 
 ### 3.3 ComplianceVerdict Production
 
 `ComplianceVerdict` answers: "Does the current code state satisfy or violate a bound decision?"
 
-**Input:** A `Decision` with one or more `DecisionBinding`s, each linking to a `SymbolOccurrence` at a specific `GraphSnapshot`.
+**Input:** A `Decision` with one or more accepted `BindingEvidence` records, each referencing a verified `SymbolOccurrence` or file/range target at a specific `GraphSnapshot`.
 
 **Algorithm (minimum viable):**
 
 1. Resolve current `GraphSnapshot` (typically `HEAD`).
-2. For each `DecisionBinding`:
+2. For each accepted `BindingEvidence` record:
    a. Locate the bound file in the current snapshot.
    b. If file not found → binding is `not_found`.
    c. If file found, parse with tree-sitter and locate the bound symbol.
@@ -502,9 +502,9 @@ DecisionCandidate (via ingest)
 
 When the governance flow and grounding are proven on git:
 
-- SurrealDB becomes a candidate for the **local materialization cache** (fast graph queries, full-text search, dashboard state).
-- SurrealDB may become a **first-class substrate** for teams that prefer database-backed authority over text-in-repo authority.
-- The substrate contract (ADR-0001) ensures this is an additive change, not a rewrite.
+- SurrealDB becomes the primary **Enforcement Memory Projection** for fast graph queries, full-text search, dashboard state, code/work applicability, signoff reads, compliance reads, and daemon-side operational observations.
+- SurrealDB does not become an authority substrate. Accepted governance events still materialize through the selected event store substrate, and SurrealDB is rebuilt from replay plus graph/source indexes.
+- The event-store contract (ADR-0001) ensures this is an additive operational-memory layer, not a rewrite of canonical authority.
 
 ---
 

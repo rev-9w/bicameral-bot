@@ -39,11 +39,23 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `GovernanceResult`
 : Substrate-neutral outcome of governance or conflict analysis.
 
+`ExternalIngestEnvelope`
+: Evidence-submission contract for external source integrations such as Jira, Fathom, Slack, Notion, GitHub, or support inboxes.
+
+`ToolRequest`
+: Action contract for local tool surfaces such as MCP, CLI, dashboard, or TUI.
+
+`Egress`
+: Outbound publication, notification, sync, or annotation from Bicameral to an external system.
+
 `CollisionCheck`
 : Evaluation that compares a Decision against known evidence and active Decisions for contradictions. A clean result means no conflict is known within available evidence, not global proof that no conflict exists.
 
 `ModManifest`
 : Declarative configuration artifact for EM-safe evidence-producing mods.
+
+`Enforcement Path`
+: Evaluation lens for asking whether Bicameral's architecture can make an accepted Decision affect constrained work. It is not itself a hotpath routing model.
 
 ### Lifecycle Verbs
 
@@ -110,6 +122,15 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `Governance fact`
 : Accepted authority transition that affects Decision Ledger state, review state, compliance state, signoff, or enforcement.
 
+`Enforcement state`
+: Architectural assessment of whether an Enforcement Path is unknown, detectable, reachable, actionable, enforced, degraded, or broken.
+
+`Enforcement Memory Projection`
+: Rebuildable SurrealDB projection that connects accepted Decisions, source evidence, bindings, code/work context, signoff, compliance checks, and operational observations so Bicameral can query whether authority is reflected in implementation.
+
+`Operational receipt`
+: Rebuildable daemon-side record that an enforcement-related check, search, preflight, or local surface happened, useful for debugging, architecture evaluation, and local audit, but not itself an accepted governance fact.
+
 `Known evidence`
 : Evidence available to Bicameral at a point in time, including reviewed source evidence, explicit conflict metadata, feature/scope hints, verified binding evidence, accepted hosted advisories, and drift/compliance evidence. Unknown evidence is not assumed clean.
 
@@ -125,6 +146,9 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `Protocol folder`
 : In-repo `protocol/` module containing shared object schemas and conformance fixtures used by bot, MCP, integrations, and cloud clients.
 
+`Shared object schema`
+: Reusable protocol schema for a core domain object shared by multiple surface contracts.
+
 ## Terminology Notes
 
 - `Decision` is not a suggestion, opinion, note, or general product knowledge.
@@ -133,6 +157,11 @@ Bicameral captures implementation-constraining decisions from product, code, and
 - `Refresh extraction` is not Decision promotion; it creates a new hosted advisory artifact for team-visible replacement review.
 - `Source` is not immutable evidence; immutable evidence is cited through `SourceSnapshot` and `SourceEvidence`.
 - `Ledger View`, dashboards, SurrealDB, search indexes, and hosted graphs are not durable authority.
+- SurrealDB is the Enforcement Memory Projection, not an event authority substrate.
+- `Enforcement Path` is an architectural evaluation method, not a required hotpath subsystem.
+- `Operational receipt` is not a governance event; a receipt that later justifies, challenges, or changes shared authority must be represented through the event store.
 - `Signoff` is not compliance, drift, or grounding status.
 - `No conflict` means no known unresolved conflict within available evidence, not global consistency across unseen branches, repos, future implementation, or unimplemented checks.
 - Frontend, CLI, MCP, connector, and mod surfaces must not create Decisions directly; they use `Promote`.
+- External ingest envelopes and tool requests share object vocabulary, but they are separate contracts with different authority and actor semantics.
+- Ingest, tool, and egress are separate surface categories: ingest imports evidence, tools request governed actions or queries, and egress exports Bicameral state or advisories outward.

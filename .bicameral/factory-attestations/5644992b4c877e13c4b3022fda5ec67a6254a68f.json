@@ -58,12 +58,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Canonical ToolRequest/ToolResponse local tool API (#103). cargo test --workspace passes (18 tests in bicameral-api, all workspace tests green). cargo fmt clean. cargo clippy clean."
+    "notes": "Issue #92 ingest clean projection contract closure assessment. Deliverable is docs/plans/92-ingest-contract-closure-assessment.md documenting remaining gaps and factory handoff recommendations. No product code changed; rust-workspace CI passed on PR #121."
   },
-  "attested_by": "Devin",
-  "timestamp": "2026-06-03T02:15:00Z",
+  "attested_by": "OpenAI Codex",
+  "timestamp": "2026-06-04T01:55:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780452620-tool-request-api",
-  "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/f590fac058f1469782b37a93b24a8738"
+  "target_branch": "docs/92-ingest-contract-assessment",
+  "agent": "OpenAI Codex",
+  "session": "Issue #92 ingest contract closure assessment"
 }

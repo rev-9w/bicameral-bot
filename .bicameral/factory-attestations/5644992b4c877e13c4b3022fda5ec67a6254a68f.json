@@ -14,53 +14,47 @@
   "context_evidence": {
     "README.md": {
       "source": "agent-declared",
-      "reason": "Factory repo README for governance context.",
-      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
+      "reason": "Historical factory guidance for the two prior PR runs that collided on this commit-grounded attestation filename."
     },
     "CONTRIBUTING.md": {
       "source": "agent-declared",
-      "reason": "PAMA contribution and demotion-loop rules.",
-      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+      "reason": "Historical PAMA contribution and demotion-loop rules for the two prior PR runs that collided on this filename."
     },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
-      "reason": "Canonical factory implementation playbook governing this run.",
-      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     },
     "blueprints/factory-run-signals/artifact-boundary.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for product PR artifact boundaries.",
-      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     },
     "blueprints/factory-run-signals/domain-entity-candidates.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for domain entity candidate reporting.",
-      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     },
     "blueprints/factory-run-signals/factory-learning-signals.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for raw factory learning signal reporting.",
-      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     },
     "blueprints/factory-run-signals/minimum-product-validation.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for minimum product validation evidence.",
-      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     }
   },
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
-    "notes": "Factory context loaded from bicameral-factory main at commit 5644992. No local divergence."
+    "unresolved_items": [],
+    "notes": "Resolved during PR #99 dev-to-main integration. The original dev and main files were both single-run attestations for factory commit 5644992b4c877e13c4b3022fda5ec67a6254a68f, so the merge result records the duplicate-attestation collision rather than selecting one historical run as authoritative."
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Release workflow, onboard/service/doctor CLI implementation per issue #70. Validation: cargo fmt/build/test/clippy all pass."
+    "notes": "No reusable factory procedure or correction was identified while resolving this historical attestation filename collision."
   },
-  "attested_by": "Devin",
-  "timestamp": "2026-06-02T12:00:00Z",
+  "attested_by": "OpenAI Codex",
+  "timestamp": "2026-06-04T00:00:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780401337-release-install-onboard",
-  "agent": "Devin",
-  "session": "Bicameral Factory Run: issue #70 release workflow and install CLI"
+  "target_branch": "dev",
+  "agent": "OpenAI Codex",
+  "session": "PR #99 dev-to-main integration merge conflict resolution"
 }

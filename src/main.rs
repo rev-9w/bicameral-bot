@@ -10,7 +10,10 @@ mod commands;
 
 #[derive(Parser)]
 #[command(name = "bicameral")]
-#[command(about = "Local-first governance runtime for software teams")]
+#[command(about = "Local-first governance runtime for software teams.\n\n\
+    The Decision Ledger contract is substrate-neutral: both Git and Drive/basic-store\n\
+    substrates satisfy the baseline ledger purpose (append, replay, audit). Git extends\n\
+    the baseline with PR-resolution capabilities when configured.")]
 #[command(version)]
 struct Cli {
     /// Workspace root (defaults to current directory discovery)
@@ -29,18 +32,18 @@ enum Commands {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
-    /// Ingest a source into the governance pipeline
+    /// Ingest a source into the governance pipeline (substrate-neutral)
     Ingest {
         /// Path to a JSON file containing the source evidence
         file: PathBuf,
     },
-    /// Run preflight checks against current decisions
+    /// Run preflight checks against current decisions (substrate-neutral)
     Preflight {
         /// Path or ref to check
         #[arg(default_value = ".")]
         target: String,
     },
-    /// Submit or manage review commands
+    /// Submit or manage review commands (substrate-neutral)
     Review {
         #[command(subcommand)]
         action: ReviewAction,
@@ -50,7 +53,7 @@ enum Commands {
         #[command(subcommand)]
         action: ModAction,
     },
-    /// Gateway operations
+    /// Gateway operations (serves API for any configured substrate)
     Gateway {
         #[command(subcommand)]
         action: GatewayAction,
@@ -68,7 +71,7 @@ enum Commands {
         #[command(subcommand)]
         action: ServiceAction,
     },
-    /// Run diagnostic checks
+    /// Run diagnostic checks (shows substrate kind, capabilities, and configuration)
     Doctor,
 }
 

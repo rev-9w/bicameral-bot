@@ -54,11 +54,12 @@ pub fn ingest_routes() -> Router<AppState> {
 ///
 /// Accepts source + snapshot + evidence + candidate fields. Source/snapshot/evidence
 /// are optional for backward compatibility — plain title+description ingest still works.
-#[derive(Deserialize)]
-struct IngestRequest {
+#[derive(Deserialize, schemars::JsonSchema)]
+pub struct IngestRequest {
     title: String,
     description: String,
-    level: bicameral_api::candidate::DecisionLevel,
+    #[serde(default)]
+    level: Option<bicameral_api::candidate::DecisionLevel>,
     source: String,
     #[serde(default)]
     tags: Vec<String>,
@@ -72,10 +73,12 @@ struct IngestRequest {
     evidence: Vec<IngestEvidenceItem>,
 }
 
-#[derive(Deserialize)]
-struct IngestEvidenceItem {
-    span_start: usize,
-    span_end: usize,
+#[derive(Deserialize, schemars::JsonSchema)]
+pub struct IngestEvidenceItem {
+    #[serde(default)]
+    span_start: Option<usize>,
+    #[serde(default)]
+    span_end: Option<usize>,
     excerpt: String,
     #[serde(default = "default_confidence")]
     confidence: f64,
@@ -85,9 +88,24 @@ fn default_confidence() -> f64 {
     0.5
 }
 
+/// Deterministic heuristic for decision level when the caller omits it.
+///
+/// Ports MCP #340 `_classify_decision_level` rules:
+/// 1. Product source (transcript, notion, slack, document) → Product (L1).
+/// 2. Implementation source (implementation_choice, agent_session) → Implementation (L3).
+/// 3. Fallback → Architecture (L2).
+fn classify_decision_level(source_type: &str) -> bicameral_api::candidate::DecisionLevel {
+    use bicameral_api::candidate::DecisionLevel;
+    match source_type {
+        "transcript" | "notion" | "slack" | "document" => DecisionLevel::Product,
+        "implementation_choice" | "agent_session" => DecisionLevel::Implementation,
+        _ => DecisionLevel::Architecture,
+    }
+}
+
 /// Ingest response aligned with MCP v0.2 spec §2.2.
-#[derive(Serialize)]
-struct IngestResponse {
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct IngestResponse {
     source_id: String,
     snapshot_id: Option<String>,
     evidence_ids: Vec<String>,
@@ -95,8 +113,8 @@ struct IngestResponse {
     governance_results: Vec<IngestGovernanceResult>,
 }
 
-#[derive(Serialize)]
-struct IngestGovernanceResult {
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct IngestGovernanceResult {
     candidate_id: String,
     action: String,
     reason: String,
@@ -125,6 +143,11 @@ async fn ingest_candidate(
         .clone()
         .unwrap_or_else(|| "manual".to_string());
 
+    // Infer decision level when omitted (ports MCP #340 heuristic).
+    let level = req
+        .level
+        .unwrap_or_else(|| classify_decision_level(&source_type));
+
     // 1. Build Source (portable identifier — URI, not path)
     let source_record = Source {
         uri: source_uri.clone(),
@@ -147,16 +170,18 @@ async fn ingest_candidate(
     });
     let snapshot_addr = snapshot.as_ref().map(|s| s.snapshot_addr.clone());
 
-    // 3. Build SourceEvidence items
+    // 3. Build SourceEvidence items (span defaults: 0..excerpt.len())
     let mut evidence_records: Vec<SourceEvidence> = Vec::new();
     for ev_item in &req.evidence {
         let snap_id = snapshot_addr
             .clone()
             .unwrap_or_else(|| format!("inline:{}", source_uri));
+        let span_start = ev_item.span_start.unwrap_or(0);
+        let span_end = ev_item.span_end.unwrap_or(ev_item.excerpt.len());
         let ev = SourceEvidence::new(
             snap_id,
-            ev_item.span_start,
-            ev_item.span_end,
+            span_start,
+            span_end,
             ev_item.excerpt.clone(),
             ev_item.confidence,
         );
@@ -165,7 +190,7 @@ async fn ingest_candidate(
 
     // 4. Build DecisionCandidate with evidence refs
     let mut candidate =
-        DecisionCandidate::new(req.title, req.description, req.level, req.source.clone());
+        DecisionCandidate::new(req.title, req.description, level, req.source.clone());
     candidate.tags = req.tags;
     candidate.evidence_refs = evidence_records.iter().map(|e| e.id).collect();
     let cand_id = candidate.id;
@@ -344,6 +369,14 @@ struct ServiceStatusResponse {
     decision_count: usize,
     review_count: usize,
     event_count: usize,
+    substrate: SubstrateStatusResponse,
+}
+
+#[derive(Serialize)]
+struct SubstrateStatusResponse {
+    kind: bicameral_api::event_store::SubstrateKind,
+    capabilities: Vec<bicameral_api::event_store::SubstrateCapability>,
+    explanation: String,
 }
 
 async fn service_status(State(state): State<AppState>) -> Json<ServiceStatusResponse> {
@@ -352,12 +385,38 @@ async fn service_status(State(state): State<AppState>) -> Json<ServiceStatusResp
     let review_count = state.reviews.read().await.len();
     let event_count = state.event_store.replay().map(|e| e.len()).unwrap_or(0);
 
+    let kind = state.event_store.substrate_kind();
+    let caps = state.event_store.capabilities();
+    let explanation = match kind {
+        bicameral_api::event_store::SubstrateKind::Git => {
+            if caps
+                .contains(&bicameral_api::event_store::SubstrateCapability::CiMergeGateEnforcement)
+            {
+                "Git substrate with PR-resolution and CI/merge-gate enforcement".to_string()
+            } else {
+                "Git substrate with PR-resolution capabilities (CI gate not configured)".to_string()
+            }
+        }
+        bicameral_api::event_store::SubstrateKind::DriveFolder => {
+            "Drive/basic-store substrate: baseline Decision Ledger (no PR/CI capabilities)"
+                .to_string()
+        }
+        bicameral_api::event_store::SubstrateKind::Memory => {
+            "In-memory substrate (testing only, no durable capabilities)".to_string()
+        }
+    };
+
     Json(ServiceStatusResponse {
         status: "running".to_string(),
         candidate_count,
         decision_count,
         review_count,
         event_count,
+        substrate: SubstrateStatusResponse {
+            kind,
+            capabilities: caps.into_iter().collect(),
+            explanation,
+        },
     })
 }
 
@@ -2412,6 +2471,37 @@ mod tests {
                 .iter()
                 .any(|w| w.as_str().unwrap().contains("Symbol grounding")),
             "Should warn that symbol grounding is unavailable"
+        );
+    }
+
+    #[tokio::test]
+    async fn status_endpoint_includes_substrate_info() {
+        let app = test_app();
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/status")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+        // In-memory gateway store is SubstrateKind::Memory
+        assert_eq!(parsed["substrate"]["kind"].as_str().unwrap(), "memory");
+        assert!(parsed["substrate"]["capabilities"].is_array());
+        assert!(parsed["substrate"]["explanation"].is_string());
+        // Memory substrate does not claim CI/merge enforcement
+        let explanation = parsed["substrate"]["explanation"].as_str().unwrap();
+        assert!(
+            !explanation.contains("CI") || explanation.contains("no durable"),
+            "Memory substrate must not claim CI enforcement"
         );
     }
 }

@@ -76,6 +76,16 @@ pub struct EventStoreConfig {
     /// Compatible with Google Drive sync; explicit freshness/offline states.
     #[serde(default)]
     pub drive_folder_path: Option<PathBuf>,
+
+    /// Whether CI/merge-gate enforcement is configured for the Git substrate.
+    ///
+    /// Only meaningful when `substrate == Git`. When true, the Git adapter
+    /// advertises `CiMergeGateEnforcement` as an available capability. When
+    /// false (default), the adapter advertises baseline Git capabilities
+    /// (branch proposals, PR review, merge conflict resolution) without
+    /// claiming CI blocking.
+    #[serde(default)]
+    pub ci_merge_gate: bool,
 }
 
 impl Default for EventStoreConfig {
@@ -84,6 +94,7 @@ impl Default for EventStoreConfig {
             substrate: SubstrateKind::Git,
             git_path: None,
             drive_folder_path: None,
+            ci_merge_gate: false,
         }
     }
 }

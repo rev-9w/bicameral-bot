@@ -11,7 +11,6 @@
     "blueprints/factory-attestation.md",
     "skills/factory-skill-manifest.json",
     "skills/bic/pre-pr-factory-attestation/SKILL.md",
-    "skills/mattpocock/engineering/grill-with-docs/SKILL.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
@@ -36,7 +35,7 @@
     },
     "CONTEXT.md": {
       "source": "agent-declared",
-      "reason": "Materially shaped authority-boundary and Bicameral product vocabulary for the ADR updates.",
+      "reason": "Materially shaped authority-boundary and Bicameral product vocabulary for the protocol merge.",
       "sha256": "2c4f364106ea75b8a742c20bb33b7015e2860af9cfc239164b20c5ca4d78a7b8"
     },
     "PAMA.md": {
@@ -59,51 +58,41 @@
       "reason": "Materially shaped creation and validation of this product PR attestation.",
       "sha256": "56c0c0e0cb1fce20cafbe4f485894a8126a0756debffcf4678e1e0e03ef1aa2e"
     },
-    "skills/mattpocock/engineering/grill-with-docs/SKILL.md": {
-      "source": "agent-declared",
-      "reason": "Materially shaped the decision-tree review posture for ToolRequest and LLM placement.",
-      "sha256": "0ab3954a4ea0ddf272eef39816f0eab24e1136ee0ac56b0dcdadeb5c67a7f25f"
-    },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal context for product PRs.",
-      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     },
     "blueprints/factory-run-signals/artifact-boundary.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal context for product PR artifact boundaries.",
-      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     },
     "blueprints/factory-run-signals/domain-entity-candidates.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal context for domain entity reporting.",
-      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     },
     "blueprints/factory-run-signals/factory-learning-signals.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal context for learning signal reporting.",
-      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     },
     "blueprints/factory-run-signals/minimum-product-validation.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal context for minimum product validation evidence.",
-      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     }
   },
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
     "unresolved_items": [],
-    "notes": "The product repo local factory context points at a removed /private/tmp factory checkout, so the available sibling checkout at /Users/jinhongkuan/github/bicameral-factory was used. It is at the same factory commit recorded in this attestation. Existing unrelated dirty files in the primary checkout were left untouched by using a clean temporary worktree."
+    "notes": "The product repo local factory context points at a removed /private/tmp factory checkout. The available sibling checkout at /Users/jinhongkuan/github/bicameral-factory was used instead and is at the factory commit recorded in this attestation. Existing unrelated dirty files in the primary product checkout were left untouched by using a clean temporary worktree."
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "The session clarified ToolRequest as the local tool API contract and LLM reasoning as optional enrichment, not authority. No reusable factory skill or correction was identified."
+    "notes": "Resolved PR #99 dev-to-main integration conflicts. No reusable factory procedure or correction was identified."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-03T00:00:00Z",
+  "timestamp": "2026-06-04T00:00:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/toolrequest-llm-reasoning-adr",
+  "target_branch": "dev",
   "agent": "OpenAI Codex",
-  "session": "local-cli-session"
+  "session": "PR #99 dev-to-main integration merge conflict resolution"
 }

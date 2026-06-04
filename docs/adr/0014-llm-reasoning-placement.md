@@ -1,8 +1,8 @@
 # ADR-0014: LLM Reasoning Placement
 
-**Date:** 2026-06-03  
-**Status:** proposed  
-**Level:** L1  
+**Date:** 2026-06-03
+**Status:** proposed
+**Level:** L1
 **Related:** ADR-0002, ADR-0004, ADR-0005, ADR-0007, ADR-0010
 
 ## Problem

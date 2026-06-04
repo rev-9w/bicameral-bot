@@ -41,6 +41,84 @@ pub fn status() -> ServiceStatus {
     }
 }
 
+/// Start the Bicameral daemon service.
+pub fn start() -> anyhow::Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        let output = std::process::Command::new("systemctl")
+            .args(["--user", "start", "bicameral"])
+            .output()?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            anyhow::bail!("Failed to start service: {}", stderr.trim());
+        }
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let label = SERVICE_LABEL;
+        let plist_path = std::env::var("HOME")
+            .map(|h| {
+                std::path::PathBuf::from(h)
+                    .join("Library/LaunchAgents")
+                    .join(format!("{}.plist", label))
+            })
+            .map_err(|_| anyhow::anyhow!("HOME not set"))?;
+        let output = std::process::Command::new("launchctl")
+            .args(["load", "-w"])
+            .arg(&plist_path)
+            .output()?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            anyhow::bail!("Failed to start service: {}", stderr.trim());
+        }
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        anyhow::bail!("Service start not supported on this platform");
+    }
+}
+
+/// Stop the Bicameral daemon service.
+pub fn stop() -> anyhow::Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        let output = std::process::Command::new("systemctl")
+            .args(["--user", "stop", "bicameral"])
+            .output()?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            anyhow::bail!("Failed to stop service: {}", stderr.trim());
+        }
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let label = SERVICE_LABEL;
+        let plist_path = std::env::var("HOME")
+            .map(|h| {
+                std::path::PathBuf::from(h)
+                    .join("Library/LaunchAgents")
+                    .join(format!("{}.plist", label))
+            })
+            .map_err(|_| anyhow::anyhow!("HOME not set"))?;
+        let output = std::process::Command::new("launchctl")
+            .args(["unload"])
+            .arg(&plist_path)
+            .output()?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            anyhow::bail!("Failed to stop service: {}", stderr.trim());
+        }
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        anyhow::bail!("Service stop not supported on this platform");
+    }
+}
+
 /// Install the Bicameral daemon as a user-level service.
 pub fn install(binary_path: &Path) -> anyhow::Result<()> {
     #[cfg(target_os = "linux")]

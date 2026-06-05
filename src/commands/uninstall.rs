@@ -65,10 +65,7 @@ pub async fn run(remove_all: bool) -> anyhow::Result<()> {
         if remove_all && user_config.exists() {
             match std::fs::remove_dir_all(&user_config) {
                 Ok(()) => {
-                    removed.push(format!(
-                        "Removed user config: {}",
-                        user_config.display()
-                    ));
+                    removed.push(format!("Removed user config: {}", user_config.display()));
                 }
                 Err(e) => {
                     warnings.push(format!(
@@ -89,10 +86,7 @@ pub async fn run(remove_all: bool) -> anyhow::Result<()> {
         if remove_all && data_dir.exists() {
             match std::fs::remove_dir_all(data_dir) {
                 Ok(()) => {
-                    removed.push(format!(
-                        "Removed data directory: {}",
-                        data_dir.display()
-                    ));
+                    removed.push(format!("Removed data directory: {}", data_dir.display()));
                 }
                 Err(e) => {
                     warnings.push(format!(

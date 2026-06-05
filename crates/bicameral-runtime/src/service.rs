@@ -158,8 +158,7 @@ pub struct UninstallResult {
 pub fn service_config_path() -> Option<std::path::PathBuf> {
     #[cfg(target_os = "linux")]
     {
-        let unit_path = dirs_config()?
-            .join("systemd/user/bicameral.service");
+        let unit_path = dirs_config()?.join("systemd/user/bicameral.service");
         if unit_path.exists() {
             Some(unit_path)
         } else {
@@ -168,13 +167,11 @@ pub fn service_config_path() -> Option<std::path::PathBuf> {
     }
     #[cfg(target_os = "macos")]
     {
-        let plist_path = std::env::var("HOME")
-            .ok()
-            .map(|h| {
-                std::path::PathBuf::from(h)
-                    .join("Library/LaunchAgents")
-                    .join(format!("{}.plist", SERVICE_LABEL))
-            })?;
+        let plist_path = std::env::var("HOME").ok().map(|h| {
+            std::path::PathBuf::from(h)
+                .join("Library/LaunchAgents")
+                .join(format!("{}.plist", SERVICE_LABEL))
+        })?;
         if plist_path.exists() {
             Some(plist_path)
         } else {
@@ -310,8 +307,7 @@ fn uninstall_systemd() -> anyhow::Result<UninstallResult> {
         .args(["--user", "disable", "bicameral"])
         .status();
 
-    let unit_path = dirs_config()
-        .map(|d| d.join("systemd/user/bicameral.service"));
+    let unit_path = dirs_config().map(|d| d.join("systemd/user/bicameral.service"));
 
     let config_removed = if let Some(ref path) = unit_path {
         if path.exists() {
@@ -339,13 +335,11 @@ fn uninstall_systemd() -> anyhow::Result<UninstallResult> {
 fn uninstall_launchd() -> anyhow::Result<UninstallResult> {
     let was_running = is_running();
 
-    let plist_path = std::env::var("HOME")
-        .ok()
-        .map(|h| {
-            std::path::PathBuf::from(h)
-                .join("Library/LaunchAgents")
-                .join(format!("{}.plist", SERVICE_LABEL))
-        });
+    let plist_path = std::env::var("HOME").ok().map(|h| {
+        std::path::PathBuf::from(h)
+            .join("Library/LaunchAgents")
+            .join(format!("{}.plist", SERVICE_LABEL))
+    });
 
     // Unload the agent if running
     if was_running {

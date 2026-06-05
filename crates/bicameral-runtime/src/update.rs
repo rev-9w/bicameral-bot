@@ -117,7 +117,11 @@ pub async fn check_latest(current_version: &str) -> anyhow::Result<UpdateCheck> 
         .find(|a| a["name"].as_str() == Some(&expected_asset))
         .and_then(|a| a["browser_download_url"].as_str())
         .ok_or_else(|| {
-            anyhow::anyhow!("release {} missing asset {}", latest_version, expected_asset)
+            anyhow::anyhow!(
+                "release {} missing asset {}",
+                latest_version,
+                expected_asset
+            )
         })?
         .to_string();
 
@@ -126,11 +130,7 @@ pub async fn check_latest(current_version: &str) -> anyhow::Result<UpdateCheck> 
         .find(|a| a["name"].as_str() == Some(checksums_name))
         .and_then(|a| a["browser_download_url"].as_str())
         .ok_or_else(|| {
-            anyhow::anyhow!(
-                "release {} missing {} file",
-                latest_version,
-                checksums_name
-            )
+            anyhow::anyhow!("release {} missing {} file", latest_version, checksums_name)
         })?
         .to_string();
 
@@ -355,7 +355,10 @@ mod tests {
         std::fs::write(&fake_new, b"new-binary").unwrap();
 
         let backup = replace_binary(&fake_current, &fake_new).unwrap();
-        assert_eq!(std::fs::read_to_string(&fake_current).unwrap(), "new-binary");
+        assert_eq!(
+            std::fs::read_to_string(&fake_current).unwrap(),
+            "new-binary"
+        );
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), "old-binary");
     }
 }

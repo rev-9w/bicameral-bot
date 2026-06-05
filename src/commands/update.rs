@@ -38,9 +38,7 @@ pub async fn run(check_only: bool) -> anyhow::Result<()> {
             println!("Updated to v{}.", release.version);
             println!("Previous version backed up to: {}", backup.display());
             println!();
-            println!(
-                "Verification: SHA256 checksum verified against release SHA256SUMS."
-            );
+            println!("Verification: SHA256 checksum verified against release SHA256SUMS.");
             println!(
                 "For full provenance verification, run: gh attestation verify {}",
                 current_binary.display()

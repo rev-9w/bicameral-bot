@@ -78,11 +78,7 @@ fn uninstall_preserves_decision_data_by_default() {
     let fake_home = tmp.path();
     let dot_bicameral = fake_home.join(".bicameral");
     std::fs::create_dir_all(dot_bicameral.join("decisions")).unwrap();
-    std::fs::write(
-        dot_bicameral.join("decisions/test-decision.json"),
-        "{}",
-    )
-    .unwrap();
+    std::fs::write(dot_bicameral.join("decisions/test-decision.json"), "{}").unwrap();
 
     // We can't fully test uninstall without it removing the running binary,
     // so we test the preservation logic via the runtime module directly.

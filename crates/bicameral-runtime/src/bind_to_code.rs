@@ -1,31 +1,41 @@
-//! bind_to_code — verified file/range binding proposal.
+//! bind_to_code — verified file/range/symbol binding proposal.
 //!
-//! Implements the ADR-0010 contract: only verified local graph evidence may
-//! produce a `BindingProposal`. The proposal is a graph fact, not accepted
-//! `BindingEvidence`. Accepted `BindingEvidence` is materialized only at the
-//! gateway/event-store boundary via the `BindToCode` governance event.
+//! Implements the ADR-0010 and ADR-0017 contracts: only verified local graph
+//! evidence may produce a `BindingProposal`. The proposal is a graph fact,
+//! not accepted `BindingEvidence`. Accepted `BindingEvidence` is materialized
+//! only at the gateway/event-store boundary via the `BindToCode` governance
+//! event.
 //!
 //! Unverified, ambiguous, unsupported, or stale bindings are rejected with a
 //! typed reason. Snapshot mismatch between the inspection snapshot and the
 //! requested snapshot is explicit.
+//!
+//! Validation tokens are represented in the protocol but always return
+//! `ValidationTokenUnsupported` in the first implementation slice (ADR-0017).
 
 use bicameral_api::evidence::{
     BindingConfidence, BindingProposal, BindingType, FileInspectionResult, GraphEvidenceState,
-    GraphSnapshot,
+    GraphSnapshot, SymbolResolutionResult,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::grounding::FileInspector;
+use crate::symbol_resolver::RustSymbolResolver;
 
-/// Request to bind a decision to a file (and optional line range).
+/// Request to bind a decision to a file (and optional line range or symbol).
 #[derive(Debug, Clone, Deserialize)]
 pub struct BindToCodeRequest {
     pub decision_id: Uuid,
     pub file: String,
     pub line_start: Option<u32>,
     pub line_end: Option<u32>,
+    /// Optional symbol name for exact symbol binding.
+    pub symbol: Option<String>,
     pub explanation: Option<String>,
+    /// Optional validation token (ADR-0017). Always returns
+    /// `ValidationTokenUnsupported` in the first implementation slice.
+    pub validation_token: Option<String>,
 }
 
 /// Outcome of a `bind_to_code` attempt.
@@ -55,6 +65,42 @@ pub enum BindToCodeResult {
         actual: String,
         detail: String,
     },
+    /// Validation token provided but unsupported in this implementation slice.
+    ValidationTokenUnsupported {
+        detail: String,
+    },
+}
+
+/// Reject early if a validation token is provided (unsupported in first slice).
+fn check_validation_token(req: &BindToCodeRequest) -> Option<BindToCodeResult> {
+    if req.validation_token.is_some() {
+        return Some(BindToCodeResult::ValidationTokenUnsupported {
+            detail: "Validation tokens are represented in the protocol but not yet \
+                     accepted. Submit direct binding hints for daemon-side revalidation \
+                     instead (ADR-0017)."
+                .to_string(),
+        });
+    }
+    None
+}
+
+/// Reject early if the expected snapshot does not match the resolved snapshot.
+fn check_snapshot_mismatch(
+    expected_snapshot_id: Option<&str>,
+    snapshot: &GraphSnapshot,
+) -> Option<BindToCodeResult> {
+    if let Some(expected) = expected_snapshot_id {
+        if expected != snapshot.graph_snapshot_id {
+            return Some(BindToCodeResult::SnapshotMismatch {
+                expected: expected.to_string(),
+                actual: snapshot.graph_snapshot_id.clone(),
+                detail: "Requested snapshot does not match the inspector's resolved snapshot. \
+                         Re-resolve the snapshot or re-validate at the current HEAD."
+                    .to_string(),
+            });
+        }
+    }
+    None
 }
 
 /// Validate a file/range binding against the local graph snapshot and
@@ -68,17 +114,14 @@ pub fn bind_to_code(
     req: &BindToCodeRequest,
     expected_snapshot_id: Option<&str>,
 ) -> BindToCodeResult {
-    // If the caller specified an expected snapshot, enforce it matches.
-    if let Some(expected) = expected_snapshot_id {
-        if expected != snapshot.graph_snapshot_id {
-            return BindToCodeResult::SnapshotMismatch {
-                expected: expected.to_string(),
-                actual: snapshot.graph_snapshot_id.clone(),
-                detail: "Requested snapshot does not match the inspector's resolved snapshot. \
-                         Re-resolve the snapshot or re-validate at the current HEAD."
-                    .to_string(),
-            };
-        }
+    // Gate: validation tokens are unsupported in this slice (ADR-0017).
+    if let Some(result) = check_validation_token(req) {
+        return result;
+    }
+
+    // Gate: snapshot identity mismatch.
+    if let Some(result) = check_snapshot_mismatch(expected_snapshot_id, snapshot) {
+        return result;
     }
 
     let inspection: FileInspectionResult =
@@ -123,6 +166,77 @@ pub fn bind_to_code(
         graph_snapshot_id: snapshot.graph_snapshot_id.clone(),
         validated_sha: snapshot.commit_sha.clone(),
         content_hash: inspection.content_hash,
+    }
+}
+
+/// Validate a symbol binding against the local graph snapshot via the
+/// `RustSymbolResolver`. Produces a `BindingProposal` only when exactly one
+/// verified definition is found.
+///
+/// Symbol binding follows the same snapshot-scoped evidence contract as
+/// file/range binding: only `Verified` evidence may materialize, and
+/// ambiguous / stale / not-found / unsupported results return typed non-bound
+/// statuses.
+pub fn bind_symbol_to_code(
+    resolver: &RustSymbolResolver,
+    snapshot: &GraphSnapshot,
+    req: &BindToCodeRequest,
+    expected_snapshot_id: Option<&str>,
+) -> BindToCodeResult {
+    // Gate: validation tokens are unsupported in this slice (ADR-0017).
+    if let Some(result) = check_validation_token(req) {
+        return result;
+    }
+
+    // Gate: snapshot identity mismatch.
+    if let Some(result) = check_snapshot_mismatch(expected_snapshot_id, snapshot) {
+        return result;
+    }
+
+    let symbol_name = match &req.symbol {
+        Some(name) => name.as_str(),
+        None => {
+            return BindToCodeResult::Rejected {
+                evidence_state: GraphEvidenceState::Unsupported,
+                detail: "bind_symbol_to_code requires a symbol name".to_string(),
+                graph_snapshot_id: snapshot.graph_snapshot_id.clone(),
+            };
+        }
+    };
+
+    let resolution: SymbolResolutionResult = resolver.find_symbol(symbol_name);
+
+    // Gate: only verified evidence may materialize.
+    if resolution.evidence_state != GraphEvidenceState::Verified {
+        return BindToCodeResult::Rejected {
+            evidence_state: resolution.evidence_state,
+            detail: resolution
+                .detail
+                .unwrap_or_else(|| rejection_detail(resolution.evidence_state)),
+            graph_snapshot_id: snapshot.graph_snapshot_id.clone(),
+        };
+    }
+
+    // Exactly one verified occurrence — build the proposal.
+    let occ = &resolution.occurrences[0];
+    let target = format!("{}:{}-{}", occ.file_path, occ.line_start, occ.line_end);
+
+    let proposal = BindingProposal {
+        candidate_id: req.decision_id,
+        binding_type: BindingType::Symbol,
+        target,
+        confidence: BindingConfidence::High,
+        explanation: req.explanation.clone(),
+        graph_snapshot_id: snapshot.graph_snapshot_id.clone(),
+        validated_sha: snapshot.commit_sha.clone(),
+        content_hash: Some(occ.content_hash.clone()),
+    };
+
+    BindToCodeResult::Bound {
+        proposal,
+        graph_snapshot_id: snapshot.graph_snapshot_id.clone(),
+        validated_sha: snapshot.commit_sha.clone(),
+        content_hash: Some(occ.content_hash.clone()),
     }
 }
 
@@ -208,7 +322,9 @@ mod tests {
             file: "src.rs".to_string(),
             line_start: None,
             line_end: None,
+            symbol: None,
             explanation: Some("main entrypoint".to_string()),
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);
@@ -242,7 +358,9 @@ mod tests {
             file: "lib/mod.rs".to_string(),
             line_start: Some(1),
             line_end: Some(3),
+            symbol: None,
             explanation: None,
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);
@@ -267,7 +385,9 @@ mod tests {
             file: "nonexistent.rs".to_string(),
             line_start: None,
             line_end: None,
+            symbol: None,
             explanation: None,
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);
@@ -294,7 +414,9 @@ mod tests {
             file: "src.rs".to_string(),
             line_start: None,
             line_end: None,
+            symbol: None,
             explanation: None,
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);
@@ -318,7 +440,9 @@ mod tests {
             file: "src.rs".to_string(),
             line_start: Some(999),
             line_end: Some(1000),
+            symbol: None,
             explanation: None,
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);
@@ -342,7 +466,9 @@ mod tests {
             file: "src.rs".to_string(),
             line_start: None,
             line_end: None,
+            symbol: None,
             explanation: None,
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, Some("gs-stale-snapshot-id"));
@@ -369,7 +495,9 @@ mod tests {
             file: "lib".to_string(),
             line_start: None,
             line_end: None,
+            symbol: None,
             explanation: None,
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);
@@ -393,7 +521,9 @@ mod tests {
             file: "src.rs".to_string(),
             line_start: Some(1),
             line_end: Some(2),
+            symbol: None,
             explanation: Some("entrypoint".to_string()),
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);
@@ -419,7 +549,9 @@ mod tests {
             file: "src.rs".to_string(),
             line_start: None,
             line_end: None,
+            symbol: None,
             explanation: Some("test promotion".to_string()),
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);

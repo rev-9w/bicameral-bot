@@ -75,6 +75,13 @@ pub struct BindingEvidence {
     /// Snapshot identity at which the binding was validated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub graph_snapshot_id: Option<String>,
+    /// Commit SHA at which the binding was validated.
+    ///
+    /// Together with `graph_snapshot_id`, this forms the durable immutable
+    /// identity anchor for binding evidence per ADR-0017. Branch names are
+    /// provenance only — `validated_sha` is the canonical durable key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validated_sha: Option<String>,
 }
 
 impl BindingEvidence {
@@ -94,6 +101,7 @@ impl BindingEvidence {
             bound_at: Utc::now(),
             metadata: serde_json::Value::Null,
             graph_snapshot_id: None,
+            validated_sha: None,
         }
     }
 }
@@ -153,6 +161,7 @@ impl BindingProposal {
         );
         binding.explanation = self.explanation;
         binding.graph_snapshot_id = Some(self.graph_snapshot_id);
+        binding.validated_sha = Some(self.validated_sha);
         binding
     }
 }

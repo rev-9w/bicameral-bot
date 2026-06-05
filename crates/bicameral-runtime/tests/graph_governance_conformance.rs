@@ -87,6 +87,7 @@ mod harness {
             BindingConfidence::High,
         );
         binding.graph_snapshot_id = Some(snapshot.graph_snapshot_id.clone());
+        binding.validated_sha = Some(snapshot.commit_sha.clone());
         binding
     }
 
@@ -209,7 +210,9 @@ mod harness {
             file: "src.rs".to_string(),
             line_start: None,
             line_end: None,
+            symbol: None,
             explanation: Some("conformance test".to_string()),
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);
@@ -248,7 +251,9 @@ mod harness {
             file: file.to_string(),
             line_start: None,
             line_end: None,
+            symbol: None,
             explanation: None,
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);
@@ -405,7 +410,9 @@ fn bind_to_code_rejects_stale_dirty_file() {
         file: "src.rs".to_string(),
         line_start: None,
         line_end: None,
+        symbol: None,
         explanation: None,
+        validation_token: None,
     };
 
     let result = bind_to_code(&inspector, &snap, &req, None);
@@ -435,7 +442,9 @@ fn bind_to_code_rejects_out_of_range_as_not_found() {
         file: "src.rs".to_string(),
         line_start: Some(999),
         line_end: Some(1000),
+        symbol: None,
         explanation: None,
+        validation_token: None,
     };
 
     let result = bind_to_code(&inspector, &snap, &req, None);
@@ -465,7 +474,9 @@ fn bind_to_code_snapshot_mismatch_is_explicit() {
         file: "src.rs".to_string(),
         line_start: None,
         line_end: None,
+        symbol: None,
         explanation: None,
+        validation_token: None,
     };
 
     let result = bind_to_code(&inspector, &snap, &req, Some("gs-wrong-snapshot"));
@@ -508,7 +519,9 @@ fn non_verified_bind_events_do_not_create_accepted_bindings_in_replay() {
         file: "src.rs".to_string(),
         line_start: None,
         line_end: None,
+        symbol: None,
         explanation: None,
+        validation_token: None,
     };
     let result = bind_to_code(&inspector, &snap, &req, None);
     assert!(
@@ -522,7 +535,9 @@ fn non_verified_bind_events_do_not_create_accepted_bindings_in_replay() {
         file: "missing.rs".to_string(),
         line_start: None,
         line_end: None,
+        symbol: None,
         explanation: None,
+        validation_token: None,
     };
     let result = bind_to_code(&inspector, &snap, &req_missing, None);
     assert!(
@@ -960,7 +975,9 @@ fn scenario_12_proposal_carries_snapshot_identity_not_just_lines() {
         file: "src.rs".to_string(),
         line_start: Some(1),
         line_end: Some(3),
+        symbol: None,
         explanation: None,
+        validation_token: None,
     };
 
     let result = bind_to_code(&inspector, &snap, &req, None);
@@ -1008,7 +1025,9 @@ fn scenario_12_raw_line_range_only_binding_lacks_symbol_evidence() {
         file: "src.rs".to_string(),
         line_start: Some(1),
         line_end: Some(2),
+        symbol: None,
         explanation: None,
+        validation_token: None,
     };
 
     let result = bind_to_code(&inspector, &snap, &req, None);

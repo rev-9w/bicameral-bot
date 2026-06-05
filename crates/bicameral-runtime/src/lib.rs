@@ -22,7 +22,9 @@ pub mod service;
 pub mod symbol_resolver;
 pub mod update;
 
-pub use bind_to_code::{bind_to_code as bind_to_code_fn, BindToCodeRequest, BindToCodeResult};
+pub use bind_to_code::{
+    bind_symbol_to_code, bind_to_code as bind_to_code_fn, BindToCodeRequest, BindToCodeResult,
+};
 pub use compliance::{
     evaluate_without_inspector, BindingVerdict, ComplianceEvaluator, ComplianceVerdict,
 };

@@ -753,7 +753,9 @@ fn inspected_snapshot_absent_target_returns_not_found() {
         file: "src/does_not_exist.rs".to_string(),
         line_start: None,
         line_end: None,
+        symbol: None,
         explanation: None,
+        validation_token: None,
     };
 
     let result = bind_to_code(&inspector, &snap, &req, None);
@@ -797,7 +799,9 @@ fn not_found_vs_ref_not_available_are_distinct() {
         file: "nonexistent.rs".to_string(),
         line_start: None,
         line_end: None,
+        symbol: None,
         explanation: None,
+        validation_token: None,
     };
     let bind_result = bind_to_code(&inspector, &snap, &req, None);
     let bind_state = match bind_result {

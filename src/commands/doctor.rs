@@ -85,6 +85,12 @@ pub async fn run(workspace: Option<&Path>) -> anyhow::Result<()> {
     // Check gateway reachability
     check_gateway().await;
 
+    // Service config
+    match service::service_config_path() {
+        Some(path) => println!("[ok] Service config: {}", path.display()),
+        None => println!("[--] Service config: not installed"),
+    }
+
     // Environment
     println!();
     println!("Environment:");

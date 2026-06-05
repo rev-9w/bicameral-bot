@@ -1,7 +1,8 @@
 //! Bicameral CLI — local governance runtime for software teams.
 //!
 //! Commands: init, onboard, ingest, preflight, review, mod validate, mod run,
-//! gateway start, service install/start/stop/status, doctor.
+//! gateway start, service install/start/stop/status/uninstall, doctor,
+//! update, uninstall.
 
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
@@ -73,6 +74,18 @@ enum Commands {
     },
     /// Run diagnostic checks (shows substrate kind, capabilities, and configuration)
     Doctor,
+    /// Check for and install updates from GitHub releases
+    Update {
+        /// Only check for updates without installing
+        #[arg(long)]
+        check: bool,
+    },
+    /// Remove Bicameral binary, daemon service, and optionally all data
+    Uninstall {
+        /// Remove everything including ~/.bicameral/ decision data and user config
+        #[arg(long)]
+        all: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -119,6 +132,8 @@ enum ServiceAction {
     Stop,
     /// Show daemon service status
     Status,
+    /// Remove the daemon service configuration
+    Uninstall,
 }
 
 #[tokio::main]
@@ -158,7 +173,10 @@ async fn main() -> anyhow::Result<()> {
             ServiceAction::Start => commands::service::start().await,
             ServiceAction::Stop => commands::service::stop().await,
             ServiceAction::Status => commands::service::status().await,
+            ServiceAction::Uninstall => commands::service::uninstall().await,
         },
         Commands::Doctor => commands::doctor::run(cli.workspace.as_deref()).await,
+        Commands::Update { check } => commands::update::run(check).await,
+        Commands::Uninstall { all } => commands::uninstall::run(all).await,
     }
 }

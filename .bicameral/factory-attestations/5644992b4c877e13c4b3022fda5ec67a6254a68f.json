@@ -58,7 +58,7 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Issue #92 ingest clean projection contract closure assessment. Deliverable is docs/plans/92-ingest-contract-closure-assessment.md documenting remaining gaps and factory handoff recommendations. No product code changed; rust-workspace CI passed on PR #121."
+    "notes": "Issue #92 ingest clean projection contract assessment converted from plan document to ADR deliverable after reviewer feedback. Deliverable is docs/adr/0018-clean-projection-external-ingest-contract.md. No product code changed."
   },
   "attested_by": "OpenAI Codex",
   "timestamp": "2026-06-04T01:55:00Z",

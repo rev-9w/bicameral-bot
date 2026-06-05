@@ -49,12 +49,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "No reusable factory procedure or correction was identified while resolving this historical attestation filename collision."
+    "notes": "Issue #108 gateway authority boundary research and ADR handoff. Deliverable renumbered to docs/adr/0020-gateway-authority-boundary.md after dev merged into main and ADR-0014 became occupied. No product code changed."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-04T00:00:00Z",
+  "timestamp": "2026-06-04T01:45:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "dev",
+  "target_branch": "fix/108-gateway-authority-boundary",
   "agent": "OpenAI Codex",
-  "session": "PR #99 dev-to-main integration merge conflict resolution"
+  "session": "Issue #108 gateway authority boundary ADR/handoff"
 }

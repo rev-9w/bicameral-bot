@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "655748b6987a3a928004250a907642ba368973bb",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "CONTEXT.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
+  ],
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "detail": "No local setup divergence — used factory playbook from main"
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "artifacts_produced": [
+      "crates/bicameral-runtime/tests/binding_lineage_conformance.rs",
+      "protocol/schemas/v2/fixtures/binding-lineage-cross-snapshot.json",
+      "protocol/schemas/v2/fixtures/binding-lineage-rebase-revalidation.json",
+      "protocol/schemas/v2/fixtures/binding-lineage-moved-target.json",
+      "protocol/schemas/v2/fixtures/binding-lineage-divergent-branches.json",
+      "protocol/schemas/v2/fixtures/binding-lineage-unavailable-ref.json",
+      "protocol/schemas/v2/fixtures/binding-lineage-revalidation-replay.json"
+    ],
+    "validation_command": "cargo test --workspace",
+    "validation_result": "pass"
+  },
+  "attested_by": "devin-aed7de1a4f4a4e7895af7cde1b57fbb4",
+  "timestamp": "2026-06-05T07:25:00Z",
+  "source_issue": "https://github.com/BicameralAI/bicameral-bot/issues/101",
+  "target_branch": "dev",
+  "execution_surface": "devin"
+}

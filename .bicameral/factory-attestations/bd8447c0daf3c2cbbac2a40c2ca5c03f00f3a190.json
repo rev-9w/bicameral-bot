@@ -11,6 +11,10 @@
     "blueprints/factory-attestation.md",
     "skills/factory-skill-manifest.json",
     "skills/bic/pre-pr-factory-attestation/SKILL.md",
+    "skills/bic/promote-domain-entity/SKILL.md",
+    "skills/mattpocock/engineering/grill-with-docs/SKILL.md",
+    "skills/mattpocock/engineering/grill-with-docs/CONTEXT-FORMAT.md",
+    "skills/mattpocock/engineering/grill-with-docs/ADR-FORMAT.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
@@ -58,6 +62,26 @@
       "reason": "Materially shaped creation and validation of this product PR attestation.",
       "sha256": "56c0c0e0cb1fce20cafbe4f485894a8126a0756debffcf4678e1e0e03ef1aa2e"
     },
+    "skills/bic/promote-domain-entity/SKILL.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped the #152 domain-entity promotion disposition and CONTEXT.md glossary update.",
+      "sha256": "bb83a81d8aedd5b94142c0af2bc19241046c048d9fe2f59be402fa6c726b5215"
+    },
+    "skills/mattpocock/engineering/grill-with-docs/SKILL.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped the owner-questioning workflow used to resolve #152 terminology.",
+      "sha256": "0ab3954a4ea0ddf272eef39816f0eab24e1136ee0ac56b0dcdadeb5c67a7f25f"
+    },
+    "skills/mattpocock/engineering/grill-with-docs/CONTEXT-FORMAT.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped the glossary-only CONTEXT.md update format.",
+      "sha256": "b8cc318f2a4285b530e908b6bc43901c3c5cd11100362636bbc4216639bef597"
+    },
+    "skills/mattpocock/engineering/grill-with-docs/ADR-FORMAT.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped the decision not to create a new ADR for #152.",
+      "sha256": "f1f36cd3f8d3b6474ddd5855da4e233bfc4ae1a1c5024909ccf11871819a41b2"
+    },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
       "reason": "Required factory signal contract declared for the PR attestation gate."
@@ -87,12 +111,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Resolved PR #99 dev-to-main integration conflicts. No reusable factory procedure or correction was identified."
+    "notes": "Resolved PR #99 dev-to-main integration conflicts. Later updated product CONTEXT.md for #152 domain vocabulary: BindingProposal, Binding Revalidation, RevalidationOutcome, CodeTargetIdentity, and sharpened BindingLineage. Follow-up RFQs #153 and #154 capture deeper configurable-review and codegraph-substrate questions. No reusable factory procedure or correction was identified."
   },
   "attested_by": "OpenAI Codex",
   "timestamp": "2026-06-04T00:00:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
   "target_branch": "dev",
   "agent": "OpenAI Codex",
-  "session": "PR #99 dev-to-main integration merge conflict resolution"
+  "session": "PR #99 dev-to-main integration merge conflict resolution plus #152 domain vocabulary update"
 }

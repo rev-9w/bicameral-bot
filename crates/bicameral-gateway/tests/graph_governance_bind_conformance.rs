@@ -12,9 +12,7 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use bicameral_api::evidence::{
-    BindingConfidence, BindingEvidence, BindingType, GraphEvidenceState,
-};
+use bicameral_api::evidence::{BindingConfidence, BindingType, GraphEvidenceState};
 use bicameral_audit::store::AuditStore;
 use bicameral_gateway::state::AppState;
 use tower::ServiceExt;
@@ -98,21 +96,24 @@ async fn ingest_and_accept(state: &AppState) -> Uuid {
 }
 
 /// Build a bind request body with the given evidence state.
+///
+/// Sends a `BindingProposal` (graph fact) to the gateway, which is the
+/// accepted-evidence materialization boundary.
 fn bind_request_body(decision_id: Uuid, evidence_state: GraphEvidenceState) -> String {
-    let binding = BindingEvidence::new(
-        decision_id,
-        BindingType::CodeRegion,
-        "src/lib.rs:10-20".to_string(),
-        BindingConfidence::High,
-    );
+    let proposal = serde_json::json!({
+        "candidate_id": decision_id.to_string(),
+        "binding_type": BindingType::CodeRegion,
+        "target": "src/lib.rs:10-20",
+        "confidence": BindingConfidence::High,
+        "graph_snapshot_id": format!("gs-conformance-{}", Uuid::new_v4()),
+        "validated_sha": "abc123def456",
+        "content_hash": "sha256:test-content",
+    });
 
     let body = serde_json::json!({
         "decision_id": decision_id.to_string(),
-        "binding": binding,
-        "graph_snapshot_id": format!("gs-conformance-{}", Uuid::new_v4()),
-        "validated_sha": "abc123def456",
+        "proposal": proposal,
         "evidence_state": evidence_state,
-        "content_hash": "sha256:test-content",
         "line_start": 10,
         "line_end": 20,
     });

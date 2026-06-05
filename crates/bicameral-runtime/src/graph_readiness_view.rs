@@ -83,10 +83,7 @@ pub fn validate_signoff_not_from_graph_grounding(
         return true;
     }
     // CollisionPending is only valid when produced by verified conflict evidence.
-    match evidence_state {
-        Some(GraphEvidenceState::Verified) => true,
-        _ => false,
-    }
+    matches!(evidence_state, Some(GraphEvidenceState::Verified))
 }
 
 /// Build a `GraphReadinessView` for a workspace scope.

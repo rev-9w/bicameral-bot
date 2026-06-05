@@ -12,9 +12,7 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use bicameral_api::evidence::{
-    BindingConfidence, BindingType, GraphEvidenceState,
-};
+use bicameral_api::evidence::{BindingConfidence, BindingType, GraphEvidenceState};
 use bicameral_audit::store::AuditStore;
 use bicameral_gateway::state::AppState;
 use tower::ServiceExt;

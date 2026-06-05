@@ -929,8 +929,14 @@ fn scenario_12_symbol_resolver_provides_occurrence_after_line_shift() {
     );
 
     // Both occurrences carry snapshot-backed identity
-    assert_eq!(result1.occurrences[0].graph_snapshot_id, snap1.graph_snapshot_id);
-    assert_eq!(result2.occurrences[0].graph_snapshot_id, snap2.graph_snapshot_id);
+    assert_eq!(
+        result1.occurrences[0].graph_snapshot_id,
+        snap1.graph_snapshot_id
+    );
+    assert_eq!(
+        result2.occurrences[0].graph_snapshot_id,
+        snap2.graph_snapshot_id
+    );
     assert_ne!(
         snap1.graph_snapshot_id, snap2.graph_snapshot_id,
         "Snapshots must differ after new commit"
@@ -1008,7 +1014,10 @@ fn scenario_12_raw_line_range_only_binding_lacks_symbol_evidence() {
     let result = bind_to_code(&inspector, &snap, &req, None);
     match &result {
         BindToCodeResult::Bound { proposal, .. } => {
-            assert_eq!(proposal.binding_type, bicameral_api::evidence::BindingType::CodeRegion);
+            assert_eq!(
+                proposal.binding_type,
+                bicameral_api::evidence::BindingType::CodeRegion
+            );
         }
         other => panic!("expected Bound, got {other:?}"),
     }

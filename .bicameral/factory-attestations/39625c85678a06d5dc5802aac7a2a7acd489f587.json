@@ -60,30 +60,30 @@
       "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
     }
   },
-  "task": "Implement GitHub issue #100 — replayable revalidation/replacement event for binding evidence lineage",
+  "task": "Implement GitHub issue #124 — enforce proposal-to-accepted BindingEvidence boundary",
   "audit_strength": "agent-declared",
   "attested_by": "Devin (Bicameral Factory Run playbook)",
-  "timestamp": "2026-06-05T06:30:00.000000+00:00",
+  "timestamp": "2026-06-05T06:42:00.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
-    "notes": "No local setup divergence. Factory context loaded from main at 39625c8. Rust toolchain updated to 1.96.0 (pre-existing Cargo.lock requires edition-2024 deps)."
+    "notes": "No local setup divergence. Factory context loaded from main at 39625c8. Rust toolchain 1.86.0 (edition-2024 deps)."
   },
   "end_of_session_capture": {
     "run": true,
     "checks_run": [
       "cargo fmt --all -- --check",
-      "cargo check",
-      "cargo test --workspace"
+      "cargo clippy -p bicameral-api -p bicameral-runtime -p bicameral-gateway",
+      "cargo test -p bicameral-api -p bicameral-runtime -p bicameral-gateway"
     ],
     "checks_passed": true,
     "factory_artifacts_in_diff": false,
-    "notes": "All checks pass (304 tests). No factory scratch artifacts in product diff."
+    "notes": "All 24 runtime/gateway conformance tests pass including 4 new scenario-12 tests. No factory scratch artifacts in product diff."
   },
   "run_metadata": {
-    "issue_ref": "BicameralAI/bicameral-bot#100",
+    "issue_ref": "BicameralAI/bicameral-bot#124",
     "session_type": "devin",
-    "session_id": "devin-281258e9a0914cfd95d1e9a300ec7f47",
+    "session_id": "devin-6539f4daa91548de914083d63a0d8065",
     "target_repo": "BicameralAI/bicameral-bot",
     "base_branch": "dev"
   }

@@ -1420,22 +1420,22 @@ pub fn bind_routes() -> Router<AppState> {
     Router::new().route("/api/v1/bind", post(bind_to_code))
 }
 
-/// Bind request — accepts pre-validated binding evidence from the runtime.
+/// Bind request — accepts a verified `BindingProposal` from the runtime.
 ///
-/// The gateway is a thin event-store surface. Validation (file inspection,
-/// snapshot resolution) happens in the runtime/daemon layer before this call.
-/// The gateway gate-checks that the evidence state is `verified` before
-/// emitting the BindToCode event. Non-verified evidence is rejected.
+/// The gateway is the accepted-evidence materialization boundary. Validation
+/// (file inspection, snapshot resolution) happens in the runtime/daemon layer
+/// before this call. The gateway gate-checks that the evidence state is
+/// `verified` before promoting the proposal into accepted `BindingEvidence`
+/// and emitting the `BindToCode` governance event.
+///
+/// Non-verified evidence is rejected. The proposal is not canonical authority
+/// until this gateway path materializes it.
 #[derive(Deserialize)]
 struct BindRequest {
     decision_id: Uuid,
-    /// Pre-validated binding evidence from runtime.
-    binding: bicameral_api::evidence::BindingEvidence,
-    graph_snapshot_id: String,
-    validated_sha: String,
+    /// Verified binding proposal from runtime prevalidation.
+    proposal: bicameral_api::evidence::BindingProposal,
     evidence_state: GraphEvidenceState,
-    #[serde(default)]
-    content_hash: Option<String>,
     #[serde(default)]
     line_start: Option<u32>,
     #[serde(default)]
@@ -1485,17 +1485,24 @@ async fn bind_to_code(
         ));
     }
 
-    let binding_id = req.binding.id;
-    let target = req.binding.target.clone();
+    // ── Acceptance boundary ──────────────────────────────────────────
+    // The proposal is a graph fact from runtime prevalidation. This is
+    // the first point where it becomes accepted BindingEvidence.
+    let graph_snapshot_id = req.proposal.graph_snapshot_id.clone();
+    let validated_sha = req.proposal.validated_sha.clone();
+    let content_hash = req.proposal.content_hash.clone();
+    let target = req.proposal.target.clone();
+    let accepted_binding = req.proposal.into_accepted_evidence();
+    let binding_id = accepted_binding.id;
 
     // Emit BindToCode event to event store.
     let payload = BindToCodePayload {
         decision_id: req.decision_id,
-        binding: req.binding.clone(),
-        graph_snapshot_id: req.graph_snapshot_id.clone(),
-        validated_sha: req.validated_sha.clone(),
+        binding: accepted_binding.clone(),
+        graph_snapshot_id: graph_snapshot_id.clone(),
+        validated_sha: validated_sha.clone(),
         evidence_state: GraphEvidenceState::Verified,
-        content_hash: req.content_hash.clone(),
+        content_hash: content_hash.clone(),
         line_start: req.line_start,
         line_end: req.line_end,
     };
@@ -1508,12 +1515,11 @@ async fn bind_to_code(
 
     // Materialize binding into in-memory state.
     {
-        let binding_id = req.binding.id;
         state
             .binding_content_hashes
             .write()
             .await
-            .insert(binding_id, req.content_hash.clone());
+            .insert(binding_id, content_hash.clone());
     }
     state
         .bindings
@@ -1521,7 +1527,7 @@ async fn bind_to_code(
         .await
         .entry(req.decision_id)
         .or_default()
-        .push(req.binding);
+        .push(accepted_binding);
 
     // Audit
     {
@@ -1534,16 +1540,16 @@ async fn bind_to_code(
         );
     }
 
-    tracing::info!(decision_id = %req.decision_id, binding_id = %binding_id, "bind_to_code: bound");
+    tracing::info!(decision_id = %req.decision_id, binding_id = %binding_id, "bind_to_code: accepted proposal as binding");
     Ok((
         StatusCode::CREATED,
         Json(BindResponse::Bound {
             binding_id: binding_id.to_string(),
             decision_id: req.decision_id.to_string(),
             target,
-            graph_snapshot_id: req.graph_snapshot_id,
-            validated_sha: req.validated_sha,
-            content_hash: req.content_hash,
+            graph_snapshot_id,
+            validated_sha,
+            content_hash,
         }),
     ))
 }

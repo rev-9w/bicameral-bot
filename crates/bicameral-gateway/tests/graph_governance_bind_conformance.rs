@@ -36,9 +36,7 @@ fn test_state() -> AppState {
     AppState::new(audit)
 }
 
-fn build_router(
-    state: AppState,
-) -> axum::Router {
+fn build_router(state: AppState) -> axum::Router {
     // Re-create the same router the gateway uses.
     axum::Router::new()
         .merge(bicameral_gateway::routes::health_routes())
@@ -100,10 +98,7 @@ async fn ingest_and_accept(state: &AppState) -> Uuid {
 }
 
 /// Build a bind request body with the given evidence state.
-fn bind_request_body(
-    decision_id: Uuid,
-    evidence_state: GraphEvidenceState,
-) -> String {
+fn bind_request_body(decision_id: Uuid, evidence_state: GraphEvidenceState) -> String {
     let binding = BindingEvidence::new(
         decision_id,
         BindingType::CodeRegion,

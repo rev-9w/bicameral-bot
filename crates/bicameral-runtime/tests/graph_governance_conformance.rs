@@ -253,17 +253,15 @@ mod harness {
 
         let result = bind_to_code(&inspector, &snap, &req, None);
         match result {
-            BindToCodeResult::Rejected {
-                evidence_state, ..
-            } => {
+            BindToCodeResult::Rejected { evidence_state, .. } => {
                 assert_eq!(
                     evidence_state, expected_state,
                     "Expected {expected_state:?} for file {file:?}, got {evidence_state:?}"
                 );
             }
-            other => panic!(
-                "expected Rejected({expected_state:?}) for file {file:?}, got {other:?}"
-            ),
+            other => {
+                panic!("expected Rejected({expected_state:?}) for file {file:?}, got {other:?}")
+            }
         }
     }
 
@@ -412,9 +410,7 @@ fn bind_to_code_rejects_stale_dirty_file() {
 
     let result = bind_to_code(&inspector, &snap, &req, None);
     match result {
-        BindToCodeResult::Rejected {
-            evidence_state, ..
-        } => {
+        BindToCodeResult::Rejected { evidence_state, .. } => {
             assert_eq!(
                 evidence_state,
                 bicameral_api::evidence::GraphEvidenceState::UnknownStale
@@ -444,9 +440,7 @@ fn bind_to_code_rejects_out_of_range_as_not_found() {
 
     let result = bind_to_code(&inspector, &snap, &req, None);
     match result {
-        BindToCodeResult::Rejected {
-            evidence_state, ..
-        } => {
+        BindToCodeResult::Rejected { evidence_state, .. } => {
             assert_eq!(
                 evidence_state,
                 bicameral_api::evidence::GraphEvidenceState::NotFound
@@ -549,7 +543,12 @@ fn non_verified_evidence_does_not_mutate_ledger_via_event_store() {
     let snapshot = harness::test_snapshot();
 
     // Only emit a verified bind event (the runtime/gateway gate ensures this)
-    harness::emit_bind(&adapter, decision_id, bicameral_api::evidence::GraphEvidenceState::Verified, &snapshot);
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snapshot,
+    );
 
     let state = harness::replay(&adapter);
 
@@ -605,7 +604,12 @@ fn replay_reconstructs_single_accepted_binding() {
     let (_cand_id, decision_id) = harness::ingest_and_accept(&adapter);
     let snapshot = harness::test_snapshot();
 
-    harness::emit_bind(&adapter, decision_id, bicameral_api::evidence::GraphEvidenceState::Verified, &snapshot);
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snapshot,
+    );
 
     let state = harness::replay(&adapter);
 
@@ -639,8 +643,18 @@ fn replay_reconstructs_multiple_bindings_per_decision() {
     let snap1 = harness::test_snapshot();
     let snap2 = harness::test_snapshot();
 
-    harness::emit_bind(&adapter, decision_id, bicameral_api::evidence::GraphEvidenceState::Verified, &snap1);
-    harness::emit_bind(&adapter, decision_id, bicameral_api::evidence::GraphEvidenceState::Verified, &snap2);
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snap1,
+    );
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snap2,
+    );
 
     let state = harness::replay(&adapter);
     let bindings = state.bindings.get(&decision_id).unwrap();
@@ -656,7 +670,12 @@ fn replay_preserves_binding_snapshot_identity() {
     let snapshot = harness::test_snapshot();
     let expected_snap_id = snapshot.graph_snapshot_id.clone();
 
-    harness::emit_bind(&adapter, decision_id, bicameral_api::evidence::GraphEvidenceState::Verified, &snapshot);
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snapshot,
+    );
 
     let state = harness::replay(&adapter);
     let bindings = state.bindings.get(&decision_id).unwrap();
@@ -676,8 +695,18 @@ fn replay_bindings_survive_multiple_decisions() {
     let (_c2, d2) = harness::ingest_and_accept(&adapter);
 
     let snap = harness::test_snapshot();
-    harness::emit_bind(&adapter, d1, bicameral_api::evidence::GraphEvidenceState::Verified, &snap);
-    harness::emit_bind(&adapter, d2, bicameral_api::evidence::GraphEvidenceState::Verified, &snap);
+    harness::emit_bind(
+        &adapter,
+        d1,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snap,
+    );
+    harness::emit_bind(
+        &adapter,
+        d2,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snap,
+    );
 
     let state = harness::replay(&adapter);
     assert_eq!(state.decisions.len(), 2);
@@ -724,7 +753,12 @@ fn projection_is_rebuildable_from_events() {
     let adapter = MemoryAdapter::new();
     let (_c1, d1) = harness::ingest_and_accept(&adapter);
     let snap = harness::test_snapshot();
-    harness::emit_bind(&adapter, d1, bicameral_api::evidence::GraphEvidenceState::Verified, &snap);
+    harness::emit_bind(
+        &adapter,
+        d1,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snap,
+    );
 
     let state1 = harness::replay(&adapter);
     let state2 = harness::replay(&adapter);
@@ -780,7 +814,12 @@ fn full_pipeline_ingest_accept_bind_replay() {
 
     // 2. Bind with verified evidence
     let snapshot = harness::test_snapshot();
-    harness::emit_bind(&adapter, decision_id, bicameral_api::evidence::GraphEvidenceState::Verified, &snapshot);
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snapshot,
+    );
 
     // 3. Replay
     let state = harness::replay(&adapter);

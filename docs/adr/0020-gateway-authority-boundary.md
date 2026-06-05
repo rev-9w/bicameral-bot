@@ -1,4 +1,4 @@
-# ADR-0014: Gateway Authority Boundary
+# ADR-0020: Gateway Authority Boundary
 
 **Date:** 2026-06-04  
 **Status:** proposed  
@@ -262,7 +262,7 @@ cargo clippy --workspace --locked -- -D warnings
 After human acceptance of this ADR, comment on issue #108 with:
 
 ````markdown
-Human design review complete. Implement #108 according to ADR-0014:
+Human design review complete. Implement #108 according to ADR-0020:
 
 - In scope: `POST /api/v1/review` and `POST /api/v1/dashboard/command`.
 - Out of scope: `/api/v1/bind`, compliance GET mutation cleanup, #109 ingest guards, OAuth/JWT/team RBAC.

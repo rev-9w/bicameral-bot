@@ -63,7 +63,7 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Issue #108 gateway authority boundary research and ADR handoff. Deliverable is docs/adr/0014-gateway-authority-boundary.md for factory/Devin implementation planning. No product code changed; rust-workspace CI passed on PR #112."
+    "notes": "Issue #108 gateway authority boundary research and ADR handoff. Deliverable renumbered to docs/adr/0020-gateway-authority-boundary.md after dev merged into main and ADR-0014 became occupied. No product code changed."
   },
   "attested_by": "OpenAI Codex",
   "timestamp": "2026-06-04T01:45:00Z",

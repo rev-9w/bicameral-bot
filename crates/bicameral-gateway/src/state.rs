@@ -63,8 +63,7 @@ impl TokenBucket {
 
         let current = self.tokens_milli.load(Ordering::Relaxed);
         if current >= 1000 {
-            self.tokens_milli
-                .fetch_sub(1000, Ordering::Relaxed);
+            self.tokens_milli.fetch_sub(1000, Ordering::Relaxed);
             true
         } else {
             false

@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "39625c85678a06d5dc5802aac7a2a7acd489f587",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "CONTEXT.md",
+    "INSTRUCTIONS.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-contract.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Factory repo README read during playbook startup checklist.",
+      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "Factory repo CONTRIBUTING read during playbook startup checklist.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "CONTEXT.md": {
+      "source": "agent-declared",
+      "reason": "Factory domain context loaded for implementation guidance.",
+      "sha256": "5a57c9945bb2440a96a661dbc7d4bd0d73406503df5cc289fba29cb704809da3"
+    },
+    "INSTRUCTIONS.md": {
+      "source": "agent-declared",
+      "reason": "Factory instructions read per AGENTS.md requirement.",
+      "sha256": "e5a24a29587ec8b1c480257c85cbd8769474036808e060b2f81e3adf85ab37df"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical factory playbook governing this implementation run.",
+      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+    },
+    "blueprints/factory-run-contract.md": {
+      "source": "agent-declared",
+      "reason": "Factory run contract read for verification and PR requirements.",
+      "sha256": "937087abbc76da84a97f3b533d639a297f27223f782e528c6ee731f54462de63"
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Factory run signal contract for artifact boundary verification.",
+      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Factory run signal contract for domain entity candidate surfacing.",
+      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Factory run signal contract for factory learning observation capture.",
+      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Factory run signal contract for minimum deterministic product validation.",
+      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+    }
+  },
+  "task": "Implement GitHub issue #75 — update/uninstall lifecycle for release-backed installer",
+  "audit_strength": "agent-declared",
+  "attested_by": "Devin (Bicameral Factory Run playbook)",
+  "timestamp": "2026-06-05T00:30:00.000000+00:00",
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "No local setup divergence. Factory context loaded from main at 39625c8. No bic-* skills installed (skills.sh not available in this environment)."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "checks_run": [
+      "cargo check --workspace",
+      "cargo test --workspace"
+    ],
+    "checks_passed": true,
+    "factory_artifacts_in_diff": false,
+    "notes": "All 226 tests pass including 10 new tests (5 unit in update.rs, 5 integration in tests/update_uninstall.rs). No factory scratch artifacts in product diff."
+  },
+  "notes": "Factory playbook read from BicameralAI/bicameral-factory main (39625c8). Followed startup checklist, read issue #75 acceptance criteria and #73 Option B decision (SHA256SUMS + GitHub attestations). Implemented update, uninstall, and service uninstall commands per acceptance criteria."
+}

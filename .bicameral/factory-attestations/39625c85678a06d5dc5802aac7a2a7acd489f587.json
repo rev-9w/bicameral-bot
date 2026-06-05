@@ -6,7 +6,6 @@
     "README.md",
     "CONTRIBUTING.md",
     "playbooks/devin-bicameral-factory-run.md",
-    "blueprints/factory-attestation.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
     "blueprints/factory-run-signals/factory-learning-signals.md",
@@ -27,11 +26,6 @@
       "source": "agent-declared",
       "reason": "Canonical factory implementation playbook and required PR evidence fields.",
       "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
-    },
-    "blueprints/factory-attestation.md": {
-      "source": "agent-declared",
-      "reason": "Attestation gate setup and validator expectations.",
-      "sha256": "5daf259c8390f5e99547ae2ef6ff9e6f4783b5a54afb9d5588560d8ff98a534a"
     },
     "blueprints/factory-run-signals/artifact-boundary.md": {
       "source": "agent-declared",
@@ -56,17 +50,18 @@
   },
   "local_setup_divergence": {
     "checked": true,
-    "resolution": "none",
-    "notes": "No .bicameral/factory-context.local.json or .agents/skills/bic-* found in the product repo. Factory context loaded directly from the bicameral-factory main branch checkout."
+    "resolution": "not_applicable",
+    "notes": "No local factory-context.local.json or .agents/skills present. Factory context loaded directly from factory repo main branch."
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "ADR 0013 updated to record the v0 release hardening posture decision (Option B: SHA256SUMS + GitHub build-provenance attestations). No factory governance artifacts were changed."
+    "factory_pr": null,
+    "notes": "Graph-fact vs governance-fact conformance harness. No factory artifacts changed."
   },
   "attested_by": "Devin",
-  "timestamp": "2026-06-05T00:15:00Z",
+  "timestamp": "2026-06-05T00:30:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780618359-adr-0013-v0-release-hardening",
+  "target_branch": "devin/1780618388-graph-governance-conformance",
   "agent": "Devin",
-  "session": "Factory run for bicameral-bot#73: v0 release hardening posture ADR update"
+  "session": "Issue #123: graph-fact vs governance-fact conformance harness"
 }

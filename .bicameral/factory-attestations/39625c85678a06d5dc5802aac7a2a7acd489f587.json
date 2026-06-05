@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "39625c85678a06d5dc5802aac7a2a7acd489f587",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "CONTEXT.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "charters/feature-agent.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Baseline factory guidance for the session.",
+      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "PAMA contribution and demotion-loop rules.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "CONTEXT.md": {
+      "source": "agent-declared",
+      "reason": "Domain entity definitions and PAMA/Factory/Bicameral context layers.",
+      "sha256": "5a57c9945bb2440a96a661dbc7d4bd0d73406503df5cc289fba29cb704809da3"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical factory implementation playbook and required PR evidence fields.",
+      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+    },
+    "charters/feature-agent.md": {
+      "source": "agent-declared",
+      "reason": "Feature Agent charter boundary and evidence requirements.",
+      "sha256": "5700d2c889c0758ff2b2d59a7bac290cf6a729d2fb7de075c9522453e08b8ad7"
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Minimum deterministic product validation contract.",
+      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Artifact boundary signal contract for factory run.",
+      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Domain entity candidate requirements for PR body.",
+      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Factory learning signal evidence requirements.",
+      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+    }
+  },
+  "task": "Implement GitHub issue #109 — gateway ingest security guards (body limit, rate limit, sensitive-data gate, injection canary)",
+  "audit_strength": "agent-declared",
+  "attested_by": "Devin (Bicameral Factory Run playbook)",
+  "timestamp": "2026-06-05T00:20:00.000000+00:00",
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "No local setup divergence. Factory context loaded from main at 39625c8. Rust toolchain updated to 1.96.0 (pre-existing Cargo.lock requires edition-2024 deps)."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "checks_run": [
+      "cargo fmt --all -- --check",
+      "cargo check",
+      "cargo test --workspace"
+    ],
+    "checks_passed": true,
+    "factory_artifacts_in_diff": false,
+    "notes": "All checks pass (230 tests). No factory scratch artifacts in product diff."
+  },
+  "run_metadata": {
+    "issue_ref": "BicameralAI/bicameral-bot#109",
+    "session_type": "devin",
+    "session_id": "devin-f718cbb2284c4ababc51acb0487ffdc0",
+    "target_repo": "BicameralAI/bicameral-bot",
+    "base_branch": "main"
+  }
+}

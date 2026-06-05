@@ -25,9 +25,9 @@ pub use event_store::{
     IngestRejection, IngestRejectionReason, SubstrateCapability, SubstrateKind,
 };
 pub use evidence::{
-    BindingEvidence, FileInspectionResult, GraphEvidenceState, GraphReadiness, GraphSnapshot,
-    IndexSource, RustCaptureKind, SnapshotResolution, SourceEvidence, SymbolKind, SymbolLanguage,
-    SymbolOccurrence, SymbolResolutionResult,
+    BindingEvidence, FileInspectionResult, GraphEvidenceState, GraphReadiness, GraphReadinessView,
+    GraphSnapshot, IndexSource, RustCaptureKind, SnapshotResolution, SourceEvidence, SymbolKind,
+    SymbolLanguage, SymbolOccurrence, SymbolResolutionResult,
 };
 pub use governance::{GovernancePolicy, GovernanceResult, GovernanceVerdict};
 pub use review::{ReviewCommand, ReviewCommandKind, ReviewState};

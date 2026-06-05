@@ -236,6 +236,12 @@ pub enum IngestRejectionReason {
     EmptyEvidence,
     InvalidPayload,
     GovernanceRejected,
+    /// Payload contains sensitive data (secret/PHI/PAN). HARD gate — non-bypassable.
+    SensitiveData,
+    /// Payload contains prompt-injection canary markers. HARD gate.
+    InjectionCanary,
+    /// Rate limit exceeded — token bucket exhausted.
+    RateLimitExceeded,
 }
 
 /// Errors from event-store operations.

@@ -104,7 +104,7 @@ Connectors and mods may add metadata, but they must map back to these objects be
   and mod surfaces can create or edit candidates; a `Decision` can only appear
   in the Decision Ledger through the governed candidate promotion path.
 - Owner/member review owns signoff according to workspace governance policy.
-- Code graph/grounding owns `BindingEvidence`; source connectors can only provide hints.
+- Code graph/grounding owns verified graph facts and binding validation; accepted `BindingEvidence` is a governance fact materialized through the selected event store substrate.
 - Compliance/drift analysis owns `ComplianceVerdict`; weak or unreviewed verdicts remain advisory.
 - Event store adapters own durable materialization.
 - No connector, mod, review surface, or MCP tool directly mutates event store internals.

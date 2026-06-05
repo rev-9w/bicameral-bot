@@ -5,6 +5,7 @@
 //! `/api/v1/dashboard/*` endpoints.
 
 use crate::candidate::ReviewLifecycleState;
+use crate::evidence::GraphReadinessView;
 use crate::source::{Source, SourceEvidenceRef, SourceFreshness, SourceSnapshot};
 use serde::{Deserialize, Serialize};
 
@@ -68,6 +69,14 @@ pub struct LedgerDecision {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub discovered: Option<bool>,
     pub allowed_commands: Vec<DecisionCommandKind>,
+    /// Graph readiness for this Decision's workspace scope.
+    ///
+    /// This is view state — it surfaces graph availability honestly
+    /// (stale, not_configured, indexing, failed) without being part of the
+    /// Decision lifecycle. Per ADR-0010/0011/0015: non-verified graph
+    /// states never directly mutate signoff, compliance, or review state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graph_readiness: Option<GraphReadinessView>,
 }
 
 /// A queued candidate in the Ledger View.

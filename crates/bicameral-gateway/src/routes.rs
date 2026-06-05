@@ -3,6 +3,8 @@
 //! Implements the v0.2 spec contracts: evidence-based ingest, promotion path
 //! (accept_candidate → Decision), dashboard wiring to materialized state.
 
+use crate::canary_patterns;
+use crate::sensitive_patterns;
 use crate::state::AppState;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -54,7 +56,7 @@ pub fn ingest_routes() -> Router<AppState> {
 ///
 /// Accepts source + snapshot + evidence + candidate fields. Source/snapshot/evidence
 /// are optional for backward compatibility — plain title+description ingest still works.
-#[derive(Deserialize, schemars::JsonSchema)]
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
 pub struct IngestRequest {
     title: String,
     description: String,
@@ -73,7 +75,7 @@ pub struct IngestRequest {
     evidence: Vec<IngestEvidenceItem>,
 }
 
-#[derive(Deserialize, schemars::JsonSchema)]
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
 pub struct IngestEvidenceItem {
     #[serde(default)]
     span_start: Option<usize>,
@@ -126,6 +128,18 @@ async fn ingest_candidate(
     State(state): State<AppState>,
     Json(req): Json<IngestRequest>,
 ) -> Result<(StatusCode, Json<IngestResponse>), (StatusCode, Json<IngestRejection>)> {
+    // Gate: rate limit (token bucket — fail-fast before any materialization).
+    if !state.ingest_rate_limiter.check() {
+        tracing::warn!("Ingest rate limit exceeded");
+        return Err((
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::RateLimitExceeded,
+                message: "Rate limit exceeded — try again later".to_string(),
+            }),
+        ));
+    }
+
     // Gate: reject empty evidence with a typed governance reason.
     if req.evidence.is_empty() {
         return Err((
@@ -133,6 +147,53 @@ async fn ingest_candidate(
             Json(IngestRejection {
                 reason: IngestRejectionReason::EmptyEvidence,
                 message: "At least one evidence item is required for ingest".to_string(),
+            }),
+        ));
+    }
+
+    // Gate: injection canary detection (HARD — fail-fast, non-bypassable).
+    let serialized = serde_json::to_string(&req).unwrap_or_default();
+    let canary_hits = canary_patterns::detect_canaries(&serialized);
+    if !canary_hits.is_empty() {
+        let first = &canary_hits[0];
+        tracing::warn!(
+            category = first.category,
+            total_hits = canary_hits.len(),
+            "Injection canary triggered on ingest payload"
+        );
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::InjectionCanary,
+                message: format!(
+                    "Injection canary match: category={}, hits={}, catalog={}",
+                    first.category,
+                    canary_hits.len(),
+                    canary_patterns::CATALOG_VERSION,
+                ),
+            }),
+        ));
+    }
+
+    // Gate: sensitive-data detection (HARD — fail-fast, non-bypassable).
+    let sensitive_hits = sensitive_patterns::detect_sensitive(&serialized);
+    if !sensitive_hits.is_empty() {
+        let first = &sensitive_hits[0];
+        tracing::warn!(
+            cls = first.cls,
+            total_hits = sensitive_hits.len(),
+            "Sensitive data detected in ingest payload"
+        );
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::SensitiveData,
+                message: format!(
+                    "Sensitive data detected: class={}, excerpt={}, catalog={}",
+                    first.cls,
+                    first.match_excerpt,
+                    sensitive_patterns::CATALOG_VERSION,
+                ),
             }),
         ));
     }
@@ -605,6 +666,10 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
             conflicts_with: None,
             discovered: None,
             allowed_commands: allowed_decision_commands(d.signoff_state),
+            // Graph readiness is view state — surfaced honestly for the
+            // dashboard. The gateway does not hold a live SnapshotResolver,
+            // so this is populated when a graph readiness query is available.
+            graph_readiness: None,
         }));
     }
 

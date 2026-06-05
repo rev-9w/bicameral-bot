@@ -26,3 +26,22 @@ pub async fn status() -> anyhow::Result<()> {
     println!("Bicameral daemon: {}", status);
     Ok(())
 }
+
+pub async fn uninstall() -> anyhow::Result<()> {
+    let result = service::uninstall()?;
+
+    if result.service_was_running {
+        println!("Stopped running daemon service.");
+    }
+    if result.config_removed {
+        if let Some(path) = result.config_path {
+            println!("Removed service configuration: {}", path.display());
+        } else {
+            println!("Removed service configuration.");
+        }
+    } else {
+        println!("No service configuration found (already uninstalled).");
+    }
+
+    Ok(())
+}

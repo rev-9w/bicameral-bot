@@ -44,6 +44,10 @@ regex = "1"
 schemars = "0.8"
 sha2 = "0.10"
 libc = "0.2"
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+tempfile = "3"
+flate2 = "1"
+tar = "0.4"
 tree-sitter = "0.24"
 tree-sitter-rust = "0.23"
 streaming-iterator = "0.1"
@@ -79,3 +83,6 @@ serde_json.workspace = true
 serde_yaml.workspace = true
 sha2.workspace = true
 chrono.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

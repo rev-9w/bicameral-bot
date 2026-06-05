@@ -8,3 +8,5 @@ pub mod onboard;
 pub mod preflight;
 pub mod review;
 pub mod service;
+pub mod uninstall;
+pub mod update;

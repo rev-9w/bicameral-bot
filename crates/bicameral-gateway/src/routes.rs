@@ -666,6 +666,10 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
             conflicts_with: None,
             discovered: None,
             allowed_commands: allowed_decision_commands(d.signoff_state),
+            // Graph readiness is view state — surfaced honestly for the
+            // dashboard. The gateway does not hold a live SnapshotResolver,
+            // so this is populated when a graph readiness query is available.
+            graph_readiness: None,
         }));
     }
 

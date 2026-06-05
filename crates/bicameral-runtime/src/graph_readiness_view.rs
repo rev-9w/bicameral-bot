@@ -272,11 +272,7 @@ mod tests {
 
     #[test]
     fn ready_readiness_surfaces_with_snapshot() {
-        let view = build_readiness_view(
-            GraphReadiness::Ready,
-            Some("gs-abc123".to_string()),
-            None,
-        );
+        let view = build_readiness_view(GraphReadiness::Ready, Some("gs-abc123".to_string()), None);
         assert_eq!(view.readiness, GraphReadiness::Ready);
         assert_eq!(view.graph_snapshot_id.as_deref(), Some("gs-abc123"));
     }
@@ -481,8 +477,7 @@ mod tests {
             // Compliance should be Pending or Ungrounded, never something
             // that would trigger collision_pending
             assert!(
-                compliance == ComplianceState::Pending
-                    || compliance == ComplianceState::Ungrounded,
+                compliance == ComplianceState::Pending || compliance == ComplianceState::Ungrounded,
                 "GraphReadiness::{readiness:?} produced unexpected compliance: {compliance:?}"
             );
         }

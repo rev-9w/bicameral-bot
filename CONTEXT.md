@@ -24,17 +24,29 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `BindingEvidence`
 : Reviewable evidence relating a Decision to a code path, symbol, diff, dependency, workflow, or deploy surface.
 
+`BindingProposal`
+: Runtime or codegraph prevalidation output that carries verified graph facts for a requested binding before governance acceptance.
+
+`Binding Revalidation`
+: Governed evaluation of whether accepted BindingEvidence still holds at a later GraphSnapshot.
+
+`RevalidationOutcome`
+: Accepted result of Binding Revalidation, such as confirmed, replaced, failed, or inconclusive.
+
 `ReasoningArtifact`
 : Immutable advisory output from a configured reasoning provider for one reasoning task and canonical request. It may support candidates, hints, summaries, and rationale, but it is not Decision Ledger authority.
 
 `BindingLineage`
-: Derived or governed relationship that connects BindingEvidence observations for the same Decision target across multiple GraphSnapshots.
+: Derived or governed relationship that connects BindingEvidence and Binding Revalidation observations for the same Decision target across GraphSnapshots.
 
 `GraphSnapshot`
 : Named code snapshot against which local or hosted graph evidence is validated. In git-backed workspaces this is anchored by repository identity, commit SHA, and graph index version; branch names are provenance, not durable identity.
 
 `SymbolOccurrence`
 : Symbol observed at a specific GraphSnapshot with enough path, range, content hash, and parser or resolver evidence to support reviewable grounding.
+
+`CodeTargetIdentity`
+: Continuity evidence used to relate code targets across GraphSnapshots when line ranges, file locations, or implementation structure change.
 
 `GovernanceResult`
 : Substrate-neutral outcome of governance or conflict analysis.
@@ -78,6 +90,14 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `DecisionCandidate` may reference `ReasoningArtifact` [0..*].
 
 `Decision` cites `SourceEvidence` [1..*].
+
+`BindingProposal` may become `BindingEvidence` [0..1].
+
+`Binding Revalidation` evaluates `BindingEvidence` [1].
+
+`Binding Revalidation` produces `RevalidationOutcome` [1].
+
+`CodeTargetIdentity` relates code targets across `GraphSnapshot`s [0..*].
 
 `SourceEvidence` points into `SourceSnapshot` [1].
 
@@ -153,6 +173,8 @@ Bicameral captures implementation-constraining decisions from product, code, and
 
 - `Decision` is not a suggestion, opinion, note, or general product knowledge.
 - `DecisionCandidate` is non-canonical until governance policy accepts a review command and the selected event store substrate materializes the event.
+- `BindingProposal` is not accepted `BindingEvidence`; it becomes governance evidence only after daemon governance accepts the transition and the selected event store substrate materializes the accepted event.
+- Use `Binding Revalidation` for the domain concept; `RevalidateBindingPayload` is an implementation payload name.
 - `ReasoningArtifact` is not canonical Decision Ledger authority, model truth, ReviewEvent authority, or a substitute for governance policy.
 - `Refresh extraction` is not Decision promotion; it creates a new hosted advisory artifact for team-visible replacement review.
 - `Source` is not immutable evidence; immutable evidence is cited through `SourceSnapshot` and `SourceEvidence`.

@@ -194,7 +194,8 @@ mod harness {
 
     // ── bind_to_code runtime assertions ─────────────────────────────
 
-    /// Assert that `bind_to_code` returns `Bound` for a verified file.
+    /// Assert that `bind_to_code` returns `Bound` with a `BindingProposal`
+    /// for a verified file.
     pub fn assert_bind_to_code_verified(repo_dir: &std::path::Path) {
         use bicameral_runtime::bind_to_code::{bind_to_code, BindToCodeRequest, BindToCodeResult};
         use bicameral_runtime::grounding::{FileInspector, SnapshotResolver};
@@ -214,15 +215,14 @@ mod harness {
         let result = bind_to_code(&inspector, &snap, &req, None);
         match result {
             BindToCodeResult::Bound {
-                binding,
+                proposal,
                 graph_snapshot_id,
                 ..
             } => {
-                assert_eq!(binding.confidence, BindingConfidence::High);
+                assert_eq!(proposal.confidence, BindingConfidence::High);
                 assert_eq!(
-                    binding.graph_snapshot_id.as_deref(),
-                    Some(graph_snapshot_id.as_str()),
-                    "Bound binding must carry the graph snapshot id"
+                    proposal.graph_snapshot_id, graph_snapshot_id,
+                    "Proposal must carry the graph snapshot id"
                 );
             }
             other => panic!("expected Bound for verified file, got {other:?}"),
@@ -838,4 +838,244 @@ fn full_pipeline_ingest_accept_bind_replay() {
 
     // Events are ordered
     assert!(state.events.len() >= 3, "at least ingest + accept + bind");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// §7  Scenario 12 — line shifts use symbol/snapshot-backed occurrence
+//     evidence; raw line ranges are not the sole durable identity
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Scenario 12 (enforcement-memory-projection.md):
+///
+/// "Line numbers shift after insertion or formatting."
+///
+/// When a symbol resolver can identify the current occurrence, the accepted
+/// binding's durable identity is the symbol + graph snapshot — not raw line
+/// ranges alone. This section proves the invariants for the proposal-to-
+/// accepted boundary.
+
+#[test]
+fn scenario_12_symbol_resolver_provides_occurrence_after_line_shift() {
+    // When lines shift, the symbol resolver must still find the symbol
+    // at its new location if the content is committed.
+    use bicameral_runtime::grounding::SnapshotResolver;
+    use bicameral_runtime::symbol_resolver::RustSymbolResolver;
+
+    let dir = harness::setup_temp_repo();
+
+    // Commit a file with a known function
+    std::fs::write(
+        dir.path().join("target_fn.rs"),
+        "// padding\n// padding\nfn target_function() {\n    println!(\"original\");\n}\n",
+    )
+    .unwrap();
+    std::process::Command::new("git")
+        .args(["add", "target_fn.rs"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    std::process::Command::new("git")
+        .args(["commit", "-m", "add target_fn"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+
+    let resolver = SnapshotResolver::new(dir.path());
+    let snap1 = resolver.resolve_head().unwrap();
+    let sym_resolver1 = RustSymbolResolver::new(dir.path(), snap1.clone());
+
+    let result1 = sym_resolver1.find_symbol("target_function");
+    assert_eq!(
+        result1.evidence_state,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        "Symbol must be verified before line shift"
+    );
+    assert_eq!(result1.occurrences.len(), 1);
+    let original_line = result1.occurrences[0].line_start;
+
+    // Insert lines before the function to shift it down
+    std::fs::write(
+        dir.path().join("target_fn.rs"),
+        "// new header\n// another line\n// yet another\n// padding\n// padding\nfn target_function() {\n    println!(\"original\");\n}\n",
+    )
+    .unwrap();
+    std::process::Command::new("git")
+        .args(["add", "target_fn.rs"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    std::process::Command::new("git")
+        .args(["commit", "-m", "shift lines"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+
+    let snap2 = resolver.resolve_head().unwrap();
+    let sym_resolver2 = RustSymbolResolver::new(dir.path(), snap2.clone());
+
+    let result2 = sym_resolver2.find_symbol("target_function");
+    assert_eq!(
+        result2.evidence_state,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        "Symbol must still be verified after line shift"
+    );
+    assert_eq!(result2.occurrences.len(), 1);
+    let shifted_line = result2.occurrences[0].line_start;
+
+    // The symbol resolver finds the function at its new location
+    assert_ne!(
+        original_line, shifted_line,
+        "Line should have shifted after insertion"
+    );
+
+    // Both occurrences carry snapshot-backed identity
+    assert_eq!(result1.occurrences[0].graph_snapshot_id, snap1.graph_snapshot_id);
+    assert_eq!(result2.occurrences[0].graph_snapshot_id, snap2.graph_snapshot_id);
+    assert_ne!(
+        snap1.graph_snapshot_id, snap2.graph_snapshot_id,
+        "Snapshots must differ after new commit"
+    );
+}
+
+#[test]
+fn scenario_12_proposal_carries_snapshot_identity_not_just_lines() {
+    // A BindingProposal from bind_to_code carries graph_snapshot_id and
+    // validated_sha. These are the durable identity, not the raw line range.
+    use bicameral_runtime::bind_to_code::{bind_to_code, BindToCodeRequest, BindToCodeResult};
+    use bicameral_runtime::grounding::{FileInspector, SnapshotResolver};
+
+    let dir = harness::setup_temp_repo();
+    let resolver = SnapshotResolver::new(dir.path());
+    let snap = resolver.resolve_head().unwrap();
+    let inspector = FileInspector::new(dir.path(), snap.clone());
+
+    let req = BindToCodeRequest {
+        decision_id: uuid::Uuid::new_v4(),
+        file: "src.rs".to_string(),
+        line_start: Some(1),
+        line_end: Some(3),
+        explanation: None,
+    };
+
+    let result = bind_to_code(&inspector, &snap, &req, None);
+    match result {
+        BindToCodeResult::Bound {
+            proposal,
+            graph_snapshot_id,
+            validated_sha,
+            content_hash,
+        } => {
+            // The proposal carries snapshot-backed identity
+            assert!(!graph_snapshot_id.is_empty(), "Must have graph_snapshot_id");
+            assert!(!validated_sha.is_empty(), "Must have validated_sha");
+            assert!(content_hash.is_some(), "Must have content_hash");
+            assert_eq!(proposal.graph_snapshot_id, graph_snapshot_id);
+            assert_eq!(proposal.validated_sha, validated_sha);
+
+            // Raw line range is encoded in the target string but is NOT
+            // the sole durable identity — graph_snapshot_id + validated_sha
+            // anchor the proposal to a specific snapshot.
+            assert!(proposal.target.contains(":1-3"), "Target includes lines");
+        }
+        other => panic!("expected Bound, got {other:?}"),
+    }
+}
+
+#[test]
+fn scenario_12_raw_line_range_only_binding_lacks_symbol_evidence() {
+    // When only raw line ranges are provided (no symbol resolution),
+    // the binding proposal still carries snapshot identity, but
+    // symbol-level occurrence evidence is absent. This must not be
+    // silently treated as strong durable identity.
+    use bicameral_runtime::bind_to_code::{bind_to_code, BindToCodeRequest, BindToCodeResult};
+    use bicameral_runtime::grounding::{FileInspector, SnapshotResolver};
+    use bicameral_runtime::symbol_resolver::RustSymbolResolver;
+
+    let dir = harness::setup_temp_repo();
+    let resolver = SnapshotResolver::new(dir.path());
+    let snap = resolver.resolve_head().unwrap();
+    let inspector = FileInspector::new(dir.path(), snap.clone());
+
+    // Bind to line range 1-2 (raw lines)
+    let req = BindToCodeRequest {
+        decision_id: uuid::Uuid::new_v4(),
+        file: "src.rs".to_string(),
+        line_start: Some(1),
+        line_end: Some(2),
+        explanation: None,
+    };
+
+    let result = bind_to_code(&inspector, &snap, &req, None);
+    match &result {
+        BindToCodeResult::Bound { proposal, .. } => {
+            assert_eq!(proposal.binding_type, bicameral_api::evidence::BindingType::CodeRegion);
+        }
+        other => panic!("expected Bound, got {other:?}"),
+    }
+
+    // Symbol resolver for the same file provides stronger evidence
+    let sym_resolver = RustSymbolResolver::new(dir.path(), snap.clone());
+    let sym_result = sym_resolver.resolve_file("src.rs");
+    assert_eq!(
+        sym_result.evidence_state,
+        bicameral_api::evidence::GraphEvidenceState::Verified
+    );
+
+    // Symbol occurrences carry structural_hash — stronger than raw lines
+    for occ in &sym_result.occurrences {
+        assert!(
+            !occ.structural_hash.is_empty(),
+            "Symbol occurrence must have structural_hash"
+        );
+        assert!(
+            !occ.content_hash.is_empty(),
+            "Symbol occurrence must have content_hash"
+        );
+        assert_eq!(
+            occ.graph_snapshot_id, snap.graph_snapshot_id,
+            "Symbol occurrence must carry snapshot identity"
+        );
+    }
+}
+
+#[test]
+fn scenario_12_accepted_binding_preserves_original_target_after_shift() {
+    // After a line shift, the accepted binding (from replay) preserves
+    // the original reviewed target. The projection may update the current
+    // projected range, but the accepted BindingEvidence is immutable.
+    use bicameral_runtime::event_store_adapters::MemoryAdapter;
+
+    let adapter = MemoryAdapter::new();
+    let (_cand_id, decision_id) = harness::ingest_and_accept(&adapter);
+
+    let snapshot = harness::test_snapshot();
+    // Emit a bind with a specific target
+    let mut payload = harness::bind_payload(
+        decision_id,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snapshot,
+    );
+    payload.binding.target = "src/lib.rs:10-20".to_string();
+    payload.line_start = Some(10);
+    payload.line_end = Some(20);
+    use bicameral_api::event_store::EventStoreAdapter;
+    adapter
+        .append(bicameral_api::event_store::EventStoreEntry::new(
+            bicameral_api::event_store::EventType::BindToCode,
+            serde_json::to_value(&payload).unwrap(),
+            "test".to_string(),
+        ))
+        .unwrap();
+
+    let state = harness::replay(&adapter);
+    let bindings = state.bindings.get(&decision_id).unwrap();
+    assert_eq!(bindings.len(), 1);
+
+    // The replayed binding preserves the original target
+    assert_eq!(bindings[0].target, "src/lib.rs:10-20");
+    // Snapshot identity is preserved
+    assert_eq!(
+        bindings[0].graph_snapshot_id.as_deref(),
+        Some(snapshot.graph_snapshot_id.as_str())
+    );
 }

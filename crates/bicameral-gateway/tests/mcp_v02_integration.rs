@@ -385,24 +385,22 @@ async fn bind_verified_evidence_materializes() {
         .unwrap()
         .to_string();
 
-    // Build a pre-validated BindingEvidence (as the runtime would produce)
+    // Build a BindingProposal (graph fact from runtime prevalidation)
     let cand_uuid: uuid::Uuid = cand_id.parse().unwrap();
-    let binding = serde_json::json!({
-        "id": uuid::Uuid::new_v4().to_string(),
+    let proposal = serde_json::json!({
         "candidate_id": cand_uuid.to_string(),
         "binding_type": "code_region",
         "target": "src/handlers/errors.rs:10-25",
         "confidence": "high",
-        "bound_at": chrono::Utc::now().to_rfc3339(),
+        "graph_snapshot_id": "snap-test-001",
+        "validated_sha": "abc123def456",
+        "content_hash": "sha256:deadbeef",
     });
 
     let bind_body = serde_json::json!({
         "decision_id": decision_id,
-        "binding": binding,
-        "graph_snapshot_id": "snap-test-001",
-        "validated_sha": "abc123def456",
+        "proposal": proposal,
         "evidence_state": "verified",
-        "content_hash": "sha256:deadbeef",
         "line_start": 10,
         "line_end": 25
     });
@@ -457,20 +455,18 @@ async fn bind_rejects_non_verified_evidence() {
         .to_string();
 
     let cand_uuid: uuid::Uuid = cand_id.parse().unwrap();
-    let binding = serde_json::json!({
-        "id": uuid::Uuid::new_v4().to_string(),
+    let proposal = serde_json::json!({
         "candidate_id": cand_uuid.to_string(),
         "binding_type": "code_region",
         "target": "src/logging.rs:1-50",
         "confidence": "high",
-        "bound_at": chrono::Utc::now().to_rfc3339(),
+        "graph_snapshot_id": "snap-test-002",
+        "validated_sha": "abc123",
     });
 
     let bind_body = serde_json::json!({
         "decision_id": decision_id,
-        "binding": binding,
-        "graph_snapshot_id": "snap-test-002",
-        "validated_sha": "abc123",
+        "proposal": proposal,
         "evidence_state": "not_found",
     });
 
@@ -494,20 +490,18 @@ async fn bind_returns_404_for_unknown_decision() {
     let app = full_app(state);
 
     let fake_decision_id = uuid::Uuid::new_v4();
-    let binding = serde_json::json!({
-        "id": uuid::Uuid::new_v4().to_string(),
+    let proposal = serde_json::json!({
         "candidate_id": uuid::Uuid::new_v4().to_string(),
         "binding_type": "file_path",
         "target": "src/foo.rs",
         "confidence": "high",
-        "bound_at": chrono::Utc::now().to_rfc3339(),
+        "graph_snapshot_id": "snap-none",
+        "validated_sha": "000000",
     });
 
     let bind_body = serde_json::json!({
         "decision_id": fake_decision_id.to_string(),
-        "binding": binding,
-        "graph_snapshot_id": "snap-none",
-        "validated_sha": "000000",
+        "proposal": proposal,
         "evidence_state": "verified",
     });
 
@@ -903,24 +897,22 @@ async fn full_mcp_v02_lifecycle() {
         .unwrap()
         .to_string();
 
-    // Step 3: Bind verified evidence to the Decision
+    // Step 3: Bind verified proposal to the Decision
     let cand_uuid: uuid::Uuid = cand_id.parse().unwrap();
-    let binding = serde_json::json!({
-        "id": uuid::Uuid::new_v4().to_string(),
+    let proposal = serde_json::json!({
         "candidate_id": cand_uuid.to_string(),
         "binding_type": "code_region",
         "target": "src/middleware/auth.rs:15-45",
         "confidence": "high",
-        "bound_at": chrono::Utc::now().to_rfc3339(),
+        "graph_snapshot_id": "snap-lifecycle-001",
+        "validated_sha": "a1b2c3d4e5f6",
+        "content_hash": "sha256:lifecycle_hash",
     });
 
     let bind_body = serde_json::json!({
         "decision_id": decision_id,
-        "binding": binding,
-        "graph_snapshot_id": "snap-lifecycle-001",
-        "validated_sha": "a1b2c3d4e5f6",
+        "proposal": proposal,
         "evidence_state": "verified",
-        "content_hash": "sha256:lifecycle_hash",
         "line_start": 15,
         "line_end": 45
     });

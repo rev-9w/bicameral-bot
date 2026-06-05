@@ -116,6 +116,47 @@ pub enum BindingConfidence {
     High,
 }
 
+/// A verified graph fact proposed by runtime prevalidation.
+///
+/// `BindingProposal` is a graph-level output — it records that the codegraph
+/// verified a file, range, or symbol at a specific snapshot. It is **not**
+/// accepted `BindingEvidence`. The gateway/event-store path is the first
+/// boundary where a proposal becomes accepted `BindingEvidence` via the
+/// `BindToCode` governance event.
+///
+/// Callers must not treat a `BindingProposal` as canonical authority. The
+/// proposal carries enough information for the gateway to materialize
+/// `BindingEvidence` after the event-store acceptance gate.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BindingProposal {
+    pub candidate_id: Uuid,
+    pub binding_type: BindingType,
+    pub target: String,
+    pub confidence: BindingConfidence,
+    pub explanation: Option<String>,
+    pub graph_snapshot_id: String,
+    pub validated_sha: String,
+    pub content_hash: Option<String>,
+}
+
+impl BindingProposal {
+    /// Promote this proposal into accepted `BindingEvidence`.
+    ///
+    /// This should only be called at the gateway/event-store acceptance
+    /// boundary — the point where the governance event is emitted.
+    pub fn into_accepted_evidence(self) -> BindingEvidence {
+        let mut binding = BindingEvidence::new(
+            self.candidate_id,
+            self.binding_type,
+            self.target,
+            self.confidence,
+        );
+        binding.explanation = self.explanation;
+        binding.graph_snapshot_id = Some(self.graph_snapshot_id);
+        binding
+    }
+}
+
 /// Graph readiness state from ADR-0010 §GraphReadiness.
 ///
 /// This is **graph/view state**, not a Decision lifecycle event. Graph

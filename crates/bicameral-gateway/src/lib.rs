@@ -7,12 +7,15 @@
 //! Derived from ZeroClaw's gateway layer, narrowed to Bicameral's governance domain.
 //! See NOTICE and runtime/UPSTREAM-ZEROCLAW.md for attribution.
 
+pub mod canary_patterns;
 pub mod routes;
+pub mod sensitive_patterns;
 pub mod state;
 pub mod static_assets;
 
 pub use state::AppState;
 
+use axum::extract::DefaultBodyLimit;
 use axum::Router;
 use bicameral_config::GatewayConfig;
 use std::net::SocketAddr;
@@ -69,10 +72,17 @@ pub async fn serve_with_dashboard(
     Ok(())
 }
 
+/// Maximum request body size for the ingest endpoint (1 MiB).
+const INGEST_BODY_LIMIT: usize = 1024 * 1024;
+
 fn build_router(state: AppState, dashboard_dir: Option<&std::path::Path>) -> Router {
+    // Ingest routes get body-size limit; rate limiting + canary/sensitive gates
+    // are enforced inside the handler via governor token bucket on AppState.
+    let ingest_router = routes::ingest_routes().layer(DefaultBodyLimit::max(INGEST_BODY_LIMIT));
+
     let mut router = Router::new()
         .merge(routes::health_routes())
-        .merge(routes::ingest_routes())
+        .merge(ingest_router)
         .merge(routes::review_routes())
         .merge(routes::status_routes())
         .merge(routes::dashboard_api_routes())

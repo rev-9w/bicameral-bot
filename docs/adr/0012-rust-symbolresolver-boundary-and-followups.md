@@ -17,7 +17,7 @@ The Rust resolver should remain Rust-first until each additional language has it
 
 - Do not require MCP walker-retirement shadow mode for this bot-owned Rust slice.
 - Do not create MCP-owned local grounding artifacts or persistence in this repo.
-- Do not silently materialize `BindingEvidence` from ambiguous, unsupported, stale, missing, or approximate symbol results.
+- Do not silently accept `BindingEvidence` from ambiguous, unsupported, stale, missing, or approximate symbol results.
 - Do not treat search hits or tree-sitter tag matches as verified graph evidence until exact validation has run against the requested snapshot.
 
 ## Consequences

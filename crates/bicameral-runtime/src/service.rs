@@ -41,6 +41,149 @@ pub fn status() -> ServiceStatus {
     }
 }
 
+/// Start the Bicameral daemon service.
+pub fn start() -> anyhow::Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        let output = std::process::Command::new("systemctl")
+            .args(["--user", "start", "bicameral"])
+            .output()?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            anyhow::bail!("Failed to start service: {}", stderr.trim());
+        }
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let label = SERVICE_LABEL;
+        let plist_path = std::env::var("HOME")
+            .map(|h| {
+                std::path::PathBuf::from(h)
+                    .join("Library/LaunchAgents")
+                    .join(format!("{}.plist", label))
+            })
+            .map_err(|_| anyhow::anyhow!("HOME not set"))?;
+        let output = std::process::Command::new("launchctl")
+            .args(["load", "-w"])
+            .arg(&plist_path)
+            .output()?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            anyhow::bail!("Failed to start service: {}", stderr.trim());
+        }
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        anyhow::bail!("Service start not supported on this platform");
+    }
+}
+
+/// Stop the Bicameral daemon service.
+pub fn stop() -> anyhow::Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        let output = std::process::Command::new("systemctl")
+            .args(["--user", "stop", "bicameral"])
+            .output()?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            anyhow::bail!("Failed to stop service: {}", stderr.trim());
+        }
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let label = SERVICE_LABEL;
+        let plist_path = std::env::var("HOME")
+            .map(|h| {
+                std::path::PathBuf::from(h)
+                    .join("Library/LaunchAgents")
+                    .join(format!("{}.plist", label))
+            })
+            .map_err(|_| anyhow::anyhow!("HOME not set"))?;
+        let output = std::process::Command::new("launchctl")
+            .args(["unload"])
+            .arg(&plist_path)
+            .output()?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            anyhow::bail!("Failed to stop service: {}", stderr.trim());
+        }
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        anyhow::bail!("Service stop not supported on this platform");
+    }
+}
+
+/// Uninstall the Bicameral daemon service configuration.
+///
+/// Stops the service if running, removes the unit file (systemd) or plist
+/// (launchd), and reloads the daemon manager. Idempotent: succeeds even if
+/// the service is not installed.
+pub fn uninstall() -> anyhow::Result<UninstallResult> {
+    #[cfg(target_os = "linux")]
+    {
+        uninstall_systemd()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        uninstall_launchd()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        Ok(UninstallResult {
+            service_was_running: false,
+            config_removed: false,
+            config_path: None,
+        })
+    }
+}
+
+/// Result of a service uninstall operation.
+#[derive(Debug)]
+pub struct UninstallResult {
+    /// Whether the service was running and was stopped.
+    pub service_was_running: bool,
+    /// Whether a service config file was found and removed.
+    pub config_removed: bool,
+    /// Path to the config file that was removed (if any).
+    pub config_path: Option<std::path::PathBuf>,
+}
+
+/// Return the path to the service configuration file, if it exists.
+pub fn service_config_path() -> Option<std::path::PathBuf> {
+    #[cfg(target_os = "linux")]
+    {
+        let unit_path = dirs_config()?.join("systemd/user/bicameral.service");
+        if unit_path.exists() {
+            Some(unit_path)
+        } else {
+            None
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let plist_path = std::env::var("HOME").ok().map(|h| {
+            std::path::PathBuf::from(h)
+                .join("Library/LaunchAgents")
+                .join(format!("{}.plist", SERVICE_LABEL))
+        })?;
+        if plist_path.exists() {
+            Some(plist_path)
+        } else {
+            None
+        }
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        None
+    }
+}
+
 /// Install the Bicameral daemon as a user-level service.
 pub fn install(binary_path: &Path) -> anyhow::Result<()> {
     #[cfg(target_os = "linux")]
@@ -150,6 +293,80 @@ fn install_launchd(binary_path: &Path) -> anyhow::Result<()> {
 #[cfg(target_os = "macos")]
 fn get_uid() -> u32 {
     unsafe { libc::getuid() }
+}
+
+#[cfg(target_os = "linux")]
+fn uninstall_systemd() -> anyhow::Result<UninstallResult> {
+    let was_running = is_running();
+    if was_running {
+        let _ = stop(); // best-effort stop
+    }
+
+    // Disable the unit so it doesn't start on next boot
+    let _ = std::process::Command::new("systemctl")
+        .args(["--user", "disable", "bicameral"])
+        .status();
+
+    let unit_path = dirs_config().map(|d| d.join("systemd/user/bicameral.service"));
+
+    let config_removed = if let Some(ref path) = unit_path {
+        if path.exists() {
+            std::fs::remove_file(path)?;
+            // Reload after removing the unit file
+            let _ = std::process::Command::new("systemctl")
+                .args(["--user", "daemon-reload"])
+                .status();
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
+    Ok(UninstallResult {
+        service_was_running: was_running,
+        config_removed,
+        config_path: unit_path,
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn uninstall_launchd() -> anyhow::Result<UninstallResult> {
+    let was_running = is_running();
+
+    let plist_path = std::env::var("HOME").ok().map(|h| {
+        std::path::PathBuf::from(h)
+            .join("Library/LaunchAgents")
+            .join(format!("{}.plist", SERVICE_LABEL))
+    });
+
+    // Unload the agent if running
+    if was_running {
+        if let Some(ref path) = plist_path {
+            let _ = std::process::Command::new("launchctl")
+                .args(["unload"])
+                .arg(path)
+                .status();
+        }
+    }
+
+    let config_removed = if let Some(ref path) = plist_path {
+        if path.exists() {
+            std::fs::remove_file(path)?;
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
+    Ok(UninstallResult {
+        service_was_running: was_running,
+        config_removed,
+        config_path: plist_path,
+    })
 }
 
 #[cfg(target_os = "linux")]

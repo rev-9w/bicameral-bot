@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "98c77774ac04a89d4bcacbd431303ca723d9e847",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md",
+    "blueprints/factory-attestation.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Baseline factory repository context loaded at session start.",
+      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "PAMA contribution and product PR process rules consulted for PR body format.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical playbook followed for implementation, verification, and PR requirements.",
+      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Consulted for product/factory artifact boundary enforcement.",
+      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Used for domain entity candidate disposition format in PR body.",
+      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Used for factory learning signals format in PR body.",
+      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Validation contract: cargo test --workspace as minimum deterministic validation.",
+      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+    },
+    "blueprints/factory-attestation.md": {
+      "source": "agent-declared",
+      "reason": "Schema and validation expectations for this attestation file.",
+      "sha256": "5daf259c8390f5e99547ae2ef6ff9e6f4783b5a54afb9d5588560d8ff98a534a"
+    }
+  },
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "No factory-context.local.json present. Factory checkout at 98c77774 available at ~/repos/bicameral-factory. No copied bic-* skills under .agents/skills/ (directory does not exist). Factory playbook read directly from factory repo main branch."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "factory_pr": null,
+    "notes": "Issue #138 snapshot-scoped GraphStore binding verification. No new reusable factory artifact or correction discovered."
+  },
+  "attested_by": "Devin",
+  "timestamp": "2026-06-05T09:30:00Z",
+  "target_repo": "BicameralAI/bicameral-bot",
+  "target_branch": "devin/1780650880-snapshot-scoped-graph-binding",
+  "agent": "Devin"
+}

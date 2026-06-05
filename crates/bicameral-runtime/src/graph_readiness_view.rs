@@ -432,7 +432,9 @@ mod tests {
             file: "nonexistent.rs".to_string(),
             line_start: None,
             line_end: None,
+            symbol: None,
             explanation: None,
+            validation_token: None,
         };
 
         let result = bind_to_code(&inspector, &snap, &req, None);
@@ -451,6 +453,9 @@ mod tests {
             }
             BindToCodeResult::SnapshotMismatch { .. } => {
                 panic!("No snapshot mismatch expected in this test");
+            }
+            BindToCodeResult::ValidationTokenUnsupported { .. } => {
+                panic!("No validation token was provided in this test");
             }
         }
     }

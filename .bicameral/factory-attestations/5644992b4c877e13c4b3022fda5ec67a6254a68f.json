@@ -58,12 +58,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Canonical ToolRequest/ToolResponse local tool API (#103). cargo test --workspace passes (18 tests in bicameral-api, all workspace tests green). cargo fmt clean. cargo clippy clean."
+    "notes": "Issue #117 grounded preflight and compliance readiness RFQ converted into ADR deliverable. Deliverable is docs/adr/0019-grounded-preflight-compliance-readiness.md. No product code changed; issue comments confirmed the readiness boundary but implementation still depends on #114 dispatch boundary and #116 binding evidence contract fixtures."
   },
-  "attested_by": "Devin",
-  "timestamp": "2026-06-03T02:15:00Z",
+  "attested_by": "OpenAI Codex",
+  "timestamp": "2026-06-05T02:15:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780452620-tool-request-api",
-  "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/f590fac058f1469782b37a93b24a8738"
+  "target_branch": "docs/117-grounded-preflight-readiness",
+  "agent": "OpenAI Codex",
+  "session": "Issue #117 grounded preflight readiness ADR"
 }

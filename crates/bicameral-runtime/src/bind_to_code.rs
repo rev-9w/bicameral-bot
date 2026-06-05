@@ -66,9 +66,7 @@ pub enum BindToCodeResult {
         detail: String,
     },
     /// Validation token provided but unsupported in this implementation slice.
-    ValidationTokenUnsupported {
-        detail: String,
-    },
+    ValidationTokenUnsupported { detail: String },
 }
 
 /// Reject early if a validation token is provided (unsupported in first slice).

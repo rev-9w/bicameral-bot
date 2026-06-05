@@ -25,7 +25,11 @@ use uuid::Uuid;
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
 fn git(args: &[&str], dir: &Path) {
-    let out = Command::new("git").args(args).current_dir(dir).output().unwrap();
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
     assert!(
         out.status.success(),
         "git {:?} failed: {}",
@@ -71,10 +75,7 @@ fn snapshot_identity_is_commit_sha_based_not_branch_name() {
     );
 
     // The snapshot carries both the immutable identity and the commit SHA.
-    assert!(
-        !snap.commit_sha.is_empty(),
-        "commit_sha must be non-empty"
-    );
+    assert!(!snap.commit_sha.is_empty(), "commit_sha must be non-empty");
     assert!(
         !snap.graph_snapshot_id.is_empty(),
         "graph_snapshot_id must be non-empty"

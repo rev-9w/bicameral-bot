@@ -118,6 +118,11 @@ pub enum BindingConfidence {
 
 /// Graph readiness state from ADR-0010 §GraphReadiness.
 ///
+/// This is **graph/view state**, not a Decision lifecycle event. Graph
+/// readiness describes whether the local code graph can answer queries for a
+/// requested snapshot. It never directly changes signoff, compliance, review
+/// state, or ledger materialization.
+///
 /// Checked before a Ledger View compliance or grounded-conflict read. Applies
 /// to the requested snapshot scope for the view, not to every Decision row
 /// individually.
@@ -209,9 +214,16 @@ impl SnapshotResolution {
 
 /// Graph evidence state from ADR-0010 §Evidence States.
 ///
-/// Distinguishes evidence state from ranking confidence. Only `Verified` graph
-/// claims may materialize bindings, support compliance conclusions, or produce
-/// blocking governance results.
+/// This is **graph/view state**, not a governance event. Non-verified values
+/// (`UnknownStale`, `UnknownNotIndexed`, `Ambiguous`, `Unsupported`,
+/// `ApproximateCandidate`) must not directly change signoff, compliance,
+/// review state, or ledger materialization. They surface honestly as graph
+/// limitations. Only `Verified` graph claims may materialize bindings,
+/// support compliance conclusions, or produce blocking governance results.
+///
+/// Unresolved graph grounding must not produce `collision_pending` (per
+/// ADR-0011). Graph facts become governance facts only when accepted through
+/// the event-store path (per ADR-0015).
 ///
 /// **Important**: `NotFound` is verified negative evidence — the snapshot was
 /// inspected and the target was absent. It must not be used for unavailable
@@ -234,6 +246,53 @@ pub enum GraphEvidenceState {
     Unsupported,
     /// Search or ranking found a possible match, but it is not verified graph evidence.
     ApproximateCandidate,
+}
+
+/// View-layer graph readiness summary for dashboard and surfaces.
+///
+/// Surfaces graph readiness honestly without being part of the Decision
+/// lifecycle. Surfaces can show `stale`, `not_configured`, `indexing`,
+/// `failed`, or `ambiguous` states using this type. These values never
+/// directly mutate signoff, compliance, review state, or ledger
+/// materialization.
+///
+/// Per ADR-0010/ADR-0011/ADR-0015: graph facts are not governance facts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphReadinessView {
+    pub readiness: GraphReadiness,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graph_snapshot_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+impl GraphReadinessView {
+    /// Build a view from a `SnapshotResolution`.
+    pub fn from_resolution(resolution: &SnapshotResolution) -> Self {
+        let readiness = resolution.readiness();
+        let graph_snapshot_id = resolution.snapshot().map(|s| s.graph_snapshot_id.clone());
+        let detail = match resolution {
+            SnapshotResolution::Resolved { .. } => None,
+            SnapshotResolution::RefNotAvailable { detail, .. }
+            | SnapshotResolution::StaleIndex { detail, .. }
+            | SnapshotResolution::HostedRequired { detail, .. }
+            | SnapshotResolution::Failed { detail, .. } => Some(detail.clone()),
+        };
+        Self {
+            readiness,
+            graph_snapshot_id,
+            detail,
+        }
+    }
+
+    /// Build a view directly from a `GraphReadiness` value.
+    pub fn from_readiness(readiness: GraphReadiness, detail: Option<String>) -> Self {
+        Self {
+            readiness,
+            graph_snapshot_id: None,
+            detail,
+        }
+    }
 }
 
 /// Identifies the code snapshot against which graph claims are made.

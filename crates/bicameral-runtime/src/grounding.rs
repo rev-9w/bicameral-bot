@@ -468,7 +468,7 @@ mod tests {
         let p = dir.path();
 
         Command::new("git")
-            .args(["init"])
+            .args(["init", "-b", "master"])
             .current_dir(p)
             .output()
             .unwrap();

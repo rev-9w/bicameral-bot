@@ -8,7 +8,10 @@ pub async fn run(workspace: Option<&Path>) -> anyhow::Result<()> {
     println!("================");
     println!();
 
-    // Check workspace
+    // Check installed binary
+    check_binary();
+
+    // Check workspace/config paths
     let start = workspace
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| std::env::current_dir().unwrap());
@@ -79,6 +82,15 @@ pub async fn run(workspace: Option<&Path>) -> anyhow::Result<()> {
         service::ServiceStatus::Unknown => println!("[??] Daemon service: unknown"),
     }
 
+    // Check gateway reachability
+    check_gateway().await;
+
+    // Service config
+    match service::service_config_path() {
+        Some(path) => println!("[ok] Service config: {}", path.display()),
+        None => println!("[--] Service config: not installed"),
+    }
+
     // Environment
     println!();
     println!("Environment:");
@@ -102,5 +114,54 @@ fn substrate_purpose(kind: SubstrateKind) -> &'static str {
             "Satisfies baseline Decision Ledger contract via shared file store"
         }
         SubstrateKind::Memory => "Ephemeral store for testing; no durable guarantees",
+    }
+}
+
+fn check_binary() {
+    match std::env::current_exe() {
+        Ok(path) => {
+            if path.exists() {
+                println!("[ok] Binary: {}", path.display());
+            } else {
+                println!(
+                    "[!!] Binary path resolved but file missing: {}",
+                    path.display()
+                );
+            }
+        }
+        Err(e) => {
+            println!("[!!] Cannot resolve binary path: {}", e);
+        }
+    }
+
+    // Check if bicameral is on PATH
+    match which_bicameral() {
+        Some(p) => println!("[ok] On PATH: {}", p.display()),
+        None => println!("[--] bicameral not found on PATH"),
+    }
+}
+
+fn which_bicameral() -> Option<std::path::PathBuf> {
+    let path_var = std::env::var("PATH").ok()?;
+    for dir in std::env::split_paths(&path_var) {
+        let candidate = dir.join("bicameral");
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+async fn check_gateway() {
+    let gateway_url = "http://127.0.0.1:3100/health";
+    println!();
+    print!("Gateway reachability ({})... ", gateway_url);
+
+    match std::net::TcpStream::connect_timeout(
+        &std::net::SocketAddr::from(([127, 0, 0, 1], 3100)),
+        std::time::Duration::from_secs(2),
+    ) {
+        Ok(_) => println!("[ok] reachable"),
+        Err(_) => println!("[--] not reachable (daemon may not be running)"),
     }
 }

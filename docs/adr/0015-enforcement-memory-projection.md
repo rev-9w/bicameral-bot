@@ -1,0 +1,65 @@
+# Enforcement Memory Projection
+
+**Date:** 2026-06-03  
+**Status:** proposed  
+**Level:** L1  
+**Related:** ADR-0001, ADR-0007, ADR-0010,
+[Enforcement Memory Projection Spec](../specs/enforcement-memory-projection.md),
+[Authority Enforcement Viability Evaluation](../specs/authority-enforcement-viability-evaluation.md)
+
+## Decision
+
+Use SurrealDB as Bicameral's **Enforcement Memory Projection**: a rebuildable
+operational read model that bridges accepted governance events, source
+evidence, binding evidence, graph facts, signoff, compliance, and daemon-side
+observations.
+
+SurrealDB is not an authority substrate. The event store remains the durable
+source of accepted governance events; SurrealDB is rebuilt from those events
+plus graph/source indexes so Bicameral can answer fast operational questions
+about applicability, grounding, compliance, signoff, and reflected
+implementation state.
+
+The projection can support authority-enforcement viability evaluation, but it
+is not the viability framework and should not inherit evaluation-only concepts
+as product schema.
+
+## Rationale
+
+Bicameral needs the event store to preserve authority and the codegraph to
+validate code facts. Neither is shaped for fast bidirectional product queries
+such as "which Decisions constrain this code?" or "which accepted Decisions
+have stale bindings?" SurrealDB provides the operational graph/read model for
+those questions without becoming canonical authority.
+
+## Consequences
+
+SurrealDB is not optional in the sense of product value: it is the rebuildable
+bridge that makes accepted authority queryable against code and work context.
+Without the projection, or with only narrow desynchronization coverage, the
+system may still preserve ledger authority but is functionally unusable as
+enforcement memory because it cannot keep Decisions, bindings, code state, and
+compliance observations aligned enough to support the product claim.
+
+All major desynchronization scenarios in the projection spec are minimum viable
+coverage, but they do not all have the same correctness standard.
+Deterministic projection facts must remain exact after optimization: accepted
+event replay, graph snapshot identity, file/symbol existence, deleted targets,
+stale indexes, and projected ledger rows must match the expensive
+recomputation result. Semantic grounding questions, such as whether a Decision
+applies to fuzzy product context or whether changed code still satisfies the
+Decision, must preserve uncertainty honestly and be assessed through the
+authority-enforcement viability method.
+
+Initial materialization may be expensive as long as deterministic facts are
+accurate and semantic uncertainty is explicit. Performance optimizations,
+incremental indexes, and acceleration layers must be introduced only after that
+projection contract is clear.
+
+Deleting and replaying the projection must not change canonical authority; if
+it would, the data belongs in the event store instead.
+
+The viability insight from the research paper is useful as an architectural
+evaluation method: can the system show whether authority could be enforced?
+It should not, by itself, create a production hotpath for route planning,
+intent modeling, or enforcement-case execution.

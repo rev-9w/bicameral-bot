@@ -7,7 +7,9 @@
     "CONTRIBUTING.md",
     "CONTEXT.md",
     "playbooks/devin-bicameral-factory-run.md",
-    "charters/feature-agent.md",
+    "blueprints/factory-run-contract.md",
+    "blueprints/factory-attestation.md",
+    "blueprints/factory-run-signals/README.md",
     "blueprints/factory-run-signals/minimum-product-validation.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
@@ -31,13 +33,23 @@
     },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
-      "reason": "Canonical factory implementation playbook and required PR evidence fields.",
+      "reason": "Canonical factory implementation playbook, PR evidence fields, and verification requirements.",
       "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
     },
-    "charters/feature-agent.md": {
+    "blueprints/factory-run-contract.md": {
       "source": "agent-declared",
-      "reason": "Feature Agent charter boundary and evidence requirements.",
-      "sha256": "5700d2c889c0758ff2b2d59a7bac290cf6a729d2fb7de075c9522453e08b8ad7"
+      "reason": "Factory run contract defining minimum run shape and signal contracts.",
+      "sha256": "937087abbc76da84a97f3b533d639a297f27223f782e528c6ee731f54462de63"
+    },
+    "blueprints/factory-attestation.md": {
+      "source": "agent-declared",
+      "reason": "Factory attestation blueprint defining attestation requirements and validation.",
+      "sha256": "5daf259c8390f5e99547ae2ef6ff9e6f4783b5a54afb9d5588560d8ff98a534a"
+    },
+    "blueprints/factory-run-signals/README.md": {
+      "source": "agent-declared",
+      "reason": "Signal contract index and freshness enforcement guidance.",
+      "sha256": "702fe83d2fa7962444bb0d5a771d8cc71ffd592ce53f7551c49065c825292e10"
     },
     "blueprints/factory-run-signals/minimum-product-validation.md": {
       "source": "agent-declared",
@@ -60,31 +72,31 @@
       "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
     }
   },
-  "task": "Implement GitHub issue #109 — gateway ingest security guards (body limit, rate limit, sensitive-data gate, injection canary)",
+  "task": "RFQ: Define preflight search strategy and readiness semantics (issue #137). Decision artifact only, no implementation code.",
   "audit_strength": "agent-declared",
   "attested_by": "Devin (Bicameral Factory Run playbook)",
-  "timestamp": "2026-06-05T00:20:00.000000+00:00",
+  "timestamp": "2026-06-05T06:30:00.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
-    "notes": "No local setup divergence. Factory context loaded from main at 39625c8. Rust toolchain updated to 1.96.0 (pre-existing Cargo.lock requires edition-2024 deps)."
+    "notes": "No local setup divergence. Factory context loaded from main at 39625c8. Rust toolchain updated to 1.96.0 for edition-2024 dep compatibility."
   },
   "end_of_session_capture": {
     "run": true,
     "checks_run": [
-      "cargo fmt --all -- --check",
       "cargo check",
-      "cargo test --workspace"
+      "cargo test -p bicameral-api",
+      "cargo test -p bicameral-runtime"
     ],
     "checks_passed": true,
     "factory_artifacts_in_diff": false,
-    "notes": "All checks pass (230 tests). No factory scratch artifacts in product diff."
+    "notes": "All checks pass (44 tests across api+runtime). No factory scratch artifacts in product diff. Docs-only change (new ADR)."
   },
   "run_metadata": {
-    "issue_ref": "BicameralAI/bicameral-bot#109",
+    "issue_ref": "BicameralAI/bicameral-bot#137",
     "session_type": "devin",
-    "session_id": "devin-f718cbb2284c4ababc51acb0487ffdc0",
+    "session_id": "devin-d1512e254a9d482a9cdd51bffc815606",
     "target_repo": "BicameralAI/bicameral-bot",
-    "base_branch": "main"
+    "base_branch": "dev"
   }
 }

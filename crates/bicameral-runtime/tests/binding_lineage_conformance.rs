@@ -220,7 +220,13 @@ fn binding_at_snapshot_a_not_auto_verified_at_b() {
     // Bind at snapshot A
     let snap_a = harness::snapshot("aaa111aaa111", "main");
     let binding_id = uuid::Uuid::new_v4();
-    harness::emit_bind(&adapter, decision_id, binding_id, &snap_a, "src/lib.rs:10-20");
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        binding_id,
+        &snap_a,
+        "src/lib.rs:10-20",
+    );
 
     // Time passes, snapshot B exists (different commit), but NO revalidation event
     let _snap_b = harness::snapshot("bbb222bbb222", "main");
@@ -255,7 +261,13 @@ fn replay_binding_does_not_fabricate_later_snapshot_evidence() {
 
     let snap_a = harness::snapshot("commit_a_sha", "feature-x");
     let binding_id = uuid::Uuid::new_v4();
-    harness::emit_bind(&adapter, decision_id, binding_id, &snap_a, "src/handler.rs:5-15");
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        binding_id,
+        &snap_a,
+        "src/handler.rs:5-15",
+    );
 
     // Replay twice — state must be identical (no phantom evidence)
     let state1 = harness::replay(&adapter);
@@ -355,7 +367,13 @@ fn rebase_revalidation_failed_when_content_diverges() {
 
     let snap_pre = harness::snapshot("pre_sha_x", "feature/refactor");
     let binding_id = uuid::Uuid::new_v4();
-    harness::emit_bind(&adapter, decision_id, binding_id, &snap_pre, "src/core.rs:1-10");
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        binding_id,
+        &snap_pre,
+        "src/core.rs:1-10",
+    );
 
     // Rebase changed the content — revalidation finds NotFound or stale
     let snap_post = harness::snapshot("post_sha_y", "feature/refactor");
@@ -450,7 +468,10 @@ fn moved_target_same_lineage_with_verified_identity() {
     assert_eq!(bindings[0].id, original_binding_id);
 
     // Revalidation records replacement with symbol identity
-    let revals = state.binding_revalidations.get(&original_binding_id).unwrap();
+    let revals = state
+        .binding_revalidations
+        .get(&original_binding_id)
+        .unwrap();
     assert_eq!(revals.len(), 1);
     assert_eq!(revals[0].outcome, RevalidationOutcome::Replaced);
     assert_eq!(revals[0].replacement_binding_id, Some(replacement_id));
@@ -652,9 +673,7 @@ fn unavailable_ref_returns_ref_not_available() {
                 "Detail must explain why the ref is unavailable"
             );
         }
-        other => panic!(
-            "Unavailable ref must return RefNotAvailable, got {other:?}"
-        ),
+        other => panic!("Unavailable ref must return RefNotAvailable, got {other:?}"),
     }
 
     // Confirm it is NOT reported as resolved/verified
@@ -812,7 +831,13 @@ fn revalidation_chain_accumulates_lineage_without_mutation() {
 
     let snap_v1 = harness::snapshot("chain_v1", "main");
     let binding_id = uuid::Uuid::new_v4();
-    harness::emit_bind(&adapter, decision_id, binding_id, &snap_v1, "src/chain.rs:1-10");
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        binding_id,
+        &snap_v1,
+        "src/chain.rs:1-10",
+    );
 
     // First revalidation: confirmed at v2
     let snap_v2 = harness::snapshot("chain_v2", "main");
@@ -894,7 +919,13 @@ fn replacement_binding_preserves_lineage_root() {
 
     let snap_v1 = harness::snapshot("root_v1", "main");
     let root_binding = uuid::Uuid::new_v4();
-    harness::emit_bind(&adapter, decision_id, root_binding, &snap_v1, "src/root.rs:1-5");
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        root_binding,
+        &snap_v1,
+        "src/root.rs:1-5",
+    );
 
     // First replacement
     let snap_v2 = harness::snapshot("root_v2", "main");
@@ -973,7 +1004,13 @@ fn full_lifecycle_bind_revalidate_replay() {
 
     let snap_a = harness::snapshot("lifecycle_a", "main");
     let binding_id = uuid::Uuid::new_v4();
-    harness::emit_bind(&adapter, decision_id, binding_id, &snap_a, "src/lifecycle.rs:1-20");
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        binding_id,
+        &snap_a,
+        "src/lifecycle.rs:1-20",
+    );
 
     let snap_b = harness::snapshot("lifecycle_b", "main");
     harness::emit_revalidation(
@@ -1012,7 +1049,10 @@ fn full_lifecycle_bind_revalidate_replay() {
     // Binding exists with original snapshot
     let bindings = state.bindings.get(&decision_id).unwrap();
     assert_eq!(bindings.len(), 1);
-    assert_eq!(bindings[0].graph_snapshot_id.as_deref(), Some("gs-lifecycle_a"));
+    assert_eq!(
+        bindings[0].graph_snapshot_id.as_deref(),
+        Some("gs-lifecycle_a")
+    );
 
     // Two revalidation events in order
     let revals = state.binding_revalidations.get(&binding_id).unwrap();

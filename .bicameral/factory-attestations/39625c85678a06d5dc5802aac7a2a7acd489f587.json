@@ -5,6 +5,7 @@
   "loaded_context": [
     "README.md",
     "CONTRIBUTING.md",
+    "CONTEXT.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
@@ -21,6 +22,11 @@
       "source": "agent-declared",
       "reason": "PAMA contribution and demotion-loop rules.",
       "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "CONTEXT.md": {
+      "source": "agent-declared",
+      "reason": "Factory context definitions and PAMA vocabulary.",
+      "sha256": "5a57c9945bb2440a96a661dbc7d4bd0d73406503df5cc289fba29cb704809da3"
     },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
@@ -50,18 +56,18 @@
   },
   "local_setup_divergence": {
     "checked": true,
-    "resolution": "not_applicable",
-    "notes": "No local factory-context.local.json or .agents/skills present. Factory context loaded directly from factory repo main branch."
+    "resolution": "none",
+    "notes": "No .bicameral/factory-context.local.json found. Factory context loaded from reviewed main branch of bicameral-factory."
   },
   "end_of_session_capture": {
     "run": true,
     "factory_pr": null,
-    "notes": "Graph-fact vs governance-fact conformance harness. No factory artifacts changed."
+    "notes": "Implementation PR for issue #125. Factory attestation generated against factory commit 39625c8."
   },
   "attested_by": "Devin",
   "timestamp": "2026-06-05T00:30:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780618388-graph-governance-conformance",
+  "target_branch": "devin/1780618430-graph-readiness-view-state",
   "agent": "Devin",
-  "session": "Issue #123: graph-fact vs governance-fact conformance harness"
+  "session": "https://app.devin.ai/sessions/9de2dca0d4ba4f8e9783dbd684d3cbb0"
 }

@@ -49,12 +49,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "No reusable factory procedure or correction was identified while resolving this historical attestation filename collision."
+    "notes": "Consolidated ADR fast-track PR for issues #108, #109, #92, #116, and #117. Deliverables are docs/adr/0016-gateway-external-ingest-guardrails.md, docs/adr/0017-binding-toolrequest-evidence-contract.md, docs/adr/0018-clean-projection-external-ingest-contract.md, docs/adr/0019-grounded-preflight-compliance-readiness.md, and docs/adr/0020-gateway-authority-boundary.md. No product code changed."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-04T00:00:00Z",
+  "timestamp": "2026-06-05T03:30:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "dev",
+  "target_branch": "docs/consolidated-adr-fast-track",
   "agent": "OpenAI Codex",
-  "session": "PR #99 dev-to-main integration merge conflict resolution"
+  "session": "Consolidated ADR fast-track PR for #108, #109, #92, #116, and #117"
 }

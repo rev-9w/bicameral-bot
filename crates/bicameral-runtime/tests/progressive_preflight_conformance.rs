@@ -16,14 +16,14 @@
 
 use bicameral_api::candidate::{CandidateState, DecisionCandidate, DecisionLevel};
 use bicameral_api::dashboard::ComplianceState;
-use bicameral_api::evidence::{
-    BindingConfidence, BindingType, GraphEvidenceState, GraphReadiness, GraphSnapshot, IndexSource,
-    SnapshotResolution,
-};
 use bicameral_api::event_store::{
     BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventType, IngestPayload,
 };
 use bicameral_api::evidence::SourceEvidence;
+use bicameral_api::evidence::{
+    BindingConfidence, BindingType, GraphEvidenceState, GraphReadiness, GraphSnapshot, IndexSource,
+    SnapshotResolution,
+};
 use bicameral_api::source::Source;
 use bicameral_runtime::event_store_adapters::MemoryAdapter;
 use bicameral_runtime::preflight::{
@@ -276,7 +276,8 @@ fn ac1_source_only_preflight_without_graph() {
             "Source-only must report ungrounded compliance"
         );
         assert!(
-            d.relevance_reasons.contains(&PreflightRelevance::SourceTextMatch),
+            d.relevance_reasons
+                .contains(&PreflightRelevance::SourceTextMatch),
             "Source-only must report SourceTextMatch relevance"
         );
     }
@@ -370,12 +371,10 @@ fn ac2_graph_preflight_symbol_binding_match() {
         auth_decision.is_some(),
         "Graph preflight must find decision via symbol binding"
     );
-    assert!(
-        auth_decision
-            .unwrap()
-            .relevance_reasons
-            .contains(&PreflightRelevance::BindingTargetMatch),
-    );
+    assert!(auth_decision
+        .unwrap()
+        .relevance_reasons
+        .contains(&PreflightRelevance::BindingTargetMatch),);
 }
 
 // ── AC3: snapshot_scope, unknown_scope, readiness, relevance reasons ──
@@ -400,7 +399,9 @@ fn ac3_response_includes_snapshot_scope() {
     assert_eq!(resp.readiness.snapshot_scope.len(), 1);
     assert_eq!(resp.readiness.snapshot_scope[0].name, "HEAD");
     assert_eq!(
-        resp.readiness.snapshot_scope[0].graph_snapshot_id.as_deref(),
+        resp.readiness.snapshot_scope[0]
+            .graph_snapshot_id
+            .as_deref(),
         Some("gs-conformance-test")
     );
     assert_eq!(
@@ -735,7 +736,8 @@ fn full_ledger_returns_all_decisions_with_full_ledger_relevance() {
     assert_eq!(resp.relevant_decisions.len(), 3);
     for d in &resp.relevant_decisions {
         assert!(
-            d.relevance_reasons.contains(&PreflightRelevance::FullLedger),
+            d.relevance_reasons
+                .contains(&PreflightRelevance::FullLedger),
             "Full-ledger mode must report FullLedger relevance"
         );
         assert_eq!(d.compliance_state, ComplianceState::Ungrounded);

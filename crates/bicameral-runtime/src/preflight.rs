@@ -257,7 +257,11 @@ pub fn query_preflight_progressive(
     }
 
     // Deterministic ordering: sort by title, then by decision_id for ties.
-    relevant_decisions.sort_by(|a, b| a.title.cmp(&b.title).then(a.decision_id.cmp(&b.decision_id)));
+    relevant_decisions.sort_by(|a, b| {
+        a.title
+            .cmp(&b.title)
+            .then(a.decision_id.cmp(&b.decision_id))
+    });
 
     // Collect candidates (source-only — bindings do not apply to candidates).
     let mut relevant_candidates: Vec<PreflightCandidate> = state
@@ -292,9 +296,8 @@ pub fn query_preflight_progressive(
     }
 
     if graph_available {
-        warnings.push(
-            "Local no-conflict result is limited to resolved local snapshots.".to_string(),
-        );
+        warnings
+            .push("Local no-conflict result is limited to resolved local snapshots.".to_string());
     }
 
     PreflightResponse {
@@ -361,16 +364,12 @@ fn binding_target_matches(
             file_set.contains(&target_lower)
                 || file_stems.contains(&target_lower)
                 || file_set.iter().any(|f| target_lower.contains(f.as_str()))
-                || file_stems
-                    .iter()
-                    .any(|f| target_lower.contains(f.as_str()))
+                || file_stems.iter().any(|f| target_lower.contains(f.as_str()))
         }
         BindingType::Symbol => {
             symbol_set.contains(&target_lower)
                 || symbol_stems.contains(&target_lower)
-                || symbol_set
-                    .iter()
-                    .any(|s| target_lower.contains(s.as_str()))
+                || symbol_set.iter().any(|s| target_lower.contains(s.as_str()))
                 || symbol_stems
                     .iter()
                     .any(|s| target_lower.contains(s.as_str()))
@@ -733,7 +732,9 @@ mod tests {
         assert_eq!(resp.relevant_decisions.len(), 3);
         for d in &resp.relevant_decisions {
             assert_eq!(d.compliance_state, ComplianceState::Ungrounded);
-            assert!(d.relevance_reasons.contains(&PreflightRelevance::FullLedger));
+            assert!(d
+                .relevance_reasons
+                .contains(&PreflightRelevance::FullLedger));
         }
     }
 
@@ -757,7 +758,9 @@ mod tests {
         );
         for d in &resp.relevant_decisions {
             assert_eq!(d.compliance_state, ComplianceState::Ungrounded);
-            assert!(d.relevance_reasons.contains(&PreflightRelevance::SourceTextMatch));
+            assert!(d
+                .relevance_reasons
+                .contains(&PreflightRelevance::SourceTextMatch));
         }
     }
 
@@ -885,7 +888,10 @@ mod tests {
         assert_eq!(resp.readiness.state, GraphReadiness::NotConfigured);
         assert!(resp.readiness.snapshot_scope.is_empty());
         assert!(
-            resp.readiness.unknown_scope.iter().any(|u| u.scope == "graph"),
+            resp.readiness
+                .unknown_scope
+                .iter()
+                .any(|u| u.scope == "graph"),
             "Source-only should report graph as unknown scope"
         );
         assert!(
@@ -967,7 +973,8 @@ mod tests {
         );
         let gd = gateway_decision.unwrap();
         assert!(
-            gd.relevance_reasons.contains(&PreflightRelevance::BindingTargetMatch),
+            gd.relevance_reasons
+                .contains(&PreflightRelevance::BindingTargetMatch),
             "Should report BindingTargetMatch relevance"
         );
     }
@@ -998,7 +1005,8 @@ mod tests {
         );
         let ad = auth_decision.unwrap();
         assert!(
-            ad.relevance_reasons.contains(&PreflightRelevance::BindingTargetMatch),
+            ad.relevance_reasons
+                .contains(&PreflightRelevance::BindingTargetMatch),
             "Should report BindingTargetMatch relevance"
         );
     }
@@ -1034,11 +1042,13 @@ mod tests {
         );
         let gd = gateway_decisions[0];
         assert!(
-            gd.relevance_reasons.contains(&PreflightRelevance::SourceTextMatch),
+            gd.relevance_reasons
+                .contains(&PreflightRelevance::SourceTextMatch),
             "Should include SourceTextMatch"
         );
         assert!(
-            gd.relevance_reasons.contains(&PreflightRelevance::BindingTargetMatch),
+            gd.relevance_reasons
+                .contains(&PreflightRelevance::BindingTargetMatch),
             "Should include BindingTargetMatch"
         );
     }
@@ -1064,7 +1074,10 @@ mod tests {
             .relevant_decisions
             .iter()
             .find(|d| d.title == "Database migration strategy");
-        assert!(db_decision.is_some(), "Unbound decision should still appear");
+        assert!(
+            db_decision.is_some(),
+            "Unbound decision should still appear"
+        );
         let dd = db_decision.unwrap();
         assert_eq!(
             dd.compliance_state,
@@ -1093,7 +1106,9 @@ mod tests {
         assert_eq!(resp.readiness.snapshot_scope.len(), 1);
         assert_eq!(resp.readiness.snapshot_scope[0].name, "HEAD");
         assert_eq!(
-            resp.readiness.snapshot_scope[0].graph_snapshot_id.as_deref(),
+            resp.readiness.snapshot_scope[0]
+                .graph_snapshot_id
+                .as_deref(),
             Some("gs-test-abc123")
         );
     }
@@ -1171,7 +1186,10 @@ mod tests {
 
         let titles1: Vec<_> = resp1.relevant_decisions.iter().map(|d| &d.title).collect();
         let titles2: Vec<_> = resp2.relevant_decisions.iter().map(|d| &d.title).collect();
-        assert_eq!(titles1, titles2, "Ordering must be deterministic across calls");
+        assert_eq!(
+            titles1, titles2,
+            "Ordering must be deterministic across calls"
+        );
 
         // Verify alphabetical.
         for w in titles1.windows(2) {

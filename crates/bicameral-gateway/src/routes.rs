@@ -1368,11 +1368,11 @@ async fn query_preflight_handler(
                         symbol_set.contains(&target_lower)
                             || symbol_stems.contains(&target_lower)
                             || symbol_set.iter().any(|s| target_lower.contains(s.as_str()))
-                            || symbol_stems.iter().any(|s| target_lower.contains(s.as_str()))
+                            || symbol_stems
+                                .iter()
+                                .any(|s| target_lower.contains(s.as_str()))
                     }
-                    _ => {
-                        file_set.contains(&target_lower) || symbol_set.contains(&target_lower)
-                    }
+                    _ => file_set.contains(&target_lower) || symbol_set.contains(&target_lower),
                 };
                 if is_match {
                     matched.insert(*decision_id);
@@ -1428,7 +1428,11 @@ async fn query_preflight_handler(
             relevance_reasons: reasons,
         });
     }
-    relevant_decisions.sort_by(|a, b| a.title.cmp(&b.title).then(a.decision_id.cmp(&b.decision_id)));
+    relevant_decisions.sort_by(|a, b| {
+        a.title
+            .cmp(&b.title)
+            .then(a.decision_id.cmp(&b.decision_id))
+    });
     drop(decisions);
 
     let candidates = state.candidates.read().await;
@@ -1462,9 +1466,7 @@ async fn query_preflight_handler(
     }
 
     // Always disclose local scope limitation per ADR-0019.
-    warnings.push(
-        "Local no-conflict result is limited to resolved local snapshots.".to_string(),
-    );
+    warnings.push("Local no-conflict result is limited to resolved local snapshots.".to_string());
 
     let readiness = PreflightReadinessBody {
         state: "not_configured".to_string(),

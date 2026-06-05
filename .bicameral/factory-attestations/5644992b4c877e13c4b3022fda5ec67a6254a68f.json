@@ -70,7 +70,7 @@
     "checked": true,
     "resolution": "none",
     "unresolved_items": [],
-    "notes": "Used the sibling bicameral-factory checkout at /Users/silongtan/Desktop/Bicameral/bicameral-factory. No local factory divergence was required for this docs-only RFQ design PR."
+    "notes": "Used a sibling bicameral-factory checkout. No local factory divergence was required for this docs-only RFQ design PR."
   },
   "end_of_session_capture": {
     "run": true,

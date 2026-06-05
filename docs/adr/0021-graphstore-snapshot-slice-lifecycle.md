@@ -79,6 +79,23 @@ snapshot-resolution inputs only.
 graph_snapshot_id = hash(repo_id, validated_sha, index_version)
 ```
 
+The canonical form of `hash(repo_id, validated_sha, index_version)` is:
+
+```text
+graph_snapshot_id =
+  "gs1:" + lowercase_hex(SHA-256(
+    len(repo_id) || ":" || repo_id ||
+    len(validated_sha) || ":" || lowercase_hex(validated_sha) ||
+    len(index_version) || ":" || index_version
+  ))
+```
+
+Inputs are UTF-8 strings. `validated_sha` must be normalized to lowercase hex
+before hashing. Field order is exactly `repo_id`, `validated_sha`,
+`index_version`. Length prefixes prevent separator ambiguity. The `gs1:`
+prefix versions the ID derivation so a future ADR can define a replacement
+without changing existing identifiers.
+
 `workspace_id` is intentionally excluded from `graph_snapshot_id`. Two clean
 worktrees at the same `validated_sha` with the same `index_version` describe
 the same graph content. They may still have separate hot-cache entries because
@@ -149,6 +166,17 @@ Allowed `scope_kind` values:
 - `query`;
 - `binding_revalidation`;
 - `remediation`.
+
+Mapping to slice completeness:
+
+| `scope_kind` | Required completeness |
+|---|---|
+| `diff` | `diff_scoped` |
+| `file_set` | `file_scoped` |
+| `symbol_set` | `symbol_scoped` |
+| `query` | `query_scoped` |
+| `binding_revalidation` | `repair_scoped` |
+| `remediation` | `repair_scoped` |
 
 Allowed slice completeness values:
 

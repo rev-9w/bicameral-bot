@@ -7,8 +7,8 @@
 //! - `phi`: regex with required label-adjacency (e.g. `MRN:` + digits).
 //! - `pan`: regex + Luhn checksum + context-label exclusion.
 
+use once_cell::sync::Lazy;
 use regex::Regex;
-use std::sync::LazyLock;
 
 /// Catalog version — bump on pattern change.
 pub const CATALOG_VERSION: &str = "v1";
@@ -26,7 +26,7 @@ pub struct SensitiveHit {
 
 // ── Secret patterns ──────────────────────────────────────────────
 
-static SECRET_PATTERNS: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {
+static SECRET_PATTERNS: Lazy<Vec<(&str, Regex)>> = Lazy::new(|| {
     vec![
         (
             "aws-access-key",
@@ -56,7 +56,7 @@ static SECRET_PATTERNS: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {
 
 // ── PHI patterns (require label-adjacency) ───────────────────────
 
-static PHI_PATTERNS: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {
+static PHI_PATTERNS: Lazy<Vec<(&str, Regex)>> = Lazy::new(|| {
     vec![
         (
             "mrn-with-label",
@@ -77,9 +77,9 @@ static PHI_PATTERNS: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {
 
 // ── PAN patterns (Luhn + context exclusion) ──────────────────────
 
-static PAN_CANDIDATE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b\d{13,19}\b").unwrap());
+static PAN_CANDIDATE_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\b\d{13,19}\b").unwrap());
 
-static PAN_CONTEXT_LABEL_RE: LazyLock<Regex> = LazyLock::new(|| {
+static PAN_CONTEXT_LABEL_RE: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
         r"(?i)\b(?:order_id|order|ref|ref_id|transaction_id|txn_id|id|user_id|account_id|invoice_id|receipt)\s*[:=]\s*$",
     )

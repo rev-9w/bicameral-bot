@@ -224,6 +224,7 @@ dependencies = [
  "bicameral-audit",
  "bicameral-config",
  "chrono",
+ "once_cell",
  "regex",
  "schemars",
  "serde",

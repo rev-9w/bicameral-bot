@@ -4,8 +4,8 @@
 //! Pattern shapes are deliberately tight to bound false positives:
 //! each pattern requires full structural adjacency of trigger words.
 
+use once_cell::sync::Lazy;
 use regex::Regex;
-use std::sync::LazyLock;
 
 /// Catalog version — bump on pattern change.
 pub const CATALOG_VERSION: &str = "v1";
@@ -20,7 +20,7 @@ pub struct CanaryHit {
     pub match_excerpt: String,
 }
 
-static PATTERNS: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {
+static PATTERNS: Lazy<Vec<(&str, Regex)>> = Lazy::new(|| {
     vec![
         (
             "override-instruction",

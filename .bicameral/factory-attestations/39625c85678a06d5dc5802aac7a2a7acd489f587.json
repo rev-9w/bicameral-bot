@@ -8,6 +8,8 @@
     "CONTEXT.md",
     "playbooks/devin-bicameral-factory-run.md",
     "charters/feature-agent.md",
+    "blueprints/factory-run-contract.md",
+    "blueprints/factory-run-signals/README.md",
     "blueprints/factory-run-signals/minimum-product-validation.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
@@ -39,6 +41,16 @@
       "reason": "Feature Agent charter boundary and evidence requirements.",
       "sha256": "5700d2c889c0758ff2b2d59a7bac290cf6a729d2fb7de075c9522453e08b8ad7"
     },
+    "blueprints/factory-run-contract.md": {
+      "source": "agent-declared",
+      "reason": "Factory run contract inputs, state machine, and signal requirements.",
+      "sha256": "937087abbc76da84a97f3b533d639a297f27223f782e528c6ee731f54462de63"
+    },
+    "blueprints/factory-run-signals/README.md": {
+      "source": "agent-declared",
+      "reason": "Signal contract index and freshness enforcement guidance.",
+      "sha256": "702fe83d2fa7962444bb0d5a771d8cc71ffd592ce53f7551c49065c825292e10"
+    },
     "blueprints/factory-run-signals/minimum-product-validation.md": {
       "source": "agent-declared",
       "reason": "Minimum deterministic product validation contract.",
@@ -60,31 +72,31 @@
       "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
     }
   },
-  "task": "Implement GitHub issue #109 — gateway ingest security guards (body limit, rate limit, sensitive-data gate, injection canary)",
+  "task": "RFQ: Define GraphStore snapshot and slice lifecycle (issue #136). Decision artifact — not implementation code.",
   "audit_strength": "agent-declared",
   "attested_by": "Devin (Bicameral Factory Run playbook)",
-  "timestamp": "2026-06-05T00:20:00.000000+00:00",
+  "timestamp": "2026-06-05T06:38:27.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
-    "notes": "No local setup divergence. Factory context loaded from main at 39625c8. Rust toolchain updated to 1.96.0 (pre-existing Cargo.lock requires edition-2024 deps)."
+    "notes": "No local setup divergence. Factory context loaded from main at 39625c8. Rust toolchain updated to 1.96.0 for edition2024 dep resolution."
   },
   "end_of_session_capture": {
     "run": true,
     "checks_run": [
-      "cargo fmt --all -- --check",
       "cargo check",
-      "cargo test --workspace"
+      "cargo test",
+      "python3 scripts/validate-factory-attestation.py .bicameral/factory-attestations/39625c8...json --require-context ..."
     ],
     "checks_passed": true,
     "factory_artifacts_in_diff": false,
-    "notes": "All checks pass (230 tests). No factory scratch artifacts in product diff."
+    "notes": "cargo check OK, cargo test 5 passed / 0 failed, factory attestation validates. Only new ADR file in diff."
   },
   "run_metadata": {
-    "issue_ref": "BicameralAI/bicameral-bot#109",
+    "issue_ref": "BicameralAI/bicameral-bot#136",
     "session_type": "devin",
-    "session_id": "devin-f718cbb2284c4ababc51acb0487ffdc0",
+    "session_id": "devin-f169089b122b44f18f5d992aad9c14f3",
     "target_repo": "BicameralAI/bicameral-bot",
-    "base_branch": "main"
+    "base_branch": "dev"
   }
 }

@@ -60,10 +60,10 @@
       "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
     }
   },
-  "task": "Implement GitHub issue #109 — gateway ingest security guards (body limit, rate limit, sensitive-data gate, injection canary)",
+  "task": "Implement GitHub issue #100 — replayable revalidation/replacement event for binding evidence lineage",
   "audit_strength": "agent-declared",
   "attested_by": "Devin (Bicameral Factory Run playbook)",
-  "timestamp": "2026-06-05T00:20:00.000000+00:00",
+  "timestamp": "2026-06-05T06:30:00.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
@@ -78,13 +78,13 @@
     ],
     "checks_passed": true,
     "factory_artifacts_in_diff": false,
-    "notes": "All checks pass (230 tests). No factory scratch artifacts in product diff."
+    "notes": "All checks pass (304 tests). No factory scratch artifacts in product diff."
   },
   "run_metadata": {
-    "issue_ref": "BicameralAI/bicameral-bot#109",
+    "issue_ref": "BicameralAI/bicameral-bot#100",
     "session_type": "devin",
-    "session_id": "devin-f718cbb2284c4ababc51acb0487ffdc0",
+    "session_id": "devin-281258e9a0914cfd95d1e9a300ec7f47",
     "target_repo": "BicameralAI/bicameral-bot",
-    "base_branch": "main"
+    "base_branch": "dev"
   }
 }

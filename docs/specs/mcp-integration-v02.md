@@ -1,10 +1,51 @@
 # MCP Integration Scope Revision — v0.2 Spec
 
 **Date:** 2026-05-31
-**Status:** proposed
+**Status:** superseded-by-tool-request
 **Source issue:** [#20](https://github.com/BicameralAI/bicameral-bot/issues/20)
 **Related ADRs:** ADR-0001, ADR-0002, ADR-0003, ADR-0005, ADR-0007, ADR-0009, ADR-0010, ADR-0011
 **Non-goal:** This document is a design spec, not a runtime implementation.
+
+---
+
+> **⚠ ToolRequest migration notice (issue #103)**
+>
+> The MCP v0.2 direct tool input/output contracts described in §2.2 below are
+> **superseded** by the canonical `ToolRequest` / `ToolResponse` API defined in
+> `protocol/` (see `protocol/README.md § ToolRequest contract (v2)`).
+>
+> MCP tools (`bicameral.ingest`, `bicameral.preflight`, `bicameral.bind`,
+> `bicameral.review`, `bicameral.history`, `bicameral.search`) remain the
+> agent-facing surface names, but their payloads must now map into a
+> `ToolRequest` with an `AuthorityContext` before daemon validation.  The daemon
+> returns a `ToolResponse` rather than the tool-specific output shapes shown
+> below.
+>
+> **Direct payload compatibility with the v0.2 contracts below is not preserved.**
+>
+> The `ExternalIngestEnvelope` for source-system integrations remains a separate
+> contract (not routed through `ToolRequest`) and cannot carry review commands,
+> authority context, or governance overrides.
+>
+> **Migration path:**
+>
+> | v0.2 MCP tool | v2 ToolRequest command |
+> |---------------|----------------------|
+> | `bicameral.ingest` | `ingest.submit_local` |
+> | `bicameral.preflight` | `preflight.run` |
+> | `bicameral.bind` (propose) | `binding.create` |
+> | `bicameral.bind` (inspect) | `binding.inspect` |
+> | `bicameral.review` (accept_candidate) | `review.accept_candidate` |
+> | `bicameral.review` (reject_candidate) | `review.reject_candidate` |
+> | `bicameral.review` (approve_signoff) | `review.approve_signoff` |
+> | `bicameral.review` (reject_signoff) | `review.reject_signoff` |
+> | `bicameral.review` (resolve_compliance) | `review.resolve_compliance` |
+> | `bicameral.history` | `history.list` |
+> | `bicameral.search` | `search.query` |
+>
+> Type stubs: `crates/bicameral-api/src/tool_request.rs`
+> JSON Schemas: `protocol/schemas/v2/tool-request.schema.json`, `protocol/schemas/v2/tool-response.schema.json`
+> Conformance fixtures: `protocol/schemas/v2/fixtures/`
 
 ---
 
@@ -355,19 +396,19 @@ Agent (MCP client)
 | **FileInspector** | Filesystem paths against `GraphSnapshot` | File existence, blob hash, line count |
 | **SymbolResolver** | Source files via tree-sitter (Rust, TypeScript, Python initially) | `SymbolOccurrence` records: qualified name, file, line/range, structural hash |
 | **DiffAnalyzer** | `git diff` between snapshots | Changed files, changed symbols, new/removed symbols |
-| **BindingValidator** | `SymbolOccurrence` + `DecisionBinding` | Evidence state: `verified`, `not_found`, `unknown_not_indexed`, etc. |
-| **ComplianceEvaluator** | Decision bindings + current code state | `ComplianceVerdict`: `reflected`, `partial`, `drifted`, `pending`, `ungrounded` |
+| **BindingValidator** | Proposed binding target + `SymbolOccurrence` or file/range evidence | Evidence state: `verified`, `not_found`, `unknown_not_indexed`, etc. |
+| **ComplianceEvaluator** | Accepted `BindingEvidence` + current code state | `ComplianceVerdict`: `reflected`, `partial`, `drifted`, `pending`, `ungrounded` |
 
 ### 3.3 ComplianceVerdict Production
 
 `ComplianceVerdict` answers: "Does the current code state satisfy or violate a bound decision?"
 
-**Input:** A `Decision` with one or more `DecisionBinding`s, each linking to a `SymbolOccurrence` at a specific `GraphSnapshot`.
+**Input:** A `Decision` with one or more accepted `BindingEvidence` records, each referencing a verified `SymbolOccurrence` or file/range target at a specific `GraphSnapshot`.
 
 **Algorithm (minimum viable):**
 
 1. Resolve current `GraphSnapshot` (typically `HEAD`).
-2. For each `DecisionBinding`:
+2. For each accepted `BindingEvidence` record:
    a. Locate the bound file in the current snapshot.
    b. If file not found → binding is `not_found`.
    c. If file found, parse with tree-sitter and locate the bound symbol.
@@ -461,9 +502,9 @@ DecisionCandidate (via ingest)
 
 When the governance flow and grounding are proven on git:
 
-- SurrealDB becomes a candidate for the **local materialization cache** (fast graph queries, full-text search, dashboard state).
-- SurrealDB may become a **first-class substrate** for teams that prefer database-backed authority over text-in-repo authority.
-- The substrate contract (ADR-0001) ensures this is an additive change, not a rewrite.
+- SurrealDB becomes the primary **Enforcement Memory Projection** for fast graph queries, full-text search, dashboard state, code/work applicability, signoff reads, compliance reads, and daemon-side operational observations.
+- SurrealDB does not become an authority substrate. Accepted governance events still materialize through the selected event store substrate, and SurrealDB is rebuilt from replay plus graph/source indexes.
+- The event-store contract (ADR-0001) ensures this is an additive operational-memory layer, not a rewrite of canonical authority.
 
 ---
 

@@ -11,9 +11,65 @@ use bicameral_api::source::{Source as SourceRecord, SourceSnapshot as SnapshotRe
 use bicameral_audit::AuditStore;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::RwLock;
 use uuid::Uuid;
+
+/// Simple token-bucket rate limiter for the ingest endpoint.
+///
+/// Uses atomic operations for lock-free check-and-refill.
+/// Tokens refill at `refill_per_sec` per second up to `burst`.
+pub struct TokenBucket {
+    /// Available tokens × 1000 (fixed-point to avoid floats in atomics).
+    tokens_milli: AtomicU64,
+    last_refill_ms: AtomicU64,
+    burst_milli: u64,
+    refill_per_ms: u64,
+}
+
+impl TokenBucket {
+    pub fn new(burst: u32, refill_per_sec: u32) -> Self {
+        let burst_milli = u64::from(burst) * 1000;
+        Self {
+            tokens_milli: AtomicU64::new(burst_milli),
+            last_refill_ms: AtomicU64::new(Self::now_ms()),
+            burst_milli,
+            refill_per_ms: u64::from(refill_per_sec),
+        }
+    }
+
+    fn now_ms() -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64
+    }
+
+    /// Try to consume one token. Returns `true` if allowed, `false` if rate-limited.
+    pub fn check(&self) -> bool {
+        let now = Self::now_ms();
+        let last = self.last_refill_ms.load(Ordering::Relaxed);
+        let elapsed = now.saturating_sub(last);
+
+        if elapsed > 0 {
+            let refill = elapsed * self.refill_per_ms;
+            let current = self.tokens_milli.load(Ordering::Relaxed);
+            let new_tokens = (current + refill).min(self.burst_milli);
+            self.tokens_milli.store(new_tokens, Ordering::Relaxed);
+            self.last_refill_ms.store(now, Ordering::Relaxed);
+        }
+
+        let current = self.tokens_milli.load(Ordering::Relaxed);
+        if current >= 1000 {
+            self.tokens_milli.fetch_sub(1000, Ordering::Relaxed);
+            true
+        } else {
+            false
+        }
+    }
+}
 
 /// In-memory event store for the gateway process.
 ///
@@ -69,6 +125,7 @@ impl EventStoreAdapter for GatewayEventStore {
             reachable: true,
             last_synced: None,
             entry_count: count,
+            freshness: None,
             warnings: Vec::new(),
             capabilities: self.capabilities(),
         })
@@ -78,6 +135,12 @@ impl EventStoreAdapter for GatewayEventStore {
         BTreeSet::new()
     }
 }
+
+/// Ingest rate limit: requests per second.
+const INGEST_RATE_PER_SECOND: u32 = 10;
+
+/// Ingest rate limit: burst capacity.
+const INGEST_BURST_SIZE: u32 = 20;
 
 /// Shared state accessible by all gateway route handlers.
 #[derive(Clone)]
@@ -94,6 +157,8 @@ pub struct AppState {
     pub binding_content_hashes: Arc<RwLock<HashMap<Uuid, Option<String>>>>,
     pub event_store: Arc<GatewayEventStore>,
     pub audit: Arc<RwLock<AuditStore>>,
+    /// Token-bucket rate limiter for the ingest endpoint.
+    pub ingest_rate_limiter: Arc<TokenBucket>,
 }
 
 impl AppState {
@@ -109,6 +174,10 @@ impl AppState {
             binding_content_hashes: Arc::new(RwLock::new(HashMap::new())),
             event_store: Arc::new(GatewayEventStore::new()),
             audit: Arc::new(RwLock::new(audit)),
+            ingest_rate_limiter: Arc::new(TokenBucket::new(
+                INGEST_BURST_SIZE,
+                INGEST_RATE_PER_SECOND,
+            )),
         }
     }
 

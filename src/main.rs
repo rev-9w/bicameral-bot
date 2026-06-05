@@ -1,7 +1,8 @@
 //! Bicameral CLI — local governance runtime for software teams.
 //!
-//! Commands: init, ingest, preflight, review, mod validate, mod run,
-//! gateway start, service status, doctor.
+//! Commands: init, onboard, ingest, preflight, review, mod validate, mod run,
+//! gateway start, service install/start/stop/status/uninstall, doctor,
+//! update, uninstall.
 
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
@@ -10,7 +11,10 @@ mod commands;
 
 #[derive(Parser)]
 #[command(name = "bicameral")]
-#[command(about = "Local-first governance runtime for software teams")]
+#[command(about = "Local-first governance runtime for software teams.\n\n\
+    The Decision Ledger contract is substrate-neutral: both Git and Drive/basic-store\n\
+    substrates satisfy the baseline ledger purpose (append, replay, audit). Git extends\n\
+    the baseline with PR-resolution capabilities when configured.")]
 #[command(version)]
 struct Cli {
     /// Workspace root (defaults to current directory discovery)
@@ -29,18 +33,18 @@ enum Commands {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
-    /// Ingest a source into the governance pipeline
+    /// Ingest a source into the governance pipeline (substrate-neutral)
     Ingest {
         /// Path to a JSON file containing the source evidence
         file: PathBuf,
     },
-    /// Run preflight checks against current decisions
+    /// Run preflight checks against current decisions (substrate-neutral)
     Preflight {
         /// Path or ref to check
         #[arg(default_value = ".")]
         target: String,
     },
-    /// Submit or manage review commands
+    /// Submit or manage review commands (substrate-neutral)
     Review {
         #[command(subcommand)]
         action: ReviewAction,
@@ -50,20 +54,38 @@ enum Commands {
         #[command(subcommand)]
         action: ModAction,
     },
-    /// Gateway operations
+    /// Gateway operations (serves API for any configured substrate)
     Gateway {
         #[command(subcommand)]
         action: GatewayAction,
     },
+    /// Onboard: first-time setup and daemon installation
+    Onboard {
+        /// Install the daemon as a user-level service
+        #[arg(long)]
+        install_daemon: bool,
+    },
     /// Start the local dashboard (serves compiled assets, no Node required)
     Dashboard,
-    /// Check service status
+    /// Service lifecycle management
     Service {
         #[command(subcommand)]
         action: ServiceAction,
     },
-    /// Run diagnostic checks
+    /// Run diagnostic checks (shows substrate kind, capabilities, and configuration)
     Doctor,
+    /// Check for and install updates from GitHub releases
+    Update {
+        /// Only check for updates without installing
+        #[arg(long)]
+        check: bool,
+    },
+    /// Remove Bicameral binary, daemon service, and optionally all data
+    Uninstall {
+        /// Remove everything including ~/.bicameral/ decision data and user config
+        #[arg(long)]
+        all: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -102,8 +124,16 @@ enum GatewayAction {
 
 #[derive(Subcommand)]
 enum ServiceAction {
+    /// Install the daemon as a user-level service
+    Install,
+    /// Start the daemon service
+    Start,
+    /// Stop the daemon service
+    Stop,
     /// Show daemon service status
     Status,
+    /// Remove the daemon service configuration
+    Uninstall,
 }
 
 #[tokio::main]
@@ -136,10 +166,17 @@ async fn main() -> anyhow::Result<()> {
         Commands::Gateway { action } => match action {
             GatewayAction::Start => commands::gateway::start(cli.workspace.as_deref()).await,
         },
+        Commands::Onboard { install_daemon } => commands::onboard::run(install_daemon).await,
         Commands::Dashboard => commands::dashboard::start(cli.workspace.as_deref()).await,
         Commands::Service { action } => match action {
+            ServiceAction::Install => commands::service::install().await,
+            ServiceAction::Start => commands::service::start().await,
+            ServiceAction::Stop => commands::service::stop().await,
             ServiceAction::Status => commands::service::status().await,
+            ServiceAction::Uninstall => commands::service::uninstall().await,
         },
         Commands::Doctor => commands::doctor::run(cli.workspace.as_deref()).await,
+        Commands::Update { check } => commands::update::run(check).await,
+        Commands::Uninstall { all } => commands::uninstall::run(all).await,
     }
 }

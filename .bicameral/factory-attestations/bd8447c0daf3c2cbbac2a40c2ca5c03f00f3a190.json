@@ -11,7 +11,6 @@
     "blueprints/factory-attestation.md",
     "skills/factory-skill-manifest.json",
     "skills/bic/pre-pr-factory-attestation/SKILL.md",
-    "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
@@ -26,7 +25,7 @@
     },
     "CONTRIBUTING.md": {
       "source": "agent-declared",
-      "reason": "Materially shaped PAMA contribution posture, local setup divergence handling, and end-of-session capture.",
+      "reason": "Materially shaped product PR posture and local setup divergence handling.",
       "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
     },
     "INSTRUCTIONS.md": {
@@ -36,7 +35,7 @@
     },
     "CONTEXT.md": {
       "source": "agent-declared",
-      "reason": "Materially shaped authority-boundary and Bicameral product vocabulary for the ADR updates.",
+      "reason": "Materially shaped authority-boundary and Bicameral product vocabulary for the protocol merge.",
       "sha256": "2c4f364106ea75b8a742c20bb33b7015e2860af9cfc239164b20c5ca4d78a7b8"
     },
     "PAMA.md": {
@@ -59,26 +58,41 @@
       "reason": "Materially shaped creation and validation of this product PR attestation.",
       "sha256": "56c0c0e0cb1fce20cafbe4f485894a8126a0756debffcf4678e1e0e03ef1aa2e"
     },
-    "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md": {
+    "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
-      "reason": "Lightly shaped the ADR review posture and decision-language alignment pass.",
-      "sha256": "1ece0c6bf0eef08bcb8882c9e945655712da089b65e262ac91b54d3a617ef352"
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     }
   },
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
     "unresolved_items": [],
-    "notes": "The local factory context file records a49323bdca3e13e23f8193fccf27826ff07844ea, while the actual factory checkout used for this PR is bd8447c0daf3c2cbbac2a40c2ca5c03f00f3a190. This attestation is commit-grounded to the actual checkout. The unrelated untracked .hermes/ directory was left out of the product diff."
+    "notes": "The product repo local factory context points at a removed /private/tmp factory checkout. The available sibling checkout at /Users/jinhongkuan/github/bicameral-factory was used instead and is at the factory commit recorded in this attestation. Existing unrelated dirty files in the primary product checkout were left untouched by using a clean temporary worktree."
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "The session clarified graph facts versus governance facts and made ADR-0010 the single source of truth for graph validation/readiness failure modes. Follow-up RFQs were published separately."
+    "notes": "Resolved PR #99 dev-to-main integration conflicts. No reusable factory procedure or correction was identified."
   },
-  "attested_by": "Codex",
-  "timestamp": "2026-06-02T11:43:12Z",
+  "attested_by": "OpenAI Codex",
+  "timestamp": "2026-06-04T00:00:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/graph-failure-mode-sot",
-  "agent": "Codex",
-  "session": "local-cli-session"
+  "target_branch": "dev",
+  "agent": "OpenAI Codex",
+  "session": "PR #99 dev-to-main integration merge conflict resolution"
 }

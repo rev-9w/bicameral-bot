@@ -15,7 +15,9 @@
 //! invariants.
 
 use bicameral_api::dashboard::{ComplianceState, SignoffState};
-use bicameral_api::evidence::{GraphEvidenceState, GraphReadiness, GraphReadinessView};
+use bicameral_api::evidence::{
+    GraphEvidenceState, GraphReadiness, GraphReadinessView, GraphScopeCoverage,
+};
 
 /// Returns `true` when a `GraphEvidenceState` is verified — the only state
 /// that may support binding materialization, compliance conclusions, or
@@ -99,6 +101,27 @@ pub fn build_readiness_view(
         readiness,
         graph_snapshot_id,
         detail,
+        scope_coverage: None,
+    }
+}
+
+/// Build a `GraphReadinessView` with explicit scope coverage.
+///
+/// Use this when the caller can determine whether the graph snapshot
+/// covers the entire worktree (`Full`) or only a subset of indexed
+/// file types (`Partial`). Partial scope must not be treated as full
+/// branch coverage.
+pub fn build_readiness_view_with_scope(
+    readiness: GraphReadiness,
+    graph_snapshot_id: Option<String>,
+    detail: Option<String>,
+    scope_coverage: GraphScopeCoverage,
+) -> GraphReadinessView {
+    GraphReadinessView {
+        readiness,
+        graph_snapshot_id,
+        detail,
+        scope_coverage: Some(scope_coverage),
     }
 }
 

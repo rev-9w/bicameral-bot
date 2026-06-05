@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          - target: x86_64-apple-darwin
+            os: macos-latest
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Build release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package archive
+        run: |
+          mkdir -p staging
+          cp target/${{ matrix.target }}/release/bicameral staging/bicameral
+          cd staging
+          tar czf ../bicameral-${{ matrix.target }}.tar.gz bicameral
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bicameral-${{ matrix.target }}
+          path: bicameral-${{ matrix.target }}.tar.gz
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect archives and generate SHA256SUMS
+        run: |
+          mkdir -p release
+          cp artifacts/bicameral-aarch64-apple-darwin/bicameral-aarch64-apple-darwin.tar.gz release/
+          cp artifacts/bicameral-x86_64-apple-darwin/bicameral-x86_64-apple-darwin.tar.gz release/
+          cp artifacts/bicameral-x86_64-unknown-linux-gnu/bicameral-x86_64-unknown-linux-gnu.tar.gz release/
+          cd release
+          sha256sum bicameral-*.tar.gz > SHA256SUMS
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/bicameral-aarch64-apple-darwin.tar.gz
+            release/bicameral-x86_64-apple-darwin.tar.gz
+            release/bicameral-x86_64-unknown-linux-gnu.tar.gz
+            release/SHA256SUMS
+          generate_release_notes: true

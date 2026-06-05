@@ -1,17 +1,28 @@
-//! Source-only preflight query surface.
+//! Progressive preflight query surface.
 //!
-//! Implements the source-only `bicameral.preflight` contract from MCP v0.2 spec
-//! §2.2. Returns relevant decisions and candidates with honest `ungrounded`
-//! compliance state. Makes no false conflict or grounding claims because no
-//! graph/binding evidence is consulted.
+//! Implements progressive `preflight.run` per ADR-0019:
+//!
+//! - Source-only preflight remains available when graph data is unavailable.
+//! - Diff-scoped graph preflight builds or reuses bounded graph slices.
+//! - Responses include `snapshot_scope`, `unknown_scope`, readiness warnings,
+//!   and per-result relevance reasons.
+//! - Local no-conflict is never reported as global or team-wide consistency.
+//! - Preflight query output does not mutate compliance, signoff, review,
+//!   binding, or conflict state.
 
 use crate::replay::ReplayedState;
 use bicameral_api::candidate::{CandidateState, DecisionLevel};
 use bicameral_api::dashboard::ComplianceState;
+use bicameral_api::evidence::{
+    BindingEvidence, BindingType, GraphReadiness, GraphReadinessView, SnapshotResolution,
+};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use uuid::Uuid;
 
-/// Preflight query input aligned with spec §2.2 `bicameral.preflight`.
+// ── Query types ───────────────────────────────────────────────────────────
+
+/// Preflight query input aligned with ADR-0019 `preflight.run`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct PreflightQuery {
     #[serde(default)]
@@ -24,7 +35,21 @@ pub struct PreflightQuery {
     pub branch: Option<String>,
 }
 
-/// A relevant decision returned by source-only preflight.
+// ── Response types ────────────────────────────────────────────────────────
+
+/// How the decision/candidate is relevant to the preflight query.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PreflightRelevance {
+    /// Query terms match decision/candidate text.
+    SourceTextMatch,
+    /// All decisions returned (no file/symbol filter specified).
+    FullLedger,
+    /// Verified binding target overlaps with query file/symbol.
+    BindingTargetMatch,
+}
+
+/// A relevant decision returned by preflight.
 #[derive(Debug, Clone, Serialize)]
 pub struct PreflightDecision {
     pub decision_id: Uuid,
@@ -33,10 +58,11 @@ pub struct PreflightDecision {
     pub signoff_state: bicameral_api::dashboard::SignoffState,
     pub compliance_state: ComplianceState,
     pub review_state: bicameral_api::candidate::ReviewLifecycleState,
-    pub relevance: PreflightRelevance,
+    /// All relevance reasons that matched (deduplicated).
+    pub relevance_reasons: Vec<PreflightRelevance>,
 }
 
-/// A relevant candidate returned by source-only preflight.
+/// A relevant candidate returned by preflight.
 #[derive(Debug, Clone, Serialize)]
 pub struct PreflightCandidate {
     pub candidate_id: Uuid,
@@ -44,36 +70,123 @@ pub struct PreflightCandidate {
     pub candidate_state: CandidateState,
 }
 
-/// How the decision/candidate is relevant to the preflight query.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PreflightRelevance {
-    /// Query terms match decision/candidate text.
-    SourceTextMatch,
-    /// All decisions returned (no file/symbol filter specified).
-    FullLedger,
+/// A snapshot considered during preflight.
+#[derive(Debug, Clone, Serialize)]
+pub struct SnapshotScopeEntry {
+    pub name: String,
+    pub graph_snapshot_id: Option<String>,
+    pub validated_sha: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ref_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merge_base_sha: Option<String>,
 }
 
-/// Preflight response aligned with spec §2.2.
+/// A scope that could not be resolved locally.
+#[derive(Debug, Clone, Serialize)]
+pub struct UnknownScopeEntry {
+    pub scope: String,
+    pub state: String,
+    pub detail: String,
+}
+
+/// Readiness metadata for the preflight response.
+#[derive(Debug, Clone, Serialize)]
+pub struct PreflightReadiness {
+    pub state: GraphReadiness,
+    pub snapshot_scope: Vec<SnapshotScopeEntry>,
+    pub unknown_scope: Vec<UnknownScopeEntry>,
+}
+
+/// Progressive preflight response per ADR-0019.
 #[derive(Debug, Clone, Serialize)]
 pub struct PreflightResponse {
     pub relevant_decisions: Vec<PreflightDecision>,
     pub relevant_candidates: Vec<PreflightCandidate>,
+    pub readiness: PreflightReadiness,
     pub warnings: Vec<String>,
 }
 
-/// Execute a source-only preflight query.
-///
-/// Without graph/binding evidence, this returns all decisions and candidates
-/// whose source text intersects with the query terms (file paths, symbols,
-/// diff context). If no query terms are provided, returns the full ledger.
-///
-/// All decisions are returned with `compliance_state = ungrounded` because
-/// no code grounding has been performed.
-pub fn query_preflight(state: &ReplayedState, query: &PreflightQuery) -> PreflightResponse {
-    let mut warnings = Vec::new();
+// ── Graph context ─────────────────────────────────────────────────────────
 
-    if !query.symbols.is_empty() {
+/// Optional graph context for grounded preflight.
+///
+/// Constructed by the caller from workspace snapshot resolution. When `None`,
+/// preflight falls back to source-only mode.
+pub struct PreflightGraphContext {
+    pub resolution: SnapshotResolution,
+}
+
+// ── Source-only preflight ─────────────────────────────────────────────────
+
+/// Execute a source-only preflight query (backward-compatible entry point).
+///
+/// Equivalent to `query_preflight_progressive(state, query, None)`.
+pub fn query_preflight(state: &ReplayedState, query: &PreflightQuery) -> PreflightResponse {
+    query_preflight_progressive(state, query, None)
+}
+
+// ── Progressive preflight ─────────────────────────────────────────────────
+
+/// Execute a progressive preflight query.
+///
+/// When `graph_ctx` is `None`, operates in source-only mode: all decisions
+/// report `compliance_state = ungrounded`, no snapshot scope, and an
+/// unknown_scope entry for graph data.
+///
+/// When `graph_ctx` is `Some`, additionally matches decisions via their
+/// accepted `BindingEvidence` targets. Decisions with verified bindings
+/// whose targets overlap with query files/symbols receive
+/// `BindingTargetMatch` relevance and preserve their existing compliance
+/// state from binding evaluation. Source-only matches without binding
+/// evidence remain `ungrounded`.
+///
+/// Preflight **never mutates** compliance, signoff, review, binding, or
+/// conflict state regardless of mode.
+pub fn query_preflight_progressive(
+    state: &ReplayedState,
+    query: &PreflightQuery,
+    graph_ctx: Option<&PreflightGraphContext>,
+) -> PreflightResponse {
+    let mut warnings = Vec::new();
+    let mut snapshot_scope = Vec::new();
+    let mut unknown_scope = Vec::new();
+
+    // Resolve graph readiness.
+    let graph_readiness = match graph_ctx {
+        Some(ctx) => {
+            let view = GraphReadinessView::from_resolution(&ctx.resolution);
+            if let Some(snap) = ctx.resolution.snapshot() {
+                snapshot_scope.push(SnapshotScopeEntry {
+                    name: "HEAD".to_string(),
+                    graph_snapshot_id: Some(snap.graph_snapshot_id.clone()),
+                    validated_sha: Some(snap.commit_sha.clone()),
+                    ref_name: snap.ref_name.clone(),
+                    merge_base_sha: snap.merge_base_sha.clone(),
+                });
+            }
+            view.readiness
+        }
+        None => {
+            unknown_scope.push(UnknownScopeEntry {
+                scope: "graph".to_string(),
+                state: "not_configured".to_string(),
+                detail: "Graph data unavailable. Using source-only preflight.".to_string(),
+            });
+            GraphReadiness::NotConfigured
+        }
+    };
+
+    // Always disclose that local preflight cannot see team-wide scope.
+    unknown_scope.push(UnknownScopeEntry {
+        scope: "team_active_prs".to_string(),
+        state: "hosted_required".to_string(),
+        detail: "Local preflight cannot see team-wide active PR branches.".to_string(),
+    });
+
+    let graph_available = graph_readiness == GraphReadiness::Ready;
+
+    if !query.symbols.is_empty() && !graph_available {
         warnings.push(
             "Symbol grounding is not available in source-only preflight. \
              Symbols are matched against decision text only."
@@ -86,33 +199,67 @@ pub fn query_preflight(state: &ReplayedState, query: &PreflightQuery) -> Preflig
 
     let query_terms: Vec<String> = build_query_terms(query);
 
-    let mut relevant_decisions: Vec<PreflightDecision> = state
-        .decisions
-        .values()
-        .filter(|d| {
-            if !has_query_terms {
-                return true;
-            }
+    // Build binding target index when graph is available.
+    let binding_matches: HashSet<Uuid> = if graph_available && has_query_terms {
+        find_binding_matches(state, &query.files, &query.symbols)
+    } else {
+        HashSet::new()
+    };
+
+    // Collect decisions with deduplication.
+    let mut seen_decision_ids: HashSet<Uuid> = HashSet::new();
+    let mut relevant_decisions: Vec<PreflightDecision> = Vec::new();
+
+    for d in state.decisions.values() {
+        let mut reasons: Vec<PreflightRelevance> = Vec::new();
+
+        if !has_query_terms {
+            reasons.push(PreflightRelevance::FullLedger);
+        } else {
+            // Source text match.
             let text = format!("{} {}", d.title, d.body).to_lowercase();
-            query_terms.iter().any(|term| text.contains(term))
-        })
-        .map(|d| PreflightDecision {
+            if query_terms.iter().any(|term| text.contains(term)) {
+                reasons.push(PreflightRelevance::SourceTextMatch);
+            }
+
+            // Binding target match.
+            if binding_matches.contains(&d.id) {
+                reasons.push(PreflightRelevance::BindingTargetMatch);
+            }
+        }
+
+        if reasons.is_empty() {
+            continue;
+        }
+
+        if !seen_decision_ids.insert(d.id) {
+            continue;
+        }
+
+        // Determine compliance state: source-only results are ungrounded;
+        // binding-matched results preserve the existing state from replay
+        // (which was set by ComplianceEvaluator if binding evaluation ran).
+        let compliance_state = if reasons.contains(&PreflightRelevance::BindingTargetMatch) {
+            d.compliance_state
+        } else {
+            ComplianceState::Ungrounded
+        };
+
+        relevant_decisions.push(PreflightDecision {
             decision_id: d.id,
             title: d.title.clone(),
             level: d.level,
             signoff_state: d.signoff_state,
-            compliance_state: ComplianceState::Ungrounded,
+            compliance_state,
             review_state: d.review_state,
-            relevance: if has_query_terms {
-                PreflightRelevance::SourceTextMatch
-            } else {
-                PreflightRelevance::FullLedger
-            },
-        })
-        .collect();
+            relevance_reasons: reasons,
+        });
+    }
 
-    relevant_decisions.sort_by(|a, b| a.title.cmp(&b.title));
+    // Deterministic ordering: sort by title, then by decision_id for ties.
+    relevant_decisions.sort_by(|a, b| a.title.cmp(&b.title).then(a.decision_id.cmp(&b.decision_id)));
 
+    // Collect candidates (source-only — bindings do not apply to candidates).
     let mut relevant_candidates: Vec<PreflightCandidate> = state
         .candidates
         .values()
@@ -135,6 +282,7 @@ pub fn query_preflight(state: &ReplayedState, query: &PreflightQuery) -> Preflig
 
     relevant_candidates.sort_by(|a, b| a.title.cmp(&b.title));
 
+    // Warnings.
     if !has_query_terms && (!relevant_decisions.is_empty() || !relevant_candidates.is_empty()) {
         warnings.push("No file/symbol/diff filter specified. Returning full ledger.".to_string());
     }
@@ -143,12 +291,98 @@ pub fn query_preflight(state: &ReplayedState, query: &PreflightQuery) -> Preflig
         warnings.push("No decisions or candidates match the query terms.".to_string());
     }
 
+    if graph_available {
+        warnings.push(
+            "Local no-conflict result is limited to resolved local snapshots.".to_string(),
+        );
+    }
+
     PreflightResponse {
         relevant_decisions,
         relevant_candidates,
+        readiness: PreflightReadiness {
+            state: graph_readiness,
+            snapshot_scope,
+            unknown_scope,
+        },
         warnings,
     }
 }
+
+// ── Binding target matching ───────────────────────────────────────────────
+
+/// Find decisions whose accepted `BindingEvidence` targets overlap with
+/// query files or symbols.
+fn find_binding_matches(
+    state: &ReplayedState,
+    files: &[String],
+    symbols: &[String],
+) -> HashSet<Uuid> {
+    let mut matched = HashSet::new();
+
+    let file_set: HashSet<String> = files.iter().map(|f| f.to_lowercase()).collect();
+    let file_stems: HashSet<String> = files
+        .iter()
+        .filter_map(|f| {
+            std::path::Path::new(f)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_lowercase())
+        })
+        .collect();
+
+    let symbol_set: HashSet<String> = symbols.iter().map(|s| s.to_lowercase()).collect();
+    let symbol_stems: HashSet<String> = symbols
+        .iter()
+        .filter_map(|s| s.rsplit("::").next().map(|n| n.to_lowercase()))
+        .collect();
+
+    for (decision_id, bindings) in &state.bindings {
+        for binding in bindings {
+            if binding_target_matches(binding, &file_set, &file_stems, &symbol_set, &symbol_stems) {
+                matched.insert(*decision_id);
+                break;
+            }
+        }
+    }
+
+    matched
+}
+
+fn binding_target_matches(
+    binding: &BindingEvidence,
+    file_set: &HashSet<String>,
+    file_stems: &HashSet<String>,
+    symbol_set: &HashSet<String>,
+    symbol_stems: &HashSet<String>,
+) -> bool {
+    let target_lower = binding.target.to_lowercase();
+    match binding.binding_type {
+        BindingType::FilePath | BindingType::CodeRegion => {
+            file_set.contains(&target_lower)
+                || file_stems.contains(&target_lower)
+                || file_set.iter().any(|f| target_lower.contains(f.as_str()))
+                || file_stems
+                    .iter()
+                    .any(|f| target_lower.contains(f.as_str()))
+        }
+        BindingType::Symbol => {
+            symbol_set.contains(&target_lower)
+                || symbol_stems.contains(&target_lower)
+                || symbol_set
+                    .iter()
+                    .any(|s| target_lower.contains(s.as_str()))
+                || symbol_stems
+                    .iter()
+                    .any(|s| target_lower.contains(s.as_str()))
+        }
+        BindingType::Dependency | BindingType::DeploySurface => {
+            // For dependency/deploy bindings, check both file and symbol sets.
+            file_set.contains(&target_lower) || symbol_set.contains(&target_lower)
+        }
+    }
+}
+
+// ── Query term building ───────────────────────────────────────────────────
 
 fn build_query_terms(query: &PreflightQuery) -> Vec<String> {
     let mut terms = Vec::new();
@@ -207,9 +441,9 @@ mod tests {
     use crate::replay::replay_from_adapter;
     use bicameral_api::candidate::DecisionCandidate;
     use bicameral_api::event_store::{
-        EventStoreAdapter, EventStoreEntry, EventType, IngestPayload,
+        BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventType, IngestPayload,
     };
-    use bicameral_api::evidence::SourceEvidence;
+    use bicameral_api::evidence::{BindingConfidence, GraphEvidenceState, SourceEvidence};
     use bicameral_api::source::Source;
 
     fn seed_with_decisions() -> ReplayedState {
@@ -283,6 +517,205 @@ mod tests {
         replay_from_adapter(&adapter).unwrap()
     }
 
+    fn seed_with_bindings() -> ReplayedState {
+        let adapter = MemoryAdapter::new();
+
+        // Decision 1: bound to src/gateway.rs via FilePath
+        let source1 = Source {
+            uri: "jira://PROJ-1".to_string(),
+            source_type: "test".to_string(),
+            label: None,
+        };
+        let ev1 = vec![SourceEvidence::new(
+            "inline:jira://PROJ-1".to_string(),
+            0,
+            10,
+            "test".to_string(),
+            0.9,
+        )];
+        let mut cand1 = DecisionCandidate::new(
+            "API gateway rate limiting".to_string(),
+            "All public API endpoints must implement rate limiting".to_string(),
+            DecisionLevel::Architecture,
+            "jira://PROJ-1".to_string(),
+        );
+        cand1.evidence_refs = ev1.iter().map(|e| e.id).collect();
+        let cand1_id = cand1.id;
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::Ingest,
+                serde_json::to_value(&IngestPayload {
+                    source: source1,
+                    snapshot: None,
+                    evidence: ev1,
+                    candidate: cand1,
+                })
+                .unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let decision1_id = Uuid::new_v4();
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::AcceptCandidate,
+                serde_json::json!({
+                    "candidate_id": cand1_id.to_string(),
+                    "decision_id": decision1_id.to_string(),
+                }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        // Bind decision1 to src/gateway.rs
+        let binding1 = BindingEvidence::new(
+            cand1_id,
+            BindingType::FilePath,
+            "src/gateway.rs".to_string(),
+            BindingConfidence::High,
+        );
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::BindToCode,
+                serde_json::to_value(&BindToCodePayload {
+                    decision_id: decision1_id,
+                    binding: binding1,
+                    graph_snapshot_id: "gs-test-fixture".to_string(),
+                    validated_sha: "abc123".to_string(),
+                    evidence_state: GraphEvidenceState::Verified,
+                    content_hash: None,
+                    line_start: None,
+                    line_end: None,
+                })
+                .unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        // Decision 2: bound to auth_service::jwt_verify via Symbol
+        let source2 = Source {
+            uri: "github://pr-1".to_string(),
+            source_type: "test".to_string(),
+            label: None,
+        };
+        let ev2 = vec![SourceEvidence::new(
+            "inline:github://pr-1".to_string(),
+            0,
+            10,
+            "test".to_string(),
+            0.9,
+        )];
+        let mut cand2 = DecisionCandidate::new(
+            "Auth service architecture".to_string(),
+            "Authentication uses JWT with RS256 in auth_service module".to_string(),
+            DecisionLevel::Architecture,
+            "github://pr-1".to_string(),
+        );
+        cand2.evidence_refs = ev2.iter().map(|e| e.id).collect();
+        let cand2_id = cand2.id;
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::Ingest,
+                serde_json::to_value(&IngestPayload {
+                    source: source2,
+                    snapshot: None,
+                    evidence: ev2,
+                    candidate: cand2,
+                })
+                .unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let decision2_id = Uuid::new_v4();
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::AcceptCandidate,
+                serde_json::json!({
+                    "candidate_id": cand2_id.to_string(),
+                    "decision_id": decision2_id.to_string(),
+                }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        // Bind decision2 to auth_service::jwt_verify symbol
+        let binding2 = BindingEvidence::new(
+            cand2_id,
+            BindingType::Symbol,
+            "auth_service::jwt_verify".to_string(),
+            BindingConfidence::High,
+        );
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::BindToCode,
+                serde_json::to_value(&BindToCodePayload {
+                    decision_id: decision2_id,
+                    binding: binding2,
+                    graph_snapshot_id: "gs-test-fixture".to_string(),
+                    validated_sha: "abc123".to_string(),
+                    evidence_state: GraphEvidenceState::Verified,
+                    content_hash: None,
+                    line_start: None,
+                    line_end: None,
+                })
+                .unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        // Decision 3: no binding
+        let source3 = Source {
+            uri: "slack://msg-1".to_string(),
+            source_type: "test".to_string(),
+            label: None,
+        };
+        let ev3 = vec![SourceEvidence::new(
+            "inline:slack://msg-1".to_string(),
+            0,
+            10,
+            "test".to_string(),
+            0.9,
+        )];
+        let mut cand3 = DecisionCandidate::new(
+            "Database migration strategy".to_string(),
+            "Use incremental migration from SQLite to PostgreSQL".to_string(),
+            DecisionLevel::Architecture,
+            "slack://msg-1".to_string(),
+        );
+        cand3.evidence_refs = ev3.iter().map(|e| e.id).collect();
+        let cand3_id = cand3.id;
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::Ingest,
+                serde_json::to_value(&IngestPayload {
+                    source: source3,
+                    snapshot: None,
+                    evidence: ev3,
+                    candidate: cand3,
+                })
+                .unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let decision3_id = Uuid::new_v4();
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::AcceptCandidate,
+                serde_json::json!({
+                    "candidate_id": cand3_id.to_string(),
+                    "decision_id": decision3_id.to_string(),
+                }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        replay_from_adapter(&adapter).unwrap()
+    }
+
+    // ── Source-only preflight tests (backward compat) ─────────────────────
+
     #[test]
     fn preflight_returns_all_with_no_filter() {
         let state = seed_with_decisions();
@@ -300,7 +733,7 @@ mod tests {
         assert_eq!(resp.relevant_decisions.len(), 3);
         for d in &resp.relevant_decisions {
             assert_eq!(d.compliance_state, ComplianceState::Ungrounded);
-            assert_eq!(d.relevance, PreflightRelevance::FullLedger);
+            assert!(d.relevance_reasons.contains(&PreflightRelevance::FullLedger));
         }
     }
 
@@ -324,7 +757,7 @@ mod tests {
         );
         for d in &resp.relevant_decisions {
             assert_eq!(d.compliance_state, ComplianceState::Ungrounded);
-            assert_eq!(d.relevance, PreflightRelevance::SourceTextMatch);
+            assert!(d.relevance_reasons.contains(&PreflightRelevance::SourceTextMatch));
         }
     }
 
@@ -430,6 +863,365 @@ mod tests {
         assert!(
             !resp.relevant_decisions.is_empty(),
             "Diff context mentioning rate limiting should match"
+        );
+    }
+
+    // ── Response shape tests (ADR-0019) ──────────────────────────────────
+
+    #[test]
+    fn source_only_includes_readiness_and_unknown_scope() {
+        let state = seed_with_decisions();
+
+        let resp = query_preflight(
+            &state,
+            &PreflightQuery {
+                files: vec![],
+                symbols: vec![],
+                diff_context: None,
+                branch: None,
+            },
+        );
+
+        assert_eq!(resp.readiness.state, GraphReadiness::NotConfigured);
+        assert!(resp.readiness.snapshot_scope.is_empty());
+        assert!(
+            resp.readiness.unknown_scope.iter().any(|u| u.scope == "graph"),
+            "Source-only should report graph as unknown scope"
+        );
+        assert!(
+            resp.readiness
+                .unknown_scope
+                .iter()
+                .any(|u| u.scope == "team_active_prs"),
+            "Should always report team_active_prs as unknown scope"
+        );
+    }
+
+    #[test]
+    fn source_only_no_conflict_never_global() {
+        let state = seed_with_decisions();
+
+        let resp = query_preflight(
+            &state,
+            &PreflightQuery {
+                files: vec!["nonexistent.rs".to_string()],
+                symbols: vec![],
+                diff_context: None,
+                branch: None,
+            },
+        );
+
+        // Even with no matches, local no-conflict is not global consistency.
+        assert!(
+            resp.readiness
+                .unknown_scope
+                .iter()
+                .any(|u| u.scope == "team_active_prs"),
+            "Must disclose team scope limitation"
+        );
+    }
+
+    // ── Progressive (graph-aware) preflight tests ─────────────────────────
+
+    fn make_resolved_ctx() -> PreflightGraphContext {
+        use bicameral_api::evidence::{GraphSnapshot, IndexSource};
+        PreflightGraphContext {
+            resolution: SnapshotResolution::Resolved {
+                snapshot: GraphSnapshot {
+                    graph_snapshot_id: "gs-test-abc123".to_string(),
+                    repo_id: "repo-test".to_string(),
+                    commit_sha: "abc123def456".to_string(),
+                    index_version: "file-inspect-v1".to_string(),
+                    ref_name: Some("refs/heads/feature/preflight".to_string()),
+                    merge_base_sha: None,
+                    indexed_at: None,
+                    index_source: Some(IndexSource::LocalDaemon),
+                },
+            },
+        }
+    }
+
+    #[test]
+    fn graph_preflight_matches_binding_target_file() {
+        let state = seed_with_bindings();
+        let ctx = make_resolved_ctx();
+
+        let resp = query_preflight_progressive(
+            &state,
+            &PreflightQuery {
+                files: vec!["src/gateway.rs".to_string()],
+                symbols: vec![],
+                diff_context: None,
+                branch: None,
+            },
+            Some(&ctx),
+        );
+
+        let gateway_decision = resp
+            .relevant_decisions
+            .iter()
+            .find(|d| d.title == "API gateway rate limiting");
+        assert!(
+            gateway_decision.is_some(),
+            "Should match via binding target file"
+        );
+        let gd = gateway_decision.unwrap();
+        assert!(
+            gd.relevance_reasons.contains(&PreflightRelevance::BindingTargetMatch),
+            "Should report BindingTargetMatch relevance"
+        );
+    }
+
+    #[test]
+    fn graph_preflight_matches_binding_target_symbol() {
+        let state = seed_with_bindings();
+        let ctx = make_resolved_ctx();
+
+        let resp = query_preflight_progressive(
+            &state,
+            &PreflightQuery {
+                files: vec![],
+                symbols: vec!["auth_service::jwt_verify".to_string()],
+                diff_context: None,
+                branch: None,
+            },
+            Some(&ctx),
+        );
+
+        let auth_decision = resp
+            .relevant_decisions
+            .iter()
+            .find(|d| d.title == "Auth service architecture");
+        assert!(
+            auth_decision.is_some(),
+            "Should match via binding target symbol"
+        );
+        let ad = auth_decision.unwrap();
+        assert!(
+            ad.relevance_reasons.contains(&PreflightRelevance::BindingTargetMatch),
+            "Should report BindingTargetMatch relevance"
+        );
+    }
+
+    #[test]
+    fn graph_preflight_deduplicates_source_and_binding_match() {
+        let state = seed_with_bindings();
+        let ctx = make_resolved_ctx();
+
+        // "gateway" appears in both the decision body text ("rate limiting")
+        // AND the binding target ("src/gateway.rs"). The file query term
+        // "gateway" matches the decision text "API gateway rate limiting".
+        let resp = query_preflight_progressive(
+            &state,
+            &PreflightQuery {
+                files: vec!["src/gateway.rs".to_string()],
+                symbols: vec![],
+                diff_context: None,
+                branch: None,
+            },
+            Some(&ctx),
+        );
+
+        let gateway_decisions: Vec<_> = resp
+            .relevant_decisions
+            .iter()
+            .filter(|d| d.title == "API gateway rate limiting")
+            .collect();
+        assert_eq!(
+            gateway_decisions.len(),
+            1,
+            "Decision should appear exactly once even with multiple relevance signals"
+        );
+        let gd = gateway_decisions[0];
+        assert!(
+            gd.relevance_reasons.contains(&PreflightRelevance::SourceTextMatch),
+            "Should include SourceTextMatch"
+        );
+        assert!(
+            gd.relevance_reasons.contains(&PreflightRelevance::BindingTargetMatch),
+            "Should include BindingTargetMatch"
+        );
+    }
+
+    #[test]
+    fn graph_preflight_unbound_decision_stays_ungrounded() {
+        let state = seed_with_bindings();
+        let ctx = make_resolved_ctx();
+
+        // Query for all decisions (no filter).
+        let resp = query_preflight_progressive(
+            &state,
+            &PreflightQuery {
+                files: vec![],
+                symbols: vec![],
+                diff_context: None,
+                branch: None,
+            },
+            Some(&ctx),
+        );
+
+        let db_decision = resp
+            .relevant_decisions
+            .iter()
+            .find(|d| d.title == "Database migration strategy");
+        assert!(db_decision.is_some(), "Unbound decision should still appear");
+        let dd = db_decision.unwrap();
+        assert_eq!(
+            dd.compliance_state,
+            ComplianceState::Ungrounded,
+            "Unbound decision must report ungrounded compliance"
+        );
+    }
+
+    #[test]
+    fn graph_preflight_includes_snapshot_scope() {
+        let state = seed_with_decisions();
+        let ctx = make_resolved_ctx();
+
+        let resp = query_preflight_progressive(
+            &state,
+            &PreflightQuery {
+                files: vec![],
+                symbols: vec![],
+                diff_context: None,
+                branch: None,
+            },
+            Some(&ctx),
+        );
+
+        assert_eq!(resp.readiness.state, GraphReadiness::Ready);
+        assert_eq!(resp.readiness.snapshot_scope.len(), 1);
+        assert_eq!(resp.readiness.snapshot_scope[0].name, "HEAD");
+        assert_eq!(
+            resp.readiness.snapshot_scope[0].graph_snapshot_id.as_deref(),
+            Some("gs-test-abc123")
+        );
+    }
+
+    #[test]
+    fn graph_preflight_stale_resolution_degrades_to_not_ready() {
+        let state = seed_with_decisions();
+        let ctx = PreflightGraphContext {
+            resolution: SnapshotResolution::StaleIndex {
+                requested_ref: "HEAD".to_string(),
+                detail: "index version mismatch".to_string(),
+            },
+        };
+
+        let resp = query_preflight_progressive(
+            &state,
+            &PreflightQuery {
+                files: vec![],
+                symbols: vec![],
+                diff_context: None,
+                branch: None,
+            },
+            Some(&ctx),
+        );
+
+        assert_eq!(resp.readiness.state, GraphReadiness::Stale);
+        assert!(resp.readiness.snapshot_scope.is_empty());
+    }
+
+    #[test]
+    fn graph_preflight_no_conflict_warns_local_only() {
+        let state = seed_with_bindings();
+        let ctx = make_resolved_ctx();
+
+        let resp = query_preflight_progressive(
+            &state,
+            &PreflightQuery {
+                files: vec!["nonexistent.rs".to_string()],
+                symbols: vec![],
+                diff_context: None,
+                branch: None,
+            },
+            Some(&ctx),
+        );
+
+        assert!(
+            resp.readiness
+                .unknown_scope
+                .iter()
+                .any(|u| u.scope == "team_active_prs"),
+            "Graph preflight must still disclose team scope limitation"
+        );
+        assert!(
+            resp.warnings
+                .iter()
+                .any(|w| w.contains("limited to resolved local snapshots")),
+            "Should warn that no-conflict is local only"
+        );
+    }
+
+    // ── Deterministic ordering tests ──────────────────────────────────────
+
+    #[test]
+    fn preflight_ordering_is_deterministic() {
+        let state = seed_with_decisions();
+        let query = PreflightQuery {
+            files: vec![],
+            symbols: vec![],
+            diff_context: None,
+            branch: None,
+        };
+
+        let resp1 = query_preflight(&state, &query);
+        let resp2 = query_preflight(&state, &query);
+
+        let titles1: Vec<_> = resp1.relevant_decisions.iter().map(|d| &d.title).collect();
+        let titles2: Vec<_> = resp2.relevant_decisions.iter().map(|d| &d.title).collect();
+        assert_eq!(titles1, titles2, "Ordering must be deterministic across calls");
+
+        // Verify alphabetical.
+        for w in titles1.windows(2) {
+            assert!(w[0] <= w[1], "Decisions must be alphabetically ordered");
+        }
+    }
+
+    // ── Preflight does not mutate state ───────────────────────────────────
+
+    #[test]
+    fn preflight_does_not_mutate_state() {
+        let state = seed_with_bindings();
+        let ctx = make_resolved_ctx();
+
+        // Snapshot state before preflight.
+        let decisions_before: Vec<_> = state
+            .decisions
+            .values()
+            .map(|d| (d.id, d.signoff_state, d.compliance_state, d.review_state))
+            .collect();
+        let bindings_count_before: usize = state.bindings.values().map(|v| v.len()).sum();
+
+        // Run preflight.
+        let _resp = query_preflight_progressive(
+            &state,
+            &PreflightQuery {
+                files: vec!["src/gateway.rs".to_string()],
+                symbols: vec!["auth_service::jwt_verify".to_string()],
+                diff_context: Some("+ add rate limiting".to_string()),
+                branch: None,
+            },
+            Some(&ctx),
+        );
+
+        // Verify state unchanged.
+        let decisions_after: Vec<_> = state
+            .decisions
+            .values()
+            .map(|d| (d.id, d.signoff_state, d.compliance_state, d.review_state))
+            .collect();
+        let bindings_count_after: usize = state.bindings.values().map(|v| v.len()).sum();
+
+        assert_eq!(
+            decisions_before.len(),
+            decisions_after.len(),
+            "Decision count must not change"
+        );
+        assert_eq!(
+            bindings_count_before, bindings_count_after,
+            "Binding count must not change"
         );
     }
 }

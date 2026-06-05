@@ -1268,7 +1268,7 @@ struct PreflightDecisionEntry {
     signoff_state: bicameral_api::dashboard::SignoffState,
     compliance_state: bicameral_api::dashboard::ComplianceState,
     review_state: ReviewLifecycleState,
-    relevance: String,
+    relevance_reasons: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -1279,9 +1279,35 @@ struct PreflightCandidateEntry {
 }
 
 #[derive(Serialize)]
+struct PreflightSnapshotScopeEntry {
+    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    graph_snapshot_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    validated_sha: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ref_name: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PreflightUnknownScopeEntry {
+    scope: String,
+    state: String,
+    detail: String,
+}
+
+#[derive(Serialize)]
+struct PreflightReadinessBody {
+    state: String,
+    snapshot_scope: Vec<PreflightSnapshotScopeEntry>,
+    unknown_scope: Vec<PreflightUnknownScopeEntry>,
+}
+
+#[derive(Serialize)]
 struct PreflightResponseBody {
     relevant_decisions: Vec<PreflightDecisionEntry>,
     relevant_candidates: Vec<PreflightCandidateEntry>,
+    readiness: PreflightReadinessBody,
     warnings: Vec<String>,
 }
 
@@ -1304,31 +1330,105 @@ async fn query_preflight_handler(
 
     let query_terms = build_preflight_terms(&req);
 
-    let decisions = state.decisions.read().await;
-    let mut relevant_decisions: Vec<PreflightDecisionEntry> = decisions
-        .values()
-        .filter(|d| {
-            if !has_query_terms {
-                return true;
+    // Build binding target index from gateway state.
+    let bindings = state.bindings.read().await;
+    let binding_matched_decisions: std::collections::HashSet<Uuid> = if has_query_terms {
+        let file_set: std::collections::HashSet<String> =
+            req.files.iter().map(|f| f.to_lowercase()).collect();
+        let file_stems: std::collections::HashSet<String> = req
+            .files
+            .iter()
+            .filter_map(|f| {
+                std::path::Path::new(f)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_lowercase())
+            })
+            .collect();
+        let symbol_set: std::collections::HashSet<String> =
+            req.symbols.iter().map(|s| s.to_lowercase()).collect();
+        let symbol_stems: std::collections::HashSet<String> = req
+            .symbols
+            .iter()
+            .filter_map(|s| s.rsplit("::").next().map(|n| n.to_lowercase()))
+            .collect();
+
+        let mut matched = std::collections::HashSet::new();
+        for (decision_id, decision_bindings) in bindings.iter() {
+            for binding in decision_bindings {
+                let target_lower = binding.target.to_lowercase();
+                let is_match = match binding.binding_type {
+                    bicameral_api::evidence::BindingType::FilePath
+                    | bicameral_api::evidence::BindingType::CodeRegion => {
+                        file_set.contains(&target_lower)
+                            || file_stems.contains(&target_lower)
+                            || file_set.iter().any(|f| target_lower.contains(f.as_str()))
+                            || file_stems.iter().any(|f| target_lower.contains(f.as_str()))
+                    }
+                    bicameral_api::evidence::BindingType::Symbol => {
+                        symbol_set.contains(&target_lower)
+                            || symbol_stems.contains(&target_lower)
+                            || symbol_set.iter().any(|s| target_lower.contains(s.as_str()))
+                            || symbol_stems.iter().any(|s| target_lower.contains(s.as_str()))
+                    }
+                    _ => {
+                        file_set.contains(&target_lower) || symbol_set.contains(&target_lower)
+                    }
+                };
+                if is_match {
+                    matched.insert(*decision_id);
+                    break;
+                }
             }
+        }
+        matched
+    } else {
+        std::collections::HashSet::new()
+    };
+    drop(bindings);
+
+    let decisions = state.decisions.read().await;
+    let mut seen_ids: std::collections::HashSet<Uuid> = std::collections::HashSet::new();
+    let mut relevant_decisions: Vec<PreflightDecisionEntry> = Vec::new();
+
+    for d in decisions.values() {
+        let mut reasons: Vec<String> = Vec::new();
+
+        if !has_query_terms {
+            reasons.push("full_ledger".to_string());
+        } else {
             let text = format!("{} {}", d.title, d.body).to_lowercase();
-            query_terms.iter().any(|term| text.contains(term))
-        })
-        .map(|d| PreflightDecisionEntry {
+            if query_terms.iter().any(|term| text.contains(term)) {
+                reasons.push("source_text_match".to_string());
+            }
+            if binding_matched_decisions.contains(&d.id) {
+                reasons.push("binding_target_match".to_string());
+            }
+        }
+
+        if reasons.is_empty() {
+            continue;
+        }
+        if !seen_ids.insert(d.id) {
+            continue;
+        }
+
+        let compliance_state = if reasons.contains(&"binding_target_match".to_string()) {
+            d.compliance_state
+        } else {
+            bicameral_api::dashboard::ComplianceState::Ungrounded
+        };
+
+        relevant_decisions.push(PreflightDecisionEntry {
             decision_id: d.id,
             title: d.title.clone(),
             level: d.level,
             signoff_state: d.signoff_state,
-            compliance_state: bicameral_api::dashboard::ComplianceState::Ungrounded,
+            compliance_state,
             review_state: d.review_state,
-            relevance: if has_query_terms {
-                "source_text_match".to_string()
-            } else {
-                "full_ledger".to_string()
-            },
-        })
-        .collect();
-    relevant_decisions.sort_by(|a, b| a.title.cmp(&b.title));
+            relevance_reasons: reasons,
+        });
+    }
+    relevant_decisions.sort_by(|a, b| a.title.cmp(&b.title).then(a.decision_id.cmp(&b.decision_id)));
     drop(decisions);
 
     let candidates = state.candidates.read().await;
@@ -1361,9 +1461,32 @@ async fn query_preflight_handler(
         warnings.push("No decisions or candidates match the query terms.".to_string());
     }
 
+    // Always disclose local scope limitation per ADR-0019.
+    warnings.push(
+        "Local no-conflict result is limited to resolved local snapshots.".to_string(),
+    );
+
+    let readiness = PreflightReadinessBody {
+        state: "not_configured".to_string(),
+        snapshot_scope: vec![],
+        unknown_scope: vec![
+            PreflightUnknownScopeEntry {
+                scope: "graph".to_string(),
+                state: "not_configured".to_string(),
+                detail: "Graph data unavailable. Using source-only preflight.".to_string(),
+            },
+            PreflightUnknownScopeEntry {
+                scope: "team_active_prs".to_string(),
+                state: "hosted_required".to_string(),
+                detail: "Local preflight cannot see team-wide active PR branches.".to_string(),
+            },
+        ],
+    };
+
     Json(PreflightResponseBody {
         relevant_decisions,
         relevant_candidates,
+        readiness,
         warnings,
     })
 }

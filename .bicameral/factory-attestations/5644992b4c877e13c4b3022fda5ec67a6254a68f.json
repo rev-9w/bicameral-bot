@@ -58,7 +58,7 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Issue #116 bot-owned binding evidence RFQ research and cautious factory handoff. Deliverable is docs/plans/116-binding-evidence-rfq-handoff.md. No product code changed because issue #116 is HITL-blocked on payload confirmation and depends on issue #114 dispatch-boundary acceptance."
+    "notes": "Issue #116 bot-owned binding evidence RFQ research converted from plan handoff to ADR deliverable after reviewer feedback. Deliverable is docs/adr/0017-binding-toolrequest-evidence-contract.md. No product code changed because issue #116 remains HITL-blocked on validation-token shape and depends on issue #114 dispatch-boundary acceptance."
   },
   "attested_by": "OpenAI Codex",
   "timestamp": "2026-06-04T02:05:00Z",

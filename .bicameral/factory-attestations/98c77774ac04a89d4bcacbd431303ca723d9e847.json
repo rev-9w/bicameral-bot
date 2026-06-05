@@ -5,7 +5,6 @@
   "loaded_context": [
     "README.md",
     "CONTRIBUTING.md",
-    "CONTEXT.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
@@ -23,11 +22,6 @@
       "source": "agent-declared",
       "reason": "PAMA contribution and product PR process rules consulted for PR body format.",
       "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
-    },
-    "CONTEXT.md": {
-      "source": "agent-declared",
-      "reason": "Factory context loaded for domain vocabulary and authority boundaries.",
-      "sha256": "5a57c9945bb2440a96a661dbc7d4bd0d73406503df5cc289fba29cb704809da3"
     },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
@@ -68,11 +62,11 @@
   "end_of_session_capture": {
     "run": true,
     "factory_pr": null,
-    "notes": "Issue #139 multi-worktree MCP verification fixtures. GraphScopeCoverage added to evidence.rs. No new reusable factory artifact or correction discovered."
+    "notes": "Issue #140 progressive preflight over source, diff, and graph scope. BindingEvidence target matching is substring-based; HostedRequired maps to NotConfigured (not Failed). Gateway duplicates runtime binding-matching logic due to async/sync boundary."
   },
   "attested_by": "Devin",
-  "timestamp": "2026-06-05T11:20:00Z",
+  "timestamp": "2026-06-05T11:30:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780657940-multi-worktree-mcp-fixtures",
+  "target_branch": "devin/1780657803-progressive-preflight-140",
   "agent": "Devin"
 }

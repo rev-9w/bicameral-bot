@@ -263,7 +263,28 @@ async fn preflight_response_matches_v02_spec() {
         "Missing compliance_state"
     );
     assert!(d["review_state"].is_string(), "Missing review_state");
-    assert!(d["relevance"].is_string(), "Missing relevance");
+    assert!(
+        d["relevance_reasons"].is_array(),
+        "Missing relevance_reasons"
+    );
+
+    // ADR-0019: response must include readiness metadata.
+    assert!(
+        parsed["readiness"].is_object(),
+        "Missing readiness in response"
+    );
+    assert!(
+        parsed["readiness"]["state"].is_string(),
+        "Missing readiness.state"
+    );
+    assert!(
+        parsed["readiness"]["snapshot_scope"].is_array(),
+        "Missing readiness.snapshot_scope"
+    );
+    assert!(
+        parsed["readiness"]["unknown_scope"].is_array(),
+        "Missing readiness.unknown_scope"
+    );
 
     // Source-only preflight must report ungrounded (no graph available)
     assert_eq!(

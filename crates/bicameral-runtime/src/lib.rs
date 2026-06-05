@@ -38,7 +38,11 @@ pub use grounding::{FileInspector, GroundingError, SnapshotResolver};
 // Re-export snapshot resolution types from the API crate for convenience.
 pub use bicameral_api::evidence::{GraphReadiness, SnapshotResolution};
 pub use history::{query_history, HistoryQuery, HistoryResponse};
-pub use preflight::{query_preflight, PreflightQuery, PreflightResponse};
+pub use preflight::{
+    query_preflight, query_preflight_progressive, PreflightGraphContext, PreflightQuery,
+    PreflightReadiness, PreflightRelevance, PreflightResponse, SnapshotScopeEntry,
+    UnknownScopeEntry,
+};
 pub use replay::{replay_from_adapter, ReplayedState};
 pub use search::{query_search, SearchQuery, SearchResponse};
 pub use symbol_resolver::RustSymbolResolver;

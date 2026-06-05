@@ -12,6 +12,7 @@ pub mod compliance;
 pub mod daemon;
 pub mod event_store_adapters;
 pub mod governance;
+pub mod graph_readiness_view;
 pub mod grounding;
 pub mod history;
 pub mod preflight;
@@ -26,6 +27,10 @@ pub use compliance::{
 };
 pub use daemon::{DaemonConfig, DaemonExit};
 pub use governance::GovernanceEngine;
+pub use graph_readiness_view::{
+    build_readiness_view, compliance_for_readiness, is_non_verified_graph_state,
+    is_verified_evidence, lifecycle_gate, validate_signoff_not_from_graph_grounding,
+};
 pub use grounding::{FileInspector, GroundingError, SnapshotResolver};
 // Re-export snapshot resolution types from the API crate for convenience.
 pub use bicameral_api::evidence::{GraphReadiness, SnapshotResolution};

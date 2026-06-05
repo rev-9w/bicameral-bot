@@ -58,7 +58,7 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Issue #109 ingest guard research and factory handoff. Deliverable is docs/plans/109-ingest-guards-factory-handoff.md for Devin implementation planning. No product code changed; rust-workspace CI passed on PR #113."
+    "notes": "Issue #109 ingest guard research converted from plan handoff to ADR deliverable after reviewer feedback. Deliverable is docs/adr/0016-gateway-external-ingest-guardrails.md. No product code changed."
   },
   "attested_by": "OpenAI Codex",
   "timestamp": "2026-06-04T01:50:00Z",

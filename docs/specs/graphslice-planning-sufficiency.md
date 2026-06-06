@@ -4,8 +4,9 @@
 **Status:** proposed
 **Issue:** https://github.com/BicameralAI/bicameral-bot/issues/164
 **Related:** ADR-0010, ADR-0017, ADR-0019, ADR-0021;
-`../releases/alpha/desync-ux-hitl-readiness.md`; issues #134, #136, #138,
-#140, #141, #154, #163
+`../releases/alpha/desync-ux-hitl-readiness.md`;
+`preflight-search-readiness.md`; issues #134, #136, #137, #138, #140, #141,
+#154, #163
 
 ## Problem
 
@@ -431,7 +432,9 @@ The following issues should consume this RFQ:
 - #138: implement snapshot-scoped GraphStore binding verification using
   `binding` and `symbol_set` sufficiency predicates.
 - #140: implement progressive preflight over source, diff, and graph scope
-  using `diff` sufficiency and view-level unknown propagation.
+  using `diff` sufficiency and view-level unknown propagation. See
+  [Preflight Search Strategy And Readiness Semantics](preflight-search-readiness.md)
+  for the deterministic search order and readiness modes.
 - #141: define graph remediation and revalidation repair paths using the
   remediation sufficiency predicate as the auto-repair gate. See
   [Graph Remediation And Revalidation Repair Paths](graph-remediation-revalidation.md).

@@ -4,7 +4,8 @@
 **Status:** proposed; HITL-blocked on token-shape confirmation  
 **Level:** L1  
 **Issue:** https://github.com/BicameralAI/bicameral-bot/issues/116  
-**Related:** ADR-0002, ADR-0003, ADR-0007, ADR-0010, ADR-0012
+**Related:** ADR-0002, ADR-0003, ADR-0007, ADR-0010, ADR-0012;
+`../releases/alpha/desync-ux-hitl-readiness.md`
 
 ## Problem
 
@@ -145,6 +146,12 @@ Non-bound responses use explicit typed statuses:
 - `validation_token_unsupported`.
 
 Non-bound responses must not include materialized `BindingEvidence`.
+
+Alpha release UX for non-bound responses is defined in
+`../releases/alpha/desync-ux-hitl-readiness.md`. Non-bound responses may become
+review cards, readiness blocks, source-only context, or validation requests,
+but they remain non-authoritative until exact validation and governed
+materialization succeed.
 
 ## `binding.inspect` Request
 

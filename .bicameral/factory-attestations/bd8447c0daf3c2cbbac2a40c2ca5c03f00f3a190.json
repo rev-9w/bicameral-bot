@@ -111,12 +111,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Updated ADR-0015 and the Enforcement Memory Projection spec to prioritize EM-pilot desync scenarios that reduce context regurgitation and bridge toward agentic enforcement. No reusable factory procedure, correction, or new factory-domain entity was identified."
+    "notes": "Added alpha release documentation for desync UX and HITL readiness, and cross-linked affected ADRs/specs to distinguish durable ideal contracts from alpha presentation posture. No reusable factory procedure, correction, or new factory-domain entity was identified."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-06T05:10:01Z",
+  "timestamp": "2026-06-06T05:26:44Z",
   "target_repo": "BicameralAI/bicameral-bot",
   "target_branch": "main",
   "agent": "OpenAI Codex",
-  "session": "EM pilot desync prioritization docs update"
+  "session": "Alpha desync UX and HITL readiness docs update"
 }

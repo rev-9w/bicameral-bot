@@ -4,6 +4,7 @@
 **Status:** proposed  
 **Level:** L1  
 **Extends:** ADR-0006 Ledger View, ADR-0007 governance flow, ADR-0010 graph evidence contract
+**Related:** `../releases/alpha/desync-ux-hitl-readiness.md`
 
 ## Problem
 
@@ -203,6 +204,13 @@ should carry state, snapshot scope, reason, retryability, required actor, and
 allowed actions such as refresh status, retry index, fetch base ref, compute
 merge-base, rebuild graph snapshot, request hosted graph check, configure local
 graph, or proceed source-only.
+
+Alpha UX and HITL routing for those readiness and grounding gaps are defined in
+`../releases/alpha/desync-ux-hitl-readiness.md`. In alpha, unresolved graph
+gaps should be shown as `review_needed`, `readiness_blocked`, or `source_only`
+product states with explicit human actions. They must not be collapsed into
+`collision_pending`, and they must not be hidden behind a generic "no conflict"
+result.
 
 ## Consequences
 

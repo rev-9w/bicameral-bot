@@ -12,6 +12,8 @@ the architectural decision to use SurrealDB for this projection. The Authority
 Enforcement Viability Evaluation spec uses the projection to evaluate whether
 authority could be enforced, but the projection itself is not the viability
 framework and should not inherit evaluation-only concepts as product schema.
+The alpha presentation and HITL routing for incomplete desync coverage is
+defined in `../releases/alpha/desync-ux-hitl-readiness.md`.
 
 ## Scope
 
@@ -235,6 +237,16 @@ Later pilots can expand into continuity and compliance/security readiness by
 covering symbol rename/move lineage, supersession and inherited-binding review,
 semantic repair/revalidation, cross-team collision review, governed preflight,
 and hosted/team visibility.
+
+Alpha releases must still present non-prioritized scenarios instead of
+suppressing them. Route them through the release product states:
+
+| Product state | Use for |
+|---|---|
+| `verified` | Deterministic projection facts or accepted evidence that are valid for the inspected scope. |
+| `review_needed` | Ambiguous lineage, semantic repair, supersession inheritance, approximate grounding, or possible drift matches. |
+| `readiness_blocked` | Missing index, stale graph, unsupported language, failed resolver, dirty worktree, unresolved ref, or hosted/team-required scope. |
+| `source_only` | Useful Decision/source context without verified code grounding. |
 
 ## Query Classes
 

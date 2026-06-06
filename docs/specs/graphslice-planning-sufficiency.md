@@ -3,7 +3,8 @@
 **Date:** 2026-06-06
 **Status:** proposed
 **Issue:** https://github.com/BicameralAI/bicameral-bot/issues/164
-**Related:** ADR-0010, ADR-0017, ADR-0019, ADR-0021; issues #134, #136, #138,
+**Related:** ADR-0010, ADR-0017, ADR-0019, ADR-0021;
+`../releases/alpha/desync-ux-hitl-readiness.md`; issues #134, #136, #138,
 #140, #141, #154, #163
 
 ## Problem
@@ -56,6 +57,12 @@ No result may become `verified`, `not_found`, `no conflict`, `safe`, or
 grounded compliance unless the returned sufficiency proof covers the task's
 required scope. Partial evidence may improve recall and explain likely next
 steps, but it remains advisory.
+
+Alpha UX and HITL behavior for insufficient or unavailable proofs is defined in
+`../releases/alpha/desync-ux-hitl-readiness.md`. The alpha release may expose
+insufficient proof as `review_needed`, `readiness_blocked`, or `source_only`
+product state, but it must not weaken the sufficiency proof required for
+verified graph claims.
 
 ## Definitions
 

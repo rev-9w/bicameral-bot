@@ -5,6 +5,7 @@
 **Level:** L1
 **Issue:** https://github.com/BicameralAI/bicameral-bot/issues/136
 **Related:** ADR-0010, ADR-0017, ADR-0019;
+`../releases/alpha/desync-ux-hitl-readiness.md`;
 `../specs/graphslice-planning-sufficiency.md`; issues #137, #138, #140, #141,
 #164
 
@@ -56,6 +57,12 @@ The first accepted design uses a hybrid storage posture:
   revalidation work;
 - no local result may imply global/team completeness unless the relevant
   snapshots are actually locally resolvable and indexed.
+
+The durable target is this GraphStore evidence contract. Alpha UX and HITL
+behavior for incomplete local proof is defined in
+`../releases/alpha/desync-ux-hitl-readiness.md`: incomplete graph scope must
+surface as review, readiness, source-only, or hosted-required state rather than
+verified graph evidence.
 
 ## Cache Identity
 

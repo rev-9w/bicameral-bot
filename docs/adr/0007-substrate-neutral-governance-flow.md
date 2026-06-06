@@ -5,7 +5,8 @@
 **Date:** 2026-05-27
 **Status:** proposed
 **Level:** L1
-**Related:** ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006
+**Related:** ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006;
+`../specs/configurable-inline-governance-review.md`
 
 ## Problem
 
@@ -235,6 +236,11 @@ state.
 Commands are substrate-neutral. `accept_candidate` means the extracted candidate is valid enough to become a Decision Ledger record with `signoff.state = proposed`; it does not approve signoff. `reject_candidate` means the extracted claim is not a valid Decision and records review/audit history without creating a Decision by default. `approve_signoff` means the workspace policy permits the actor/action to move ownership signoff to `approved`. `reject_signoff` means an existing proposed Decision is explicitly rejected and remains inspectable in the Decision Ledger with `signoff.state = rejected`. `resolve_compliance` means grounding, binding, or drift evidence has been reviewed enough to resolve the compliance state. The event store adapter decides whether an accepted command becomes a git commit, Drive file write, queued local event awaiting durable sync, or another substrate-specific artifact. Canonical lifecycle changes must still replay from the selected event store substrate; dashboard-only annotations remain non-canonical.
 
 Adding new commands requires updating this ADR or a successor ADR. Mods may not mint private commands that bypass governance policy. A review surface may submit a batch of domain commands for one UX action, but replay must preserve each command as a separate lifecycle transition in `applied_commands`.
+Tool calls may surface inline or buffered governance questions as a Review
+Surface UX pattern, but the accepted command path remains unchanged. See
+`../specs/configurable-inline-governance-review.md` for policy modes such as
+inline ask, recommendation with confirmation, route-to-surface, forced human
+review, and narrow low-risk auto-resolution.
 
 ## Standard Governance Result
 

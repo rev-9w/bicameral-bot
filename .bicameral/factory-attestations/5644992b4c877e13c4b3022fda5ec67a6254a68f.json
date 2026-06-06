@@ -74,12 +74,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Added a configurable inline governance review RFQ for issue #153, defining tool-call review UX modes, policy inputs, auto-accept boundaries, explicit-review-required transitions, and BindingProposal-to-BindingEvidence maturation without adding new canonical vocabulary. No factory corrections or promotion artifacts were created."
+    "notes": "Added a dashboard removal and Shred policy RFQ for issue #118, distinguishing ordinary Ledger View demotion/supersession/untracking from destructive privacy/legal erasure, defining actor/capability requirements, disabled/refusal states, MCP retirement mapping, and implementation fixtures. No factory corrections or promotion artifacts were created."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-06T17:02:33Z",
+  "timestamp": "2026-06-06T17:16:53Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/153-inline-governance-review",
+  "target_branch": "docs/118-dashboard-removal-shred-policy",
   "agent": "OpenAI Codex",
-  "session": "RFQ formalization for issue #153 configurable inline governance review for tool calls"
+  "session": "RFQ formalization for issue #118 dashboard removal UX and Shred policy"
 }

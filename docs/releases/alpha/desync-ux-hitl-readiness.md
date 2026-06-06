@@ -6,6 +6,8 @@
 ADR-0017, ADR-0019, ADR-0021
 **Related specs:** `docs/specs/enforcement-memory-projection.md`,
 `docs/specs/graphslice-planning-sufficiency.md`
+**Product-line context:** `bicameral-factory/product-lines/cognitive-debt-reduction/`
+introduced in BicameralAI/bicameral-factory#38
 
 ## Purpose
 
@@ -22,6 +24,24 @@ The alpha guarantee is:
 ```text
 verified scope + honest unknowns + reviewable repair paths
 ```
+
+## Product-Line Boundary
+
+This product repo owns the alpha runtime and UX constraints: which states the
+bot may show, what agents may do with non-verified evidence, and which claims
+must remain blocked until graph or governance evidence exists.
+
+The commercial sequencing lives in the factory product-line context:
+
+```text
+bicameral-factory/product-lines/cognitive-debt-reduction/
+```
+
+That context defines the cognitive-debt reduction promise, OSS versus premium
+boundary, alpha pilot offer, Decision Routing Policy, and value ladder. Product
+implementation work should consult that factory product-line context when a
+task involves release sequencing, buyer-facing prioritization, OSS/premium
+boundaries, or hosted-service rationale.
 
 ## Durable Ideal Versus Alpha Posture
 

@@ -75,6 +75,13 @@ pub struct BindingEvidence {
     /// Snapshot identity at which the binding was validated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub graph_snapshot_id: Option<String>,
+    /// Commit SHA at which the binding was validated.
+    ///
+    /// Together with `graph_snapshot_id`, this forms the durable immutable
+    /// identity anchor for binding evidence per ADR-0017. Branch names are
+    /// provenance only — `validated_sha` is the canonical durable key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validated_sha: Option<String>,
 }
 
 impl BindingEvidence {
@@ -94,6 +101,7 @@ impl BindingEvidence {
             bound_at: Utc::now(),
             metadata: serde_json::Value::Null,
             graph_snapshot_id: None,
+            validated_sha: None,
         }
     }
 }
@@ -153,6 +161,7 @@ impl BindingProposal {
         );
         binding.explanation = self.explanation;
         binding.graph_snapshot_id = Some(self.graph_snapshot_id);
+        binding.validated_sha = Some(self.validated_sha);
         binding
     }
 }
@@ -289,6 +298,21 @@ pub enum GraphEvidenceState {
     ApproximateCandidate,
 }
 
+/// Coverage scope for a graph readiness view.
+///
+/// Indicates whether the graph snapshot covers all files in the worktree
+/// (full branch coverage) or only a subset (e.g. only Rust files when
+/// other languages are present). Consumers must not treat `Partial`
+/// scope as full branch coverage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphScopeCoverage {
+    /// Full branch/worktree coverage — all files are indexed.
+    Full,
+    /// Only a subset of files or languages are indexed.
+    Partial,
+}
+
 /// View-layer graph readiness summary for dashboard and surfaces.
 ///
 /// Surfaces graph readiness honestly without being part of the Decision
@@ -305,6 +329,12 @@ pub struct GraphReadinessView {
     pub graph_snapshot_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    /// Scope coverage for the graph snapshot. `None` when coverage has
+    /// not been evaluated. `Some(Partial)` when only a subset of files
+    /// or languages are indexed — this must not be treated as full
+    /// branch coverage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope_coverage: Option<GraphScopeCoverage>,
 }
 
 impl GraphReadinessView {
@@ -323,6 +353,7 @@ impl GraphReadinessView {
             readiness,
             graph_snapshot_id,
             detail,
+            scope_coverage: None,
         }
     }
 
@@ -332,7 +363,14 @@ impl GraphReadinessView {
             readiness,
             graph_snapshot_id: None,
             detail,
+            scope_coverage: None,
         }
+    }
+
+    /// Set the scope coverage for this readiness view.
+    pub fn with_scope_coverage(mut self, coverage: GraphScopeCoverage) -> Self {
+        self.scope_coverage = Some(coverage);
+        self
     }
 }
 

@@ -217,6 +217,18 @@ pub struct BindingCreateParams {
     pub commit_sha: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ref_name: Option<String>,
+    /// Expected graph snapshot identity. When provided, the daemon rejects
+    /// the request with `snapshot_mismatch` if its resolved snapshot differs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graph_snapshot_id: Option<String>,
+    /// Optional validation token for future handoff (ADR-0017).
+    ///
+    /// In the first implementation slice, tokens are represented in the
+    /// protocol but always return `validation_token_unsupported`. No
+    /// implementation may accept an unsigned or unprotected token as proof
+    /// of verified evidence.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub validation_token: Option<String>,
 }
 
 /// A single binding specification within a create/inspect request.
@@ -235,6 +247,12 @@ pub struct BindingInspectParams {
     pub decision_or_candidate_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commit_sha: Option<String>,
+    /// Optional ref for currentness check during inspection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ref_name: Option<String>,
+    /// Expected graph snapshot identity for currentness check.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graph_snapshot_id: Option<String>,
 }
 
 /// Payload for review commands that target a single entity.

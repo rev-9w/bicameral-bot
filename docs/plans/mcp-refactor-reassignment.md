@@ -3,7 +3,7 @@
 **Date:** 2026-06-03  
 **Status:** draft reassignment plan before RFQ creation  
 **Target repos:** `bicameral-bot`, `bicameral-mcp`  
-**Contract source:** `bicameral-bot` `dev` commit `6fe40b9` and ADR-0002 / ADR-0007 / ADR-0010 / ADR-0015  
+**Contract source:** `bicameral-bot` `dev` commit `6fe40b9` and ADR-0002 / ADR-0007 / ADR-0010 / ADR-0023  
 **MCP pre-refactor pointer:** `bicameral-mcp` commit `0827444c80d45fe3474f68002166e1fc35708eda`  
 
 ## Purpose
@@ -240,4 +240,4 @@ This is not the RFQ set. It is the reassignment map used to create RFQs.
 - Each RFQ should explicitly say whether it is `move`, `replace`, or `retire`.
 - RFQs should name both `bicameral-bot` and `bicameral-mcp` acceptance effects when relevant.
 - RFQs involving source adapters should decide whether implementation belongs in bot or `bicameral-integrations`.
-- RFQs involving hosted/team behavior should not conflict with ADR-0015: hosted advisory artifacts remain cloud-owned when applicable.
+- RFQs involving hosted/team behavior should not conflict with ADR-0023: hosted advisory artifacts remain cloud-owned when applicable.

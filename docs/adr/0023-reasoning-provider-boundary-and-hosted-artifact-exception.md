@@ -1,4 +1,4 @@
-# ADR-0015: Reasoning Provider Boundary and Hosted Artifact Exception
+# ADR-0023: Reasoning Provider Boundary and Hosted Artifact Exception
 
 **Date:** 2026-06-03  
 **Status:** proposed  

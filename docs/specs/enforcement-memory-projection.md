@@ -88,6 +88,13 @@ SurrealDB materializes accepted facts into enforcement-memory relationships.
 SurrealDB may make authority queryable against work context. It must not decide
 what authority exists.
 
+Accepted `BindingEvidence` is provider-agnostic. A local Rust resolver, future
+CodeGenome-style provider, hosted graph service, or other accepted graph
+provider may contribute code facts, identity evidence, confidence, and
+provenance. The projection stores and queries the accepted binding facts and
+their graph identity; it must not treat a provider's internal graph identity as
+canonical authority outside the accepted evidence payload.
+
 SurrealDB rows and edges are operational memory. If deleting and replaying the
 projection would change canonical authority, the data was stored in the wrong
 layer.

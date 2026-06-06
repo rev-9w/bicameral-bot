@@ -44,6 +44,9 @@ Outbound write-back, notification, sync, or annotation is a separate future `Egr
 - `bicameral.dashboard` — open the local review UI.
 
 MCP may keep helper caches for speed, but it is not canonical authority. MCP v0.2 direct tool input/output contracts are not preserved as a compatibility requirement. The MCP refactor may break v0.2 clients if the new `ToolRequest` contract requires different command names, authority context, or payload shapes.
+Configurable inline review behavior for MCP and other tool calls is specified
+in `../specs/configurable-inline-governance-review.md`; it remains a Review
+Surface / `ToolRequest` UX pattern rather than a separate authority model.
 
 ## CLI / TUI
 

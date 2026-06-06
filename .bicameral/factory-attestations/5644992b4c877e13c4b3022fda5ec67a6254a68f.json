@@ -74,12 +74,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Added a repo-tracked preflight search/readiness RFQ for issue #137, specializing ADR-0019 and GraphSlice sufficiency into a deterministic pipeline, progressive readiness modes, top-level versus per-result evidence boundaries, local no-conflict wording, and implementation fixtures for Devin handoff. No factory corrections or promotion artifacts were created."
+    "notes": "Added a configurable inline governance review RFQ for issue #153, defining tool-call review UX modes, policy inputs, auto-accept boundaries, explicit-review-required transitions, and BindingProposal-to-BindingEvidence maturation without adding new canonical vocabulary. No factory corrections or promotion artifacts were created."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-06T16:58:39Z",
+  "timestamp": "2026-06-06T17:02:33Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/137-preflight-search-readiness",
+  "target_branch": "docs/153-inline-governance-review",
   "agent": "OpenAI Codex",
-  "session": "RFQ formalization for issue #137 preflight search strategy and readiness semantics"
+  "session": "RFQ formalization for issue #153 configurable inline governance review for tool calls"
 }

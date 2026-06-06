@@ -1,0 +1,12 @@
+{
+  "_comment": "Valid ToolRequest daemon dispatch: search.query over decisions/candidates. Deterministic on empty state (empty results).",
+  "_expected_case": "accepted",
+  "request_id": "22222222-2222-4222-8222-222222222222",
+  "command": { "name": "search.query", "params": { "query": "healthz", "scope": "all" } },
+  "authority": {
+    "actor_id": "agent-007",
+    "auth_method": "mcp_session",
+    "policy_scope": ["state:read"]
+  },
+  "issued_at": "2026-06-06T11:01:00Z"
+}

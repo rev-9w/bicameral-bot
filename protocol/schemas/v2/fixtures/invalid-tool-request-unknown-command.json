@@ -1,0 +1,8 @@
+{
+  "_comment": "INVALID: legacy MCP name 'ratify' is not canonical bot protocol authority. It may only be an edge alias mapped to review.approve_signoff; the daemon must reject it as an unknown command.",
+  "_expected_case": "unknown_command",
+  "request_id": "77777777-7777-4777-8777-777777777777",
+  "command": { "name": "ratify", "params": { "target_id": "88888888-8888-4888-8888-888888888888" } },
+  "authority": { "actor_id": "user-reviewer-01", "auth_method": "cli" },
+  "issued_at": "2026-06-06T11:04:00Z"
+}

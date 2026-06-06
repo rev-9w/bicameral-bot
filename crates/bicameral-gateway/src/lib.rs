@@ -12,6 +12,7 @@ pub mod routes;
 pub mod sensitive_patterns;
 pub mod state;
 pub mod static_assets;
+pub mod tool_dispatch;
 
 pub use state::AppState;
 
@@ -89,6 +90,7 @@ fn build_router(state: AppState, dashboard_dir: Option<&std::path::Path>) -> Rou
         .merge(routes::query_routes())
         .merge(routes::bind_routes())
         .merge(routes::compliance_routes())
+        .merge(tool_dispatch::tool_routes())
         .with_state(state);
 
     if let Some(dir) = dashboard_dir {

@@ -1,0 +1,11 @@
+{
+  "_comment": "INVALID: command params carry a daemon-owned canonical field (signoff_state). The daemon must REJECT, not silently drop it (#93 forbidden-field precedent).",
+  "_expected_case": "malformed",
+  "request_id": "33333333-3333-4333-8333-333333333333",
+  "command": {
+    "name": "review.accept_candidate",
+    "params": { "target_id": "44444444-4444-4444-8444-444444444444", "signoff_state": "approved" }
+  },
+  "authority": { "actor_id": "user-reviewer-01", "auth_method": "cli" },
+  "issued_at": "2026-06-06T11:02:00Z"
+}

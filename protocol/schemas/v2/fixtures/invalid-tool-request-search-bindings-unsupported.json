@@ -1,0 +1,8 @@
+{
+  "_comment": "INVALID (typed-unsupported): search scope 'bindings' is not served until binding materialization lands (#116). The daemon returns a typed unsupported_capability rather than silently honoring an unsupported scope.",
+  "_expected_case": "unsupported_capability",
+  "request_id": "99999999-9999-4999-8999-999999999999",
+  "command": { "name": "search.query", "params": { "query": "x", "scope": "bindings" } },
+  "authority": { "actor_id": "agent-007", "auth_method": "mcp_session" },
+  "issued_at": "2026-06-06T11:05:00Z"
+}

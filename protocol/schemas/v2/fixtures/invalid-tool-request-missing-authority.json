@@ -1,0 +1,8 @@
+{
+  "_comment": "INVALID: actor_id is the spoofable reserved placeholder 'dashboard'. Canonical mutations require an authenticated, non-placeholder actor; the daemon must not derive actor identity from a hardcoded/client string.",
+  "_expected_case": "missing_authority",
+  "request_id": "55555555-5555-4555-8555-555555555555",
+  "command": { "name": "review.accept_candidate", "params": { "target_id": "66666666-6666-4666-8666-666666666666" } },
+  "authority": { "actor_id": "dashboard", "auth_method": "dashboard" },
+  "issued_at": "2026-06-06T11:03:00Z"
+}

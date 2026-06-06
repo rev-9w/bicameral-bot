@@ -9,6 +9,7 @@
 
 pub mod candidate;
 pub mod dashboard;
+pub mod dispatch;
 pub mod event_store;
 pub mod evidence;
 pub mod governance;
@@ -19,6 +20,10 @@ pub mod tool_request;
 pub use candidate::{
     CandidateState, Decision, DecisionCandidate, DecisionLevel, ExtractionConfidence,
     ReviewLifecycleState,
+};
+pub use dispatch::{
+    authenticate, command_scope, dispatch_response, granted_capabilities, required_capability,
+    Capability, CommandScope, DispatchCase, TransitionCheck,
 };
 pub use event_store::{
     BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventStoreError, IngestPayload,

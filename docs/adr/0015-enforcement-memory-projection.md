@@ -5,7 +5,8 @@
 **Level:** L1  
 **Related:** ADR-0001, ADR-0007, ADR-0010,
 [Enforcement Memory Projection Spec](../specs/enforcement-memory-projection.md),
-[Authority Enforcement Viability Evaluation](../specs/authority-enforcement-viability-evaluation.md)
+[Authority Enforcement Viability Evaluation](../specs/authority-enforcement-viability-evaluation.md),
+`../releases/alpha/desync-ux-hitl-readiness.md`
 
 ## Decision
 
@@ -50,6 +51,25 @@ recomputation result. Semantic grounding questions, such as whether a Decision
 applies to fuzzy product context or whether changed code still satisfies the
 Decision, must preserve uncertainty honestly and be assessed through the
 authority-enforcement viability method.
+
+For early EM pilots, the projection should prioritize the scenarios that reduce
+context regurgitation and surface stale decision memory before broad
+organization-wide enforcement is attempted. The first useful slices are:
+existing implementation match suggestions for newly accepted Decisions;
+decision-code drift after grounded code changes; multiple Decisions touching the
+same implementation surface; exact validation gates for approximate retrieval or
+LLM-suggested grounding; and ungrounded Decision candidate discovery after the
+index gains new symbols. These are not the only required desync scenarios, but
+they are the highest-leverage pilot path because they connect directly to EM
+pain: repeated "what did we decide?" routing, agents acting on plausible but
+wrong context, and ADRs that no longer match implementation reality.
+
+The ideal projection eventually covers every desync scenario with exact
+deterministic facts where possible and governed semantic repair where
+necessary. The alpha projection may instead expose incomplete coverage as
+review queues, readiness blocks, source-only relationships, and explicit agent
+constraints, as defined in
+`../releases/alpha/desync-ux-hitl-readiness.md`.
 
 Initial materialization may be expensive as long as deterministic facts are
 accurate and semantic uncertainty is explicit. Performance optimizations,

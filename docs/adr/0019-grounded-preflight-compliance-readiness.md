@@ -4,7 +4,8 @@
 **Status:** proposed  
 **Level:** L1  
 **Issue:** https://github.com/BicameralAI/bicameral-bot/issues/117  
-**Related:** ADR-0002, ADR-0003, ADR-0007, ADR-0010, ADR-0011, ADR-0017
+**Related:** ADR-0002, ADR-0003, ADR-0007, ADR-0010, ADR-0011, ADR-0017;
+`../releases/alpha/desync-ux-hitl-readiness.md`
 
 ## Problem
 
@@ -51,6 +52,12 @@ local pass. Broader active-PR, cross-branch, team-wide stale-branch,
 cross-repo, and Conflict Oracle behavior belongs to hosted/team graph services
 unless the relevant snapshot is explicitly available locally.
 
+The durable target is grounded, scoped preflight. Alpha release presentation
+and HITL routing for incomplete graph coverage are defined in
+`../releases/alpha/desync-ux-hitl-readiness.md`: alpha preflight may provide
+useful Decision context while still surfacing unknown, stale, unsupported,
+approximate, source-only, and hosted-required states as readiness boundaries.
+
 ## Readiness Contract
 
 The response must include a top-level readiness model for the requested
@@ -92,6 +99,11 @@ Preflight distinguishes source-only relevance from grounded evidence:
 Compliance readiness is advisory/query output unless a later governed command
 materializes an event. Preflight must not mutate signoff, review, compliance,
 or binding state.
+
+In alpha, non-verified preflight output must also constrain agent behavior. A
+source-only, approximate, stale, unsupported, or not-indexed result may guide
+planning, inspection, or reviewer requests, but it must not authorize the agent
+to claim no conflict, create `BindingEvidence`, or resolve compliance.
 
 Known-evidence collision semantics from ADR-0011 apply:
 

@@ -12,6 +12,8 @@ the architectural decision to use SurrealDB for this projection. The Authority
 Enforcement Viability Evaluation spec uses the projection to evaluate whether
 authority could be enforced, but the projection itself is not the viability
 framework and should not inherit evaluation-only concepts as product schema.
+The alpha presentation and HITL routing for incomplete desync coverage is
+defined in `../releases/alpha/desync-ux-hitl-readiness.md`.
 
 ## Scope
 
@@ -199,6 +201,52 @@ current projected range while preserving the accepted `BindingEvidence` that
 records the original reviewed target. If only raw lines exist and the symbol
 cannot be resolved, the projection must mark the relationship as weak or
 review-needed rather than silently treating the shifted range as authoritative.
+
+## EM Pilot Prioritization
+
+All twelve desync scenarios remain minimum viable coverage for enforcement
+memory, but early EM pilots should not try to demonstrate all of them at once.
+The first pilot path should prioritize scenarios that reduce context
+regurgitation and make stale or ungrounded decision memory visible without
+claiming full GraphStore coverage.
+
+| Priority | Desync scenario | EM pain | Pilot feature |
+|---:|---|---|---|
+| 1 | New Decision is accepted while matching code already exists, but no binding is created. | EMs repeatedly answer where the team already solved the same problem. | Existing implementation match suggestions. |
+| 2 | Code changes after a Decision was grounded. | ADRs and accepted Decisions become stale after engineers or agents ship code. | Decision-code drift dashboard. |
+| 3 | Multiple Decisions bind to the same code target. | Architecture surfaces become overloaded, contested, or governed by unclear overlapping Decisions. | Decision overlap map. |
+| 4 | Approximate retrieval suggests the wrong grounding. | AI agents can act on plausible but wrong decision/code context. | Exact validation gate for AI-suggested grounding. |
+| 5 | Code index gains new symbols that could ground previously ungrounded Decisions. | Old ADR or Decision debt remains invisible until someone manually reconnects it. | Ungrounded Decision candidate discovery. |
+
+These five pilot scenarios map to the first two product value arcs:
+
+```text
+context regurgitation -> agentic enforcement
+```
+
+They let Bicameral show value while preserving honest uncertainty:
+
+- source-only and approximate matches stay non-authoritative until validated;
+- missing graph coverage returns `unknown_not_indexed` or readiness state, not
+  a clean result;
+- agent-facing output may recommend review, but it must not materialize
+  `BindingEvidence` or compliance facts without verified evidence and accepted
+  governance flow.
+
+Later pilots can expand into continuity and compliance/security readiness by
+covering symbol rename/move lineage, supersession and inherited-binding review,
+semantic repair/revalidation, cross-team collision review, governed preflight,
+and hosted/team visibility.
+
+Alpha releases must still present non-prioritized scenarios instead of
+suppressing them. Route them through the release product states:
+
+| Product state | Use for |
+|---|---|
+| `verified` | Deterministic projection facts or accepted evidence that are valid for the inspected scope. |
+| `review_needed` | Ambiguous lineage, semantic repair, supersession inheritance, approximate grounding, or possible drift matches. |
+| `readiness_blocked` | Missing index, stale graph, unsupported language, failed resolver, dirty worktree, unresolved ref, or hosted/team-required scope. |
+| `source_only` | Useful Decision/source context without verified code grounding. |
 
 ## Query Classes
 

@@ -111,12 +111,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Added alpha release documentation for desync UX and HITL readiness, and cross-linked affected ADRs/specs to distinguish durable ideal contracts from alpha presentation posture. No reusable factory procedure, correction, or new factory-domain entity was identified."
+    "notes": "Linked alpha release documentation to the cognitive-debt reduction product-line context proposed in BicameralAI/bicameral-factory#38, while keeping runtime/API/UX constraints in the product repo. No reusable factory procedure, correction, or new factory-domain entity was identified."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-06T05:26:44Z",
+  "timestamp": "2026-06-06T06:07:49Z",
   "target_repo": "BicameralAI/bicameral-bot",
   "target_branch": "main",
   "agent": "OpenAI Codex",
-  "session": "Alpha desync UX and HITL readiness docs update"
+  "session": "Link alpha desync UX docs to cognitive-debt product line"
 }

@@ -175,6 +175,15 @@ Codegraph reduces uncertainty by proving code facts at a `GraphSnapshot`.
 SurrealDB relates those facts to accepted Decisions and `BindingEvidence`.
 Neither layer may accept authority by itself.
 
+Codegraph code facts are **provider-agnostic** (ADR-0022). Whether a
+`GraphSnapshot`, `SymbolOccurrence`, or `GraphEvidenceState` is produced by the
+built-in Rust resolver, an external graph substrate, or a hosted service, the
+projection relates only what was accepted: the reviewed evidence and snapshot
+identity recorded in `BindingEvidence`. The projection does not store, trust, or
+expose provider-native confidence as authority; provider confidence stays an
+approximate-candidate signal upstream of acceptance and never enters the
+projection as a verified fact.
+
 Indicator: `✓` direct help, `~` partial help, `-` mostly orthogonal.
 
 | # | Desync scenario | Class | CG | Codegraph relationship |

@@ -433,7 +433,8 @@ The following issues should consume this RFQ:
 - #140: implement progressive preflight over source, diff, and graph scope
   using `diff` sufficiency and view-level unknown propagation.
 - #141: define graph remediation and revalidation repair paths using the
-  remediation sufficiency predicate as the auto-repair gate.
+  remediation sufficiency predicate as the auto-repair gate. See
+  [Graph Remediation And Revalidation Repair Paths](graph-remediation-revalidation.md).
 - #134: align `search.query` with governed evidence retrieval using `query`
   sufficiency and no silent empty binding results.
 - #154: evaluate CodeIdentity using deterministic sufficiency as the boundary

@@ -5,7 +5,8 @@
 **Level:** L1  
 **Issue:** https://github.com/BicameralAI/bicameral-bot/issues/117  
 **Related:** ADR-0002, ADR-0003, ADR-0007, ADR-0010, ADR-0011, ADR-0017;
-`../releases/alpha/desync-ux-hitl-readiness.md`
+`../releases/alpha/desync-ux-hitl-readiness.md`;
+`../specs/preflight-search-readiness.md`
 
 ## Problem
 
@@ -57,6 +58,9 @@ and HITL routing for incomplete graph coverage are defined in
 `../releases/alpha/desync-ux-hitl-readiness.md`: alpha preflight may provide
 useful Decision context while still surfacing unknown, stale, unsupported,
 approximate, source-only, and hosted-required states as readiness boundaries.
+The deterministic search order, progressive readiness modes, and local
+no-conflict wording for implementation are defined in
+`../specs/preflight-search-readiness.md`.
 
 ## Readiness Contract
 

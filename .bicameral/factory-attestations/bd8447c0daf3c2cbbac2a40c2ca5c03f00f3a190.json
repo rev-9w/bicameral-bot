@@ -107,16 +107,16 @@
     "checked": true,
     "resolution": "none",
     "unresolved_items": [],
-    "notes": "The product repo local factory context points at a removed /private/tmp factory checkout. The available sibling checkout at /Users/jinhongkuan/github/bicameral-factory was used instead and is at the factory commit recorded in this attestation. Existing unrelated dirty files in the primary product checkout were left untouched by using a clean temporary worktree."
+    "notes": "The product repo local factory context points at a removed /private/tmp factory checkout. The available sibling checkout at /Users/jinhongkuan/github/bicameral-factory was used instead and is at the factory commit recorded in this attestation. Existing unrelated untracked product-repo files were left untouched."
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Resolved PR #99 dev-to-main integration conflicts. Later updated product CONTEXT.md for #152 domain vocabulary: BindingProposal, Binding Revalidation, RevalidationOutcome, CodeTargetIdentity, and sharpened BindingLineage. Follow-up RFQs #153 and #154 capture deeper configurable-review and codegraph-substrate questions. No reusable factory procedure or correction was identified."
+    "notes": "Updated ADR-0015 and the Enforcement Memory Projection spec to prioritize EM-pilot desync scenarios that reduce context regurgitation and bridge toward agentic enforcement. No reusable factory procedure, correction, or new factory-domain entity was identified."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-04T00:00:00Z",
+  "timestamp": "2026-06-06T05:10:01Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "dev",
+  "target_branch": "main",
   "agent": "OpenAI Codex",
-  "session": "PR #99 dev-to-main integration merge conflict resolution plus #152 domain vocabulary update"
+  "session": "EM pilot desync prioritization docs update"
 }

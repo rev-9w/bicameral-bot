@@ -4,7 +4,9 @@
 **Status:** proposed
 **Level:** L1
 **Issue:** https://github.com/BicameralAI/bicameral-bot/issues/136
-**Related:** ADR-0010, ADR-0017, ADR-0019; issues #137, #138, #140, #141
+**Related:** ADR-0010, ADR-0017, ADR-0019;
+`../specs/graphslice-planning-sufficiency.md`; issues #137, #138, #140, #141,
+#164
 
 ## Problem
 
@@ -160,6 +162,7 @@ Required identity:
 
 Allowed `scope_kind` values:
 
+- `binding`;
 - `diff`;
 - `file_set`;
 - `symbol_set`;
@@ -171,6 +174,7 @@ Mapping to slice completeness:
 
 | `scope_kind` | Required completeness |
 |---|---|
+| `binding` | `symbol_scoped` |
 | `diff` | `diff_scoped` |
 | `file_set` | `file_scoped` |
 | `symbol_set` | `symbol_scoped` |
@@ -355,6 +359,9 @@ Remediation and revalidation:
 This ADR is the design deliverable for issue #136. It does not implement
 GraphStore. Implementation issues should consume it as follows:
 
+- #164 / [GraphSlice Planning And Sufficiency Semantics](../specs/graphslice-planning-sufficiency.md)
+  defines how task intent becomes required graph scope and when a scoped slice
+  is sufficient to support verified, absent, remediation, or readiness claims;
 - #138 implements snapshot-scoped GraphStore binding verification;
 - #140 implements progressive preflight over source, diff, and graph scope;
 - #141 defines remediation and repair behavior;

@@ -5,7 +5,7 @@
   "loaded_context": [
     "README.md",
     "CONTRIBUTING.md",
-    "docs/best-practices.md",
+    "INSTRUCTIONS.md",
     "skills/pre-pr-factory-attestation.md",
     "blueprints/factory-attestation.md",
     "playbooks/devin-bicameral-factory-run.md",
@@ -17,22 +17,22 @@
   "context_evidence": {
     "README.md": {
       "source": "agent-declared",
-      "reason": "Baseline factory repository context for product PR provenance.",
+      "reason": "Baseline factory repository context required for product PR provenance.",
       "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
     },
     "CONTRIBUTING.md": {
       "source": "agent-declared",
-      "reason": "Baseline contribution and demotion-loop context for product PR provenance.",
+      "reason": "Baseline contribution and demotion-loop context required for product PR provenance.",
       "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
     },
-    "docs/best-practices.md": {
+    "INSTRUCTIONS.md": {
       "source": "human-declared",
-      "reason": "User explicitly asked to follow the factory best-practices workflow for RFQ/design work.",
-      "sha256": "90173e76a1b22476c44e00b67058c6bb4fb5a51172e92cf8bd977e5583079cfb"
+      "reason": "AGENTS.md required factory instructions to be read before Bicameral product work.",
+      "sha256": "e5a24a29587ec8b1c480257c85cbd8769474036808e060b2f81e3adf85ab37df"
     },
     "skills/pre-pr-factory-attestation.md": {
       "source": "agent-declared",
-      "reason": "Procedure used to create and validate this product PR attestation.",
+      "reason": "Procedure used before opening this product PR.",
       "sha256": "26fdabb64f0e228d3cfe25a0f4b6d1b75006cee6c5e96f31bb659003cdd43522"
     },
     "blueprints/factory-attestation.md": {
@@ -68,18 +68,18 @@
   },
   "local_setup_divergence": {
     "checked": true,
-    "resolution": "none",
+    "resolution": "not_applicable",
     "unresolved_items": [],
-    "notes": "Used a sibling bicameral-factory checkout. No local factory divergence was required for this docs-only RFQ design PR."
+    "notes": ".bicameral/factory-context.local.json points to /Users/silongtan/github/bicameral-factory, which was not present in this environment. The sibling checkout /Users/silongtan/Desktop/Bicameral/bicameral-factory was present and used at the attested commit."
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Added ADR-0021 for issue #136, defining the GraphStore snapshot/slice lifecycle, cache identity, invalidation, and BindingAnchor retention contract. No product code changed and no new factory artifact was proposed."
+    "notes": "Added a GraphSlice planning and sufficiency RFQ for issue #164 and cross-linked it from ADR-0021. No factory corrections or promotion artifacts were created."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-05T18:09:12Z",
+  "timestamp": "2026-06-06T03:22:20Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/136-graphstore-snapshot-slice-lifecycle",
+  "target_branch": "docs/164-graphslice-planning-sufficiency",
   "agent": "OpenAI Codex",
-  "session": "RFQ/design ADR for issue #136 GraphStore snapshot and slice lifecycle"
+  "session": "RFQ/design spec for issue #164 GraphSlice planning and sufficiency semantics"
 }

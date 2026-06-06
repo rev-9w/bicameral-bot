@@ -74,12 +74,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Added a graph provider abstraction and CodeTargetIdentity RFQ for issue #154, incorporating Kevin's review outcome and preserving the ADR-0010 authority boundary. No factory corrections or promotion artifacts were created."
+    "notes": "Added a repo-tracked preflight search/readiness RFQ for issue #137, specializing ADR-0019 and GraphSlice sufficiency into a deterministic pipeline, progressive readiness modes, top-level versus per-result evidence boundaries, local no-conflict wording, and implementation fixtures for Devin handoff. No factory corrections or promotion artifacts were created."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-06T16:51:46Z",
+  "timestamp": "2026-06-06T16:58:39Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/154-codegenome-provider-abstraction",
+  "target_branch": "docs/137-preflight-search-readiness",
   "agent": "OpenAI Codex",
-  "session": "RFQ/design spec for issue #154 graph provider abstraction and CodeTargetIdentity"
+  "session": "RFQ formalization for issue #137 preflight search strategy and readiness semantics"
 }

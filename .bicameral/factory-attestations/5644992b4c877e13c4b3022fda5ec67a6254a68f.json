@@ -74,12 +74,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Added a graph remediation and revalidation repair-path RFQ for issue #141 and cross-linked it from ADR-0021 and the GraphSlice sufficiency spec. No factory corrections or promotion artifacts were created."
+    "notes": "Added a repo-tracked code-grounding governance guideline for issue #163, incorporating Jin review outcome and source anchors across ToolRequest, GraphStore, GraphSlice sufficiency, and graph remediation. No factory corrections or promotion artifacts were created."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-06T03:56:07Z",
+  "timestamp": "2026-06-06T06:10:22Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/141-graph-remediation-revalidation",
+  "target_branch": "docs/163-code-grounding-governance-guideline",
   "agent": "OpenAI Codex",
-  "session": "RFQ/design spec for issue #141 graph remediation and revalidation repair paths"
+  "session": "Guideline formalization for issue #163 code-grounding governance and Jin review path"
 }

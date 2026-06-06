@@ -74,12 +74,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Added a repo-tracked code-grounding governance guideline for issue #163, incorporating Jin review outcome and source anchors across ToolRequest, GraphStore, GraphSlice sufficiency, and graph remediation. No factory corrections or promotion artifacts were created."
+    "notes": "Added a graph provider abstraction and CodeTargetIdentity RFQ for issue #154, incorporating Kevin's review outcome and preserving the ADR-0010 authority boundary. No factory corrections or promotion artifacts were created."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-06T06:10:22Z",
+  "timestamp": "2026-06-06T16:51:46Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/163-code-grounding-governance-guideline",
+  "target_branch": "docs/154-codegenome-provider-abstraction",
   "agent": "OpenAI Codex",
-  "session": "Guideline formalization for issue #163 code-grounding governance and Jin review path"
+  "session": "RFQ/design spec for issue #154 graph provider abstraction and CodeTargetIdentity"
 }

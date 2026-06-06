@@ -190,6 +190,12 @@ Future CodeIdentity work should evaluate UX implications before deciding
 whether Bicameral stays with narrow deterministic graph evidence or designs a
 broader substrate combining deterministic and probabilistic providers.
 
+The accepted direction from #154 is a graph provider abstraction: CodeGenome-
+style capability is directionally useful as an optional provider behind
+ADR-0010, while Rust `SymbolResolver` remains the first exact-validation slice
+and conformance baseline. Provider-specific identities are evidence inside
+`CodeTargetIdentity`, not canonical product identity by themselves.
+
 ## Jin Review Outcome
 
 Jin reviewed the core boundary questions for this guideline.
@@ -254,10 +260,12 @@ implementation. Best-fit review points:
 - [Graph Remediation And Revalidation Repair Paths](specs/graph-remediation-revalidation.md)
   defines remediation classes, operations, revalidation outcomes, response
   shape, and graph/governance boundaries.
+- [Graph Provider Abstraction And CodeTargetIdentity](specs/graph-provider-abstraction.md)
+  defines the CodeGenome-style provider direction, provider contract, and
+  `CodeTargetIdentity` sharpening from #154.
 
 ## Follow-Up Work
 
-- #154: evaluate CodeGenome-style codegraph substrate for code target identity.
 - #134: align `search.query` with the governed evidence model.
 - #120, bicameral-mcp#552, and bicameral-mcp#554: complete MCP thin-client
   cutover and conformance.

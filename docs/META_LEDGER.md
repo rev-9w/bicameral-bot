@@ -86,6 +86,33 @@ routes.rs:1169), step 8 PENDING (MCP tool surface unexposed → open #53, agent-
 six symbol-grounding follow-ups; v0.3 connectors + SurrealDB are greenfield (no `bicameral-integrations`
 crate, no SurrealDB dependency). Logged SG-0002. Next: `/qor-plan` (recommend P0 #52 + D1 resolution).
 
+### Entry #5: RESEARCH BRIEF
+
+**Timestamp**: 2026-06-06T00:00:00-04:00
+**Phase**: RESEARCH
+**Author**: Analyst
+**Risk Grade**: L1
+
+**Content Hash**:
+SHA256(research-brief-readme-upcycle-2026-06-06.md) = eb8788e096ca07c00ac99c03312c67b59e38fc3bfa1f56814f70f327260ce9b5
+
+**Previous Hash**: e4d3ee240f7bf274232ff3fdd7917921ab6f28c688f601ed8f84960b3aae2587
+
+**Chain Hash**:
+SHA256(content_hash + previous_hash) = 278eb5a372b1d8c83c50b8b1d29fe2f6abf96c4e50a34ee437e37074d0046abd
+
+**Decision**: Benchmarked the `bicameral-bot` README family against the `bicameral-integrations`
+gold standard (root + runtime/connectors/adapter/mods READMEs fetched live). Four DRIFT findings:
+(F1) root README is pre-implementation in tone — declares the repo "architecture-first" and lists
+shipped capability (daemon, gateway, ToolRequest dispatch, local grounding, event-store adapters,
+dashboard) as "planned"; (F2) Repository Layout lists 4 of ~16 real top-level entries; (F3)
+`runtime/README.md` documents a ZeroClaw *import plan* though the runtime ships as
+`crates/bicameral-runtime` (154 tests); (F4) all four READMEs lack gold-standard scaffolding
+(badges, status table, ADR-cited Design Principles, Testing/CI/Documentation/Governance sections).
+`protocol/README.md` and `protocol/schemas/README.md` are accurate (minor dupes only). Canonical
+branch is `dev` (genesis READMEs are themselves stale). Logged SG-0003. Next: `/qor-document`
+(rewrite the 4 READMEs on a branch off `dev`; never link absent CONTRIBUTING/SECURITY/CHANGELOG).
+
 ---
 *Chain integrity: VALID*
-*Next required action: /qor-plan (recommended target: #52 ComplianceEvaluator + D1 materialization decision)*
+*Next required action: /qor-document (upcycle the 4 README documents on a branch off dev → PR to dev)*

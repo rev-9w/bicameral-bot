@@ -6,7 +6,8 @@
 **Issue:** https://github.com/BicameralAI/bicameral-bot/issues/136
 **Related:** ADR-0010, ADR-0017, ADR-0019;
 `../releases/alpha/desync-ux-hitl-readiness.md`;
-`../specs/graphslice-planning-sufficiency.md`; issues #137, #138, #140, #141,
+`../specs/graphslice-planning-sufficiency.md`,
+`../specs/graph-remediation-revalidation.md`; issues #137, #138, #140, #141,
 #164
 
 ## Problem
@@ -371,7 +372,8 @@ GraphStore. Implementation issues should consume it as follows:
   is sufficient to support verified, absent, remediation, or readiness claims;
 - #138 implements snapshot-scoped GraphStore binding verification;
 - #140 implements progressive preflight over source, diff, and graph scope;
-- #141 defines remediation and repair behavior;
+- #141 / [Graph Remediation And Revalidation Repair Paths](../specs/graph-remediation-revalidation.md)
+  defines remediation and repair behavior;
 - #137 defines preflight search/readiness semantics where it overlaps graph
   slicing.
 

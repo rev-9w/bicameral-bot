@@ -74,12 +74,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Added a GraphSlice planning and sufficiency RFQ for issue #164 and cross-linked it from ADR-0021. No factory corrections or promotion artifacts were created."
+    "notes": "Added a graph remediation and revalidation repair-path RFQ for issue #141 and cross-linked it from ADR-0021 and the GraphSlice sufficiency spec. No factory corrections or promotion artifacts were created."
   },
   "attested_by": "OpenAI Codex",
-  "timestamp": "2026-06-06T03:22:20Z",
+  "timestamp": "2026-06-06T03:56:07Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/164-graphslice-planning-sufficiency",
+  "target_branch": "docs/141-graph-remediation-revalidation",
   "agent": "OpenAI Codex",
-  "session": "RFQ/design spec for issue #164 GraphSlice planning and sufficiency semantics"
+  "session": "RFQ/design spec for issue #141 graph remediation and revalidation repair paths"
 }

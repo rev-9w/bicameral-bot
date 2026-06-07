@@ -9,6 +9,15 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `Decision`
 : Binding constraint on implementation.
 
+`Product`
+: Governance scope for Decisions, source evidence, review, and member participation.
+
+`Product Owner`
+: Accountable reviewer for a Product's Decision meaning and signoff.
+
+`Workspace Member`
+: Participant who may contribute evidence, request review, or perform allowed member actions for a Product.
+
 `DecisionCandidate`
 : Extracted claim awaiting governed promotion into the Decision Ledger.
 
@@ -86,6 +95,12 @@ Bicameral captures implementation-constraining decisions from product, code, and
 ## Relationships
 
 `DecisionCandidate` cites `SourceEvidence` [0..*].
+
+`Product` has `Product Owner` [1].
+
+`Product` has `Workspace Member` [0..*].
+
+`Decision` belongs to `Product` [1].
 
 `DecisionCandidate` may reference `ReasoningArtifact` [0..*].
 
@@ -172,6 +187,8 @@ Bicameral captures implementation-constraining decisions from product, code, and
 ## Terminology Notes
 
 - `Decision` is not a suggestion, opinion, note, or general product knowledge.
+- `Product Owner` is the default alpha reviewer for product-scoped Decision meaning; it is not a per-candidate reviewer assignment field.
+- `Workspace Member` is not a domain-specific role such as compliance owner, payments owner, or security owner.
 - `DecisionCandidate` is non-canonical until governance policy accepts a review command and the selected event store substrate materializes the event.
 - `BindingProposal` is not accepted `BindingEvidence`; it becomes governance evidence only after daemon governance accepts the transition and the selected event store substrate materializes the accepted event.
 - Use `Binding Revalidation` for the domain concept; `RevalidateBindingPayload` is an implementation payload name.

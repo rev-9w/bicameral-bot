@@ -39,11 +39,7 @@ pub struct EvidenceReference {
 }
 
 impl EvidenceReference {
-    pub fn new(
-        snapshot_id: String,
-        source_kind: SourceKind,
-        excerpt: String,
-    ) -> Self {
+    pub fn new(snapshot_id: String, source_kind: SourceKind, excerpt: String) -> Self {
         Self {
             id: Uuid::new_v4(),
             snapshot_id,

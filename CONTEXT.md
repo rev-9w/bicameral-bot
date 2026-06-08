@@ -1,28 +1,31 @@
 # Bicameral
 
-Bicameral captures implementation-constraining decisions from product, code, and collaboration evidence, then routes them through review into a durable event authority.
+Bicameral captures reviewable claims and context from product, code, and collaboration evidence, then routes them through review into a durable event authority.
 
 ## Domain Model
 
 ### Entities
 
 `Decision`
-: Binding constraint on implementation.
+: Reviewed claim or decision that has been promoted into the Decision Ledger.
 
 `DecisionCandidate`
 : Extracted claim awaiting governed promotion into the Decision Ledger.
 
 `Source`
-: Mutable external object linkage identified by URI.
+: Mutable observed surface identified by URI or stable key, such as a tracker issue, transcript, MCP session, command run, pull request, file, diff, or code snapshot.
 
 `SourceSnapshot`
 : Immutable captured view of a Source, identified by content address.
 
 `SourceEvidence`
-: Pointer into one SourceSnapshot.
+: Current concrete evidence pointer into one SourceSnapshot. It is a source-backed form of EvidenceReference.
+
+`EvidenceReference`
+: Citeable reference into a SourceSnapshot. It may point at text spans, transcript segments, tool calls, command output, file ranges, diff hunks, or code snapshot regions.
 
 `BindingEvidence`
-: Reviewable evidence relating a Decision to a code path, symbol, diff, dependency, workflow, or deploy surface.
+: Future-extension verified relationship between a Decision and a code-shaped evidence target at a specific GraphSnapshot.
 
 `BindingProposal`
 : Runtime or codegraph prevalidation output that carries verified graph facts for a requested binding before governance acceptance.
@@ -80,6 +83,9 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `Refresh extraction`
 : User-facing action that requests a new hosted ReasoningArtifact for the same extraction task despite an existing memoized artifact.
 
+`Source Refresh`
+: Recapture or re-index a Source so Bicameral can compare a newer SourceSnapshot or source-specific readiness state against previously cited evidence.
+
 `ReasoningArtifact replacement`
 : Team-visible hosted transition that marks a refreshed ReasoningArtifact as current and supersedes the prior hosted artifact for that extraction task.
 
@@ -90,6 +96,10 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `DecisionCandidate` may reference `ReasoningArtifact` [0..*].
 
 `Decision` cites `SourceEvidence` [1..*].
+
+`DecisionCandidate` cites `EvidenceReference` [0..*].
+
+`Decision` cites `EvidenceReference` [0..*].
 
 `BindingProposal` may become `BindingEvidence` [0..1].
 
@@ -113,6 +123,10 @@ Bicameral captures implementation-constraining decisions from product, code, and
 
 `ReasoningArtifact replacement` supersedes `ReasoningArtifact` [1].
 
+`Source Refresh` targets `Source` [1].
+
+`Source Refresh` may create `SourceSnapshot` [0..1].
+
 ## Supporting Terms
 
 `Decision Ledger`
@@ -131,7 +145,7 @@ Bicameral captures implementation-constraining decisions from product, code, and
 : Ownership lifecycle on a Decision, separate from candidate acceptance and code compliance.
 
 `Status / compliance state`
-: Code-compliance state for a Decision, computed or reviewed from grounding and drift evidence.
+: Future-extension code-compliance state for a Decision, computed or reviewed from grounding and drift evidence.
 
 `GraphEvidenceState`
 : Evidence state of a graph or symbol claim, such as verified, not found, unknown_not_indexed, unknown_stale, ambiguous, unsupported, or approximate candidate. Only verified graph claims can become BindingEvidence or support blocking governance results.
@@ -146,7 +160,7 @@ Bicameral captures implementation-constraining decisions from product, code, and
 : Architectural assessment of whether an Enforcement Path is unknown, detectable, reachable, actionable, enforced, degraded, or broken.
 
 `Enforcement Memory Projection`
-: Rebuildable SurrealDB projection that connects accepted Decisions, source evidence, bindings, code/work context, signoff, compliance checks, and operational observations so Bicameral can query whether authority is reflected in implementation.
+: Future-extension rebuildable SurrealDB projection that connects accepted Decisions, source evidence, bindings, code/work context, signoff, compliance checks, and operational observations so Bicameral can query whether authority is reflected in implementation.
 
 `Operational receipt`
 : Rebuildable daemon-side record that an enforcement-related check, search, preflight, or local surface happened, useful for debugging, architecture evaluation, and local audit, but not itself an accepted governance fact.
@@ -171,8 +185,13 @@ Bicameral captures implementation-constraining decisions from product, code, and
 
 ## Terminology Notes
 
-- `Decision` is not a suggestion, opinion, note, or general product knowledge.
+- `Decision` is not a suggestion, opinion, note, or general product knowledge; in V1 it is also not by itself a code-compliance or feature-readiness verdict.
+- `Source` covers both code and non-code observed surfaces; source kinds share governance semantics but may have different capture, refresh, indexing, and grounding implementations.
+- `EvidenceReference` is not proof that the cited source satisfies the claim; it records exactly what source region, tool call, output, file range, or diff hunk the claim cited.
+- `SourceEvidence` is retained for the existing source-backed evidence object; use `EvidenceReference` for the broader abstraction across text, agent sessions, commands, diffs, and code regions.
+- `Source Refresh` has source-kind-specific implementations. Code source refresh uses GraphStore, GraphSnapshot, GraphSlice, BindingAnchor, and Binding Revalidation machinery; non-code source refresh may use polling, webhooks, API reads, or manual recapture.
 - `DecisionCandidate` is non-canonical until governance policy accepts a review command and the selected event store substrate materializes the event.
+- `BindingEvidence` is not compliance, reflection, readiness, or enforcement; it only records a verified relationship between a Decision and a code-shaped target at one GraphSnapshot.
 - `BindingProposal` is not accepted `BindingEvidence`; it becomes governance evidence only after daemon governance accepts the transition and the selected event store substrate materializes the accepted event.
 - Use `Binding Revalidation` for the domain concept; `RevalidateBindingPayload` is an implementation payload name.
 - `ReasoningArtifact` is not canonical Decision Ledger authority, model truth, ReviewEvent authority, or a substitute for governance policy.

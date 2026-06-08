@@ -9,6 +9,9 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 `Decision`
 : Reviewed claim or decision that has been promoted into the Decision Ledger.
 
+`Tracked Decision`
+: Promoted Decision whose cited evidence remains within Bicameral's governance freshness scope. In V1, candidate promotion makes a Decision tracked by default; signoff is a separate ownership lifecycle.
+
 `Product`
 : Governance scope for Decisions, source evidence, review, and member participation.
 
@@ -108,6 +111,8 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 
 `Decision` belongs to `Product` [1].
 
+`Tracked Decision` is a `Decision` [1].
+
 `DecisionCandidate` may reference `ReasoningArtifact` [0..*].
 
 `Decision` cites `SourceEvidence` [1..*].
@@ -157,7 +162,7 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 : Substrate-specific materialization boundary for accepted governance events.
 
 `Signoff`
-: Ownership lifecycle on a Decision, separate from candidate acceptance and code compliance.
+: Ownership lifecycle on a Decision, separate from candidate acceptance and code compliance. Future enforcement may require signoff as one input, but signoff alone is not enforcement.
 
 `Status / compliance state`
 : Future-extension code-compliance state for a Decision, computed or reviewed from grounding and drift evidence.
@@ -204,9 +209,10 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 - `Product Owner` is the default alpha reviewer for product-scoped Decision meaning; it is not a per-candidate reviewer assignment field.
 - `Workspace Member` is not a domain-specific role such as compliance owner, payments owner, or security owner.
 - `Source` covers both code and non-code observed surfaces; source kinds share governance semantics but may have different capture, refresh, indexing, and grounding implementations.
+- `Tracked Decision` is the V1 maintenance boundary: Bicameral keeps promoted shared memory reviewable, not every raw source, rejected candidate, or unpromoted context excerpt ever observed.
 - `EvidenceReference` is not proof that the cited source satisfies the claim; it records exactly what source region, tool call, output, file range, or diff hunk the claim cited.
 - `SourceEvidence` is retained for the existing source-backed evidence object; use `EvidenceReference` for the broader abstraction across text, agent sessions, commands, diffs, and code regions.
-- `Source Refresh` has source-kind-specific implementations. Code source refresh uses GraphStore, GraphSnapshot, GraphSlice, BindingAnchor, and Binding Revalidation machinery; non-code source refresh may use polling, webhooks, API reads, or manual recapture.
+- `Source Refresh` has source-kind-specific implementations. Code source refresh uses GraphStore, GraphSnapshot, GraphSlice, BindingAnchor, and Binding Revalidation machinery; non-code source refresh may use polling, webhooks, API reads, or manual recapture. Automatic refresh is scoped to tracked Decisions unless workspace policy adds another explicit refresh class.
 - `DecisionCandidate` is non-canonical until governance policy accepts a review command and the selected event store substrate materializes the event.
 - `BindingEvidence` is not compliance, reflection, readiness, or enforcement; it only records a verified relationship between a Decision and a code-shaped target at one GraphSnapshot.
 - `BindingProposal` is not accepted `BindingEvidence`; it becomes governance evidence only after daemon governance accepts the transition and the selected event store substrate materializes the accepted event.

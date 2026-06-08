@@ -18,6 +18,20 @@ review explicitly records that narrower verdict. Verified binding, compliance,
 desynchronization handling, and the SurrealDB Enforcement Memory Projection are
 future extensions tracked by #185.
 
+Candidate promotion also defines V1's maintenance boundary. A promoted
+Decision is tracked by default, even while `signoff.state = proposed`:
+Bicameral should keep its cited evidence reviewable by checking freshness and
+enabling source refresh when the cited Source changes or becomes stale. Signoff
+approval remains a separate ownership lifecycle and does not mean code
+correctness or compliance. Raw sources, rejected candidates, and unpromoted
+context remain advisory context and do not create an automatic refresh
+obligation unless a workspace policy or explicit user action opts them into
+tracking.
+
+Future enforcement workflows may consult signoff as a prerequisite or policy
+input, but V1 signoff itself remains ownership approval of Decision meaning. It
+does not create blocking behavior, compliance state, or implementation truth.
+
 The event-store boundary remains composable. `EventStoreAdapter` continues to
 be the substrate-neutral append/replay/materialization contract for accepted
 governance events. Git, Drive/basic-store, memory, and future adapters may
@@ -46,10 +60,20 @@ store remains the authority path. Later enforcement work can strengthen
 selected references into verified bindings and compliance verdicts without
 rewriting V1 artifacts.
 
+Scoping automatic refresh to tracked Decisions keeps V1 from becoming a
+general-purpose crawler or self-maintaining external knowledge base. Bicameral
+maintains the evidence behind shared team memory; everything else can remain
+stale until a human or integration asks for a new capture.
+
 ## Consequences
 
 Product language should describe V1 as signoff and context, not automatic
 source-of-truth maintenance or enforcement.
+
+MCP, dashboard, and connector behavior should prefer tracked Decisions over raw
+context when injecting or displaying team memory. They may surface unpromoted
+context as advisory, but stale warnings, refresh queues, and automatic
+recapture should be driven by tracked Decisions by default.
 
 Docs and code should keep extension points for enforcement memory, graph
 grounding, binding revalidation, and compliance, but those paths must not be

@@ -42,6 +42,19 @@ SKIP_SUFFIXES = {
     ".lock",
 }
 
+# Files that legitimately contain secret-shaped strings and must not be flagged.
+# Kept as an explicit, auditable allowlist (not a broad directory skip) so a real
+# secret committed elsewhere is still caught.
+ALLOWLIST_FILES = {
+    # Test fixtures that deliberately embed invalid/sample secrets to exercise the
+    # gateway sensitive-data HARD reject gate (filenames are prefixed "invalid-").
+    "protocol/schemas/v2/fixtures/invalid-external-ingest-sensitive-data.json",
+    "protocol/schemas/v2/fixtures/invalid-external-ingest-private-key.json",
+    # The sensitive-pattern detector's own source + unit tests, which necessarily
+    # contain example credentials (AWS docs example key, sample PAT, PEM markers).
+    "crates/bicameral-gateway/src/sensitive_patterns.rs",
+}
+
 PLACEHOLDERS = {
     "changeme",
     "change-me",
@@ -69,7 +82,10 @@ PATTERNS = [
 
 
 def is_skipped(path: Path) -> bool:
-    parts = set(path.relative_to(ROOT).parts)
+    relative = path.relative_to(ROOT)
+    if relative.as_posix() in ALLOWLIST_FILES:
+        return True
+    parts = set(relative.parts)
     return bool(parts & SKIP_DIRS) or path.suffix.lower() in SKIP_SUFFIXES
 
 

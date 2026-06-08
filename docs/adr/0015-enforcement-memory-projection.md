@@ -4,16 +4,21 @@
 **Status:** proposed  
 **Level:** L1  
 **Related:** ADR-0001, ADR-0007, ADR-0010,
+[ADR-0022](./0022-v1-decision-signoff-and-reviewable-context.md),
 [Enforcement Memory Projection Spec](../specs/enforcement-memory-projection.md),
 [Authority Enforcement Viability Evaluation](../specs/authority-enforcement-viability-evaluation.md),
 `../releases/alpha/desync-ux-hitl-readiness.md`
 
+> V1 scope note: ADR-0022 narrows the first product delivery slice to decision
+> signoff plus reviewable context. This ADR remains the future extension path
+> for enforcement memory; it no longer defines the V1 delivery center.
+
 ## Decision
 
-Use SurrealDB as Bicameral's **Enforcement Memory Projection**: a rebuildable
-operational read model that bridges accepted governance events, source
-evidence, binding evidence, graph facts, signoff, compliance, and daemon-side
-observations.
+Use SurrealDB as Bicameral's future **Enforcement Memory Projection**: a
+rebuildable operational read model that bridges accepted governance events,
+source evidence, binding evidence, graph facts, signoff, compliance, and
+daemon-side observations.
 
 SurrealDB is not an authority substrate. The event store remains the durable
 source of accepted governance events; SurrealDB is rebuilt from those events
@@ -35,8 +40,9 @@ those questions without becoming canonical authority.
 
 ## Consequences
 
-SurrealDB is not optional in the sense of product value: it is the rebuildable
-bridge that makes accepted authority queryable against code and work context.
+SurrealDB is not optional for the future enforcement-memory product value: it
+is the rebuildable bridge that makes accepted authority queryable against code
+and work context.
 Without the projection, or with only narrow desynchronization coverage, the
 system may still preserve ledger authority but is functionally unusable as
 enforcement memory because it cannot keep Decisions, bindings, code state, and

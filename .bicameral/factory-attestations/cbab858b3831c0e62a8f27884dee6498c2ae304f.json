@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "cbab858b3831c0e62a8f27884dee6498c2ae304f",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "INSTRUCTIONS.md",
+    "knowledge/product-validation-roadmap.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Baseline factory guidance for the session.",
+      "sha256": "5b4809bd40b01f50deec953536d91815697e66666abce46be88ce583198beb72"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "PAMA contribution and demotion-loop rules.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "INSTRUCTIONS.md": {
+      "source": "agent-declared",
+      "reason": "Factory setup, product-session, and attestation guidance.",
+      "sha256": "a2e0bb43573469852db96b14c63c0c74def83eb7a57bf16cdd8e50eb116cc1f4"
+    },
+    "knowledge/product-validation-roadmap.md": {
+      "source": "agent-declared",
+      "reason": "Roadmap lane and issue type/status reconciliation.",
+      "sha256": "2d74794b43f93fb13cdd5ef02818b7ce32f92a561025a56f5f61210648df8187"
+    }
+  },
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "not_applicable",
+    "notes": ".bicameral/factory-context.local.json referenced /private/tmp/bicameral-factory-github-issues-pm at b531b737c579a3c6abd5cc8bf94c56c2e52b0212, but that checkout no longer existed. The session used the stable local checkout at /Users/jinhongkuan/github/bicameral-factory commit cbab858b3831c0e62a8f27884dee6498c2ae304f for attestation schema and roadmap context."
+  },
+  "roadmap_reconciliation": {
+    "checked": true,
+    "issue_number": 65,
+    "issue_type": "validated",
+    "project_status": "In Progress",
+    "pr_links_checked": true,
+    "pr_body_links_issue": true,
+    "pr_links": [
+      "https://github.com/BicameralAI/bicameral-bot/pull/186"
+    ],
+    "post_work_comment_url": "https://github.com/BicameralAI/bicameral-factory/issues/65#issuecomment-4650667743",
+    "notes": "Work aligns with the Tool-Agnostic roadmap lane because it updates shared product/domain language and preserves substrate-neutral EventStoreAdapter architecture while implementing bicameral-bot issue #183."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "factory_pr": null,
+    "notes": "Created bicameral-bot follow-up issue #185 for the engineering refactor required by ADR-0022. User explicitly requested the personal grill-with-docs skill before ADR edits; no reusable factory artifact was discovered."
+  },
+  "attested_by": "codex",
+  "timestamp": "2026-06-08T15:30:49Z",
+  "target_repo": "BicameralAI/bicameral-bot",
+  "target_branch": "jin/v1-decision-signoff-context",
+  "agent": "codex"
+}

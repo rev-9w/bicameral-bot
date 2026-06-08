@@ -42,10 +42,11 @@ Define a **substrate-neutral governance flow** as the only path from source evid
 ```text
 1. Evidence Capture
    source connector, agent session, manual entry, or mod records Source,
-   SourceSnapshot, and SourceEvidence
+   SourceSnapshot, SourceEvidence, and broader EvidenceReferences
         ↓
 2. Candidate Projection
-   extractor/mod creates DecisionCandidate, BindingHint, DependencySignal, or advisory GovernanceResult
+   extractor/mod creates DecisionCandidate with cited evidence references;
+   future extensions may add BindingHint, DependencySignal, or advisory GovernanceResult
         ↓
 3. Policy Evaluation
    governance policy validates schema, provenance, source trust, freshness,
@@ -63,8 +64,10 @@ Define a **substrate-neutral governance flow** as the only path from source evid
    event store adapter persists accepted domain events in the selected event store substrate
         ↓
 7. Enforcement / Notification
-   adapter translates GovernanceResult into CI block, PR warning, dashboard flag,
-   agent warning, Slack notification, queued action, paused approval, or no-op
+   adapter translates GovernanceResult into an honest substrate-specific effect:
+   V1 uses advisory surfacing; future extensions may add CI block, PR warning,
+   dashboard flag, agent warning, Slack notification, queued action,
+   paused approval, or no-op
 ```
 
 Canonical decision state changes only after:
@@ -86,6 +89,7 @@ The core domain vocabulary is shared across substrates:
 - `SourceEvidence`
 - `Source`
 - `SourceSnapshot`
+- `EvidenceReference`
 - `DecisionCandidate`
 - `Decision`
 - `ReviewCommand`
@@ -106,8 +110,11 @@ Connectors and mods may add metadata, but they must map back to these objects be
   and mod surfaces can create or edit candidates; a `Decision` can only appear
   in the Decision Ledger through the governed candidate promotion path.
 - Owner/member review owns signoff according to workspace governance policy.
-- Code graph/grounding owns verified graph facts and binding validation; accepted `BindingEvidence` is a governance fact materialized through the selected event store substrate.
-- Compliance/drift analysis owns `ComplianceVerdict`; weak or unreviewed verdicts remain advisory.
+- V1 signoff answers whether the reviewed claim should become shared team
+  memory; it does not answer whether implementation is correct, complete, or
+  compliant.
+- Code graph/grounding owns verified graph facts and binding validation; accepted `BindingEvidence` is a future-extension governance fact materialized through the selected event store substrate.
+- Compliance/drift analysis owns `ComplianceVerdict` as a future extension; weak or unreviewed verdicts remain advisory.
 - Event store adapters own durable materialization.
 - No connector, mod, review surface, or MCP tool directly mutates event store internals.
 
@@ -132,11 +139,13 @@ Source provenance must remain verifiable after the source system changes or
 disappears. A `Source` records the mutable external object linkage. A
 `SourceSnapshot` records the immutable captured view of that object, identified
 by a UOR-compatible content address over the canonical snapshot representation.
-`SourceEvidence` cites one pointer into a source snapshot, so
-candidates, decisions, bindings, and governance results can be audited without
-relying on the live source system still returning the same content.
-Candidates, decisions, and governance results may cite multiple
-`SourceEvidence` records when a claim depends on multiple source regions or
+`SourceEvidence` cites one pointer into a source snapshot. `EvidenceReference`
+is the broader V1 citation abstraction: it can point at source excerpts, agent
+session turns, tool calls, command output, file ranges, diff hunks, or code
+snapshot regions. Candidates, decisions, bindings, and governance results can
+therefore be audited without relying on the live source system still returning
+the same content. Candidates, decisions, and governance results may cite
+multiple evidence references when a claim depends on multiple source regions or
 multiple sources.
 
 `SourceSnapshot` is not an archival mirror of every external source update.
@@ -147,12 +156,21 @@ governance, or collision/dependency analysis. If an external source changes but
 Bicameral does not use that change for governance, review, or materialized
 state, the change does not need to become a snapshot event.
 
+Source refresh is source-kind-specific. Non-code sources may refresh through
+polling, webhooks, API reads, or manual recapture. Code sources use the
+GraphStore refresh and revalidation machinery from ADR-0010 and ADR-0021:
+resolve a code snapshot, build or refresh a `GraphSnapshot`, use `GraphSlice`
+for scoped evidence, retain `BindingAnchor` metadata for accepted bindings, and
+route durable currentness decisions through `Binding Revalidation` only when
+governance needs shared authority.
+
 For the git-backed event store, retained source snapshot blobs should live under
 `.bicameral/sources/` and be referenced by accepted events. This source snapshot
 storage is canonical because it preserves cited evidence. Code graph indexes do
 not follow the same pattern: graph indexes are daemon caches, while accepted
 `BindingEvidence` records store only reviewed graph snapshot identity and
-evidence metadata.
+evidence metadata. A verified binding does not imply code compliance,
+implementation reflection, feature readiness, or enforcement.
 
 ### 5. Allowed-command gating
 

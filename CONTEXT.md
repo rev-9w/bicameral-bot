@@ -9,6 +9,15 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 `Decision`
 : Reviewed claim or decision that has been promoted into the Decision Ledger.
 
+`Product`
+: Governance scope for Decisions, source evidence, review, and member participation.
+
+`Product Owner`
+: Accountable reviewer for a Product's Decision meaning and signoff.
+
+`Workspace Member`
+: Participant who may contribute evidence, request review, or perform allowed member actions for a Product.
+
 `DecisionCandidate`
 : Extracted claim awaiting governed promotion into the Decision Ledger.
 
@@ -92,6 +101,12 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 ## Relationships
 
 `DecisionCandidate` cites `SourceEvidence` [0..*].
+
+`Product` has `Product Owner` [1].
+
+`Product` has `Workspace Member` [0..*].
+
+`Decision` belongs to `Product` [1].
 
 `DecisionCandidate` may reference `ReasoningArtifact` [0..*].
 
@@ -186,6 +201,8 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 ## Terminology Notes
 
 - `Decision` is not a suggestion, opinion, note, or general product knowledge; in V1 it is also not by itself a code-compliance or feature-readiness verdict.
+- `Product Owner` is the default alpha reviewer for product-scoped Decision meaning; it is not a per-candidate reviewer assignment field.
+- `Workspace Member` is not a domain-specific role such as compliance owner, payments owner, or security owner.
 - `Source` covers both code and non-code observed surfaces; source kinds share governance semantics but may have different capture, refresh, indexing, and grounding implementations.
 - `EvidenceReference` is not proof that the cited source satisfies the claim; it records exactly what source region, tool call, output, file range, or diff hunk the claim cited.
 - `SourceEvidence` is retained for the existing source-backed evidence object; use `EvidenceReference` for the broader abstraction across text, agent sessions, commands, diffs, and code regions.

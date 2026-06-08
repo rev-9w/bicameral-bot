@@ -1,8 +1,10 @@
 //! In-memory event-store adapter (testing only).
 
 use bicameral_api::event_store::{
-    EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateHealth, SubstrateKind,
+    EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateCapability, SubstrateHealth,
+    SubstrateKind,
 };
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 /// In-memory event store for testing.
@@ -57,7 +59,13 @@ impl EventStoreAdapter for MemoryAdapter {
             reachable: true,
             last_synced: None,
             entry_count,
+            freshness: None,
             warnings: vec!["In-memory adapter — not persistent".to_string()],
+            capabilities: self.capabilities(),
         })
+    }
+
+    fn capabilities(&self) -> BTreeSet<SubstrateCapability> {
+        BTreeSet::new()
     }
 }

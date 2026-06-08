@@ -75,6 +75,13 @@ pub struct BindingEvidence {
     /// Snapshot identity at which the binding was validated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub graph_snapshot_id: Option<String>,
+    /// Commit SHA at which the binding was validated.
+    ///
+    /// Together with `graph_snapshot_id`, this forms the durable immutable
+    /// identity anchor for binding evidence per ADR-0017. Branch names are
+    /// provenance only — `validated_sha` is the canonical durable key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validated_sha: Option<String>,
 }
 
 impl BindingEvidence {
@@ -94,6 +101,7 @@ impl BindingEvidence {
             bound_at: Utc::now(),
             metadata: serde_json::Value::Null,
             graph_snapshot_id: None,
+            validated_sha: None,
         }
     }
 }
@@ -116,11 +124,161 @@ pub enum BindingConfidence {
     High,
 }
 
+/// A verified graph fact proposed by runtime prevalidation.
+///
+/// `BindingProposal` is a graph-level output — it records that the codegraph
+/// verified a file, range, or symbol at a specific snapshot. It is **not**
+/// accepted `BindingEvidence`. The gateway/event-store path is the first
+/// boundary where a proposal becomes accepted `BindingEvidence` via the
+/// `BindToCode` governance event.
+///
+/// Callers must not treat a `BindingProposal` as canonical authority. The
+/// proposal carries enough information for the gateway to materialize
+/// `BindingEvidence` after the event-store acceptance gate.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BindingProposal {
+    pub candidate_id: Uuid,
+    pub binding_type: BindingType,
+    pub target: String,
+    pub confidence: BindingConfidence,
+    pub explanation: Option<String>,
+    pub graph_snapshot_id: String,
+    pub validated_sha: String,
+    pub content_hash: Option<String>,
+}
+
+impl BindingProposal {
+    /// Promote this proposal into accepted `BindingEvidence`.
+    ///
+    /// This should only be called at the gateway/event-store acceptance
+    /// boundary — the point where the governance event is emitted.
+    pub fn into_accepted_evidence(self) -> BindingEvidence {
+        let mut binding = BindingEvidence::new(
+            self.candidate_id,
+            self.binding_type,
+            self.target,
+            self.confidence,
+        );
+        binding.explanation = self.explanation;
+        binding.graph_snapshot_id = Some(self.graph_snapshot_id);
+        binding.validated_sha = Some(self.validated_sha);
+        binding
+    }
+}
+
+/// Graph readiness state from ADR-0010 §GraphReadiness.
+///
+/// This is **graph/view state**, not a Decision lifecycle event. Graph
+/// readiness describes whether the local code graph can answer queries for a
+/// requested snapshot. It never directly changes signoff, compliance, review
+/// state, or ledger materialization.
+///
+/// Checked before a Ledger View compliance or grounded-conflict read. Applies
+/// to the requested snapshot scope for the view, not to every Decision row
+/// individually.
+///
+/// Downstream consumers (`bind_to_code`, `preflight`, `compliance`) should
+/// inspect this state before attempting graph operations. Only `Ready` permits
+/// verified graph claims.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphReadiness {
+    /// Required graph snapshot is available for the requested compliance or
+    /// grounded read.
+    Ready,
+    /// Snapshot or graph neighborhood is being built.
+    Indexing,
+    /// Index exists but does not match the requested commit, index version,
+    /// parser version, or resolver version.
+    Stale,
+    /// Indexing or revalidation failed.
+    Failed,
+    /// Local graph support is unavailable for this workspace.
+    NotConfigured,
+}
+
+/// Result of resolving a requested ref to a `GraphSnapshot`.
+///
+/// When the ref is locally available and resolves to a commit, the result is
+/// `Resolved` with the snapshot. Otherwise, the result describes why the
+/// ref could not be resolved. This is distinct from `GraphEvidenceState::NotFound`,
+/// which means the snapshot *was* inspected and the target symbol/file/range was
+/// absent.
+///
+/// Downstream consumers (`bind_to_code`, `preflight`, `compliance`) can pattern-match
+/// on this type to distinguish a usable snapshot from a typed unavailability reason.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum SnapshotResolution {
+    /// Ref resolved to a locally inspectable snapshot.
+    Resolved { snapshot: GraphSnapshot },
+    /// The requested ref does not exist in the local repository.
+    RefNotAvailable {
+        requested_ref: String,
+        detail: String,
+    },
+    /// The ref exists but the index is stale (wrong commit, parser version,
+    /// or index version).
+    StaleIndex {
+        requested_ref: String,
+        detail: String,
+    },
+    /// Resolution requires hosted or team graph visibility that is not
+    /// available locally.
+    HostedRequired {
+        requested_ref: String,
+        detail: String,
+    },
+    /// Resolution failed for an unexpected reason (e.g. git command error).
+    Failed {
+        requested_ref: String,
+        detail: String,
+    },
+}
+
+impl SnapshotResolution {
+    /// Returns the resolved snapshot if available, or `None`.
+    pub fn snapshot(&self) -> Option<&GraphSnapshot> {
+        match self {
+            SnapshotResolution::Resolved { snapshot } => Some(snapshot),
+            _ => None,
+        }
+    }
+
+    /// Returns `true` when the resolution succeeded.
+    pub fn is_resolved(&self) -> bool {
+        matches!(self, SnapshotResolution::Resolved { .. })
+    }
+
+    /// Returns the `GraphReadiness` that corresponds to this resolution outcome.
+    pub fn readiness(&self) -> GraphReadiness {
+        match self {
+            SnapshotResolution::Resolved { .. } => GraphReadiness::Ready,
+            SnapshotResolution::StaleIndex { .. } => GraphReadiness::Stale,
+            SnapshotResolution::RefNotAvailable { .. } => GraphReadiness::Failed,
+            SnapshotResolution::HostedRequired { .. } => GraphReadiness::NotConfigured,
+            SnapshotResolution::Failed { .. } => GraphReadiness::Failed,
+        }
+    }
+}
+
 /// Graph evidence state from ADR-0010 §Evidence States.
 ///
-/// Distinguishes evidence state from ranking confidence. Only `Verified` graph
-/// claims may materialize bindings, support compliance conclusions, or produce
-/// blocking governance results.
+/// This is **graph/view state**, not a governance event. Non-verified values
+/// (`UnknownStale`, `UnknownNotIndexed`, `Ambiguous`, `Unsupported`,
+/// `ApproximateCandidate`) must not directly change signoff, compliance,
+/// review state, or ledger materialization. They surface honestly as graph
+/// limitations. Only `Verified` graph claims may materialize bindings,
+/// support compliance conclusions, or produce blocking governance results.
+///
+/// Unresolved graph grounding must not produce `collision_pending` (per
+/// ADR-0011). Graph facts become governance facts only when accepted through
+/// the event-store path (per ADR-0015).
+///
+/// **Important**: `NotFound` is verified negative evidence — the snapshot was
+/// inspected and the target was absent. It must not be used for unavailable
+/// refs or unresolved snapshots. Use `SnapshotResolution::RefNotAvailable` for
+/// those cases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GraphEvidenceState {
@@ -138,6 +296,82 @@ pub enum GraphEvidenceState {
     Unsupported,
     /// Search or ranking found a possible match, but it is not verified graph evidence.
     ApproximateCandidate,
+}
+
+/// Coverage scope for a graph readiness view.
+///
+/// Indicates whether the graph snapshot covers all files in the worktree
+/// (full branch coverage) or only a subset (e.g. only Rust files when
+/// other languages are present). Consumers must not treat `Partial`
+/// scope as full branch coverage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphScopeCoverage {
+    /// Full branch/worktree coverage — all files are indexed.
+    Full,
+    /// Only a subset of files or languages are indexed.
+    Partial,
+}
+
+/// View-layer graph readiness summary for dashboard and surfaces.
+///
+/// Surfaces graph readiness honestly without being part of the Decision
+/// lifecycle. Surfaces can show `stale`, `not_configured`, `indexing`,
+/// `failed`, or `ambiguous` states using this type. These values never
+/// directly mutate signoff, compliance, review state, or ledger
+/// materialization.
+///
+/// Per ADR-0010/ADR-0011/ADR-0015: graph facts are not governance facts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphReadinessView {
+    pub readiness: GraphReadiness,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graph_snapshot_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    /// Scope coverage for the graph snapshot. `None` when coverage has
+    /// not been evaluated. `Some(Partial)` when only a subset of files
+    /// or languages are indexed — this must not be treated as full
+    /// branch coverage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope_coverage: Option<GraphScopeCoverage>,
+}
+
+impl GraphReadinessView {
+    /// Build a view from a `SnapshotResolution`.
+    pub fn from_resolution(resolution: &SnapshotResolution) -> Self {
+        let readiness = resolution.readiness();
+        let graph_snapshot_id = resolution.snapshot().map(|s| s.graph_snapshot_id.clone());
+        let detail = match resolution {
+            SnapshotResolution::Resolved { .. } => None,
+            SnapshotResolution::RefNotAvailable { detail, .. }
+            | SnapshotResolution::StaleIndex { detail, .. }
+            | SnapshotResolution::HostedRequired { detail, .. }
+            | SnapshotResolution::Failed { detail, .. } => Some(detail.clone()),
+        };
+        Self {
+            readiness,
+            graph_snapshot_id,
+            detail,
+            scope_coverage: None,
+        }
+    }
+
+    /// Build a view directly from a `GraphReadiness` value.
+    pub fn from_readiness(readiness: GraphReadiness, detail: Option<String>) -> Self {
+        Self {
+            readiness,
+            graph_snapshot_id: None,
+            detail,
+            scope_coverage: None,
+        }
+    }
+
+    /// Set the scope coverage for this readiness view.
+    pub fn with_scope_coverage(mut self, coverage: GraphScopeCoverage) -> Self {
+        self.scope_coverage = Some(coverage);
+        self
+    }
 }
 
 /// Identifies the code snapshot against which graph claims are made.
@@ -334,5 +568,89 @@ mod tests {
     #[test]
     fn graph_evidence_state_rejects_unknown_variant() {
         assert!(serde_json::from_str::<GraphEvidenceState>("\"ratified\"").is_err());
+    }
+
+    #[test]
+    fn graph_readiness_serializes_to_snake_case() {
+        let cases = vec![
+            (GraphReadiness::Ready, "\"ready\""),
+            (GraphReadiness::Indexing, "\"indexing\""),
+            (GraphReadiness::Stale, "\"stale\""),
+            (GraphReadiness::Failed, "\"failed\""),
+            (GraphReadiness::NotConfigured, "\"not_configured\""),
+        ];
+        for (variant, expected) in cases {
+            assert_eq!(serde_json::to_string(&variant).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn graph_readiness_round_trips() {
+        for variant in [
+            GraphReadiness::Ready,
+            GraphReadiness::Indexing,
+            GraphReadiness::Stale,
+            GraphReadiness::Failed,
+            GraphReadiness::NotConfigured,
+        ] {
+            let json = serde_json::to_string(&variant).unwrap();
+            let back: GraphReadiness = serde_json::from_str(&json).unwrap();
+            assert_eq!(variant, back);
+        }
+    }
+
+    #[test]
+    fn snapshot_resolution_resolved_serializes_with_tag() {
+        let snap = GraphSnapshot {
+            graph_snapshot_id: "gs-abc".into(),
+            repo_id: "owner/repo".into(),
+            commit_sha: "abc123".into(),
+            index_version: "v1".into(),
+            ref_name: None,
+            merge_base_sha: None,
+            indexed_at: None,
+            index_source: None,
+        };
+        let res = SnapshotResolution::Resolved {
+            snapshot: snap.clone(),
+        };
+        let json = serde_json::to_value(&res).unwrap();
+        assert_eq!(json["status"], "resolved");
+        assert_eq!(json["snapshot"]["graph_snapshot_id"], "gs-abc");
+        assert!(res.is_resolved());
+        assert_eq!(res.snapshot().unwrap().commit_sha, "abc123");
+        assert_eq!(res.readiness(), GraphReadiness::Ready);
+    }
+
+    #[test]
+    fn snapshot_resolution_ref_not_available_serializes() {
+        let res = SnapshotResolution::RefNotAvailable {
+            requested_ref: "origin/feature".into(),
+            detail: "ref not found locally".into(),
+        };
+        let json = serde_json::to_value(&res).unwrap();
+        assert_eq!(json["status"], "ref_not_available");
+        assert_eq!(json["requested_ref"], "origin/feature");
+        assert!(!res.is_resolved());
+        assert!(res.snapshot().is_none());
+        assert_eq!(res.readiness(), GraphReadiness::Failed);
+    }
+
+    #[test]
+    fn snapshot_resolution_stale_index_readiness() {
+        let res = SnapshotResolution::StaleIndex {
+            requested_ref: "main".into(),
+            detail: "index version mismatch".into(),
+        };
+        assert_eq!(res.readiness(), GraphReadiness::Stale);
+    }
+
+    #[test]
+    fn snapshot_resolution_hosted_required_readiness() {
+        let res = SnapshotResolution::HostedRequired {
+            requested_ref: "pr/42".into(),
+            detail: "requires team graph".into(),
+        };
+        assert_eq!(res.readiness(), GraphReadiness::NotConfigured);
     }
 }

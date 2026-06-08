@@ -9,7 +9,7 @@ use bicameral_api::candidate::{CandidateState, Decision, DecisionCandidate, Revi
 use bicameral_api::dashboard::{ComplianceState, SignoffState};
 use bicameral_api::event_store::{
     BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventStoreError, EventType,
-    IngestPayload,
+    IngestPayload, ResolveCompliancePayload, RevalidateBindingPayload,
 };
 use bicameral_api::evidence::{BindingEvidence, SourceEvidence};
 use bicameral_api::source::{Source, SourceSnapshot};
@@ -26,6 +26,12 @@ pub struct ReplayedState {
     pub decisions: HashMap<Uuid, Decision>,
     /// Binding evidence keyed by decision id.
     pub bindings: HashMap<Uuid, Vec<BindingEvidence>>,
+    /// Content hashes recorded at bind time, keyed by `BindingEvidence.id`.
+    /// Used by `ComplianceEvaluator` to detect content drift.
+    pub binding_content_hashes: HashMap<Uuid, Option<String>>,
+    /// Revalidation history keyed by binding id. Each entry accumulates
+    /// lineage/revalidation events without mutating prior records.
+    pub binding_revalidations: HashMap<Uuid, Vec<RevalidateBindingPayload>>,
     pub events: Vec<EventStoreEntry>,
 }
 
@@ -71,6 +77,10 @@ pub fn replay_from_adapter(
                         }
                     })?;
 
+                let binding_id = payload.binding.id;
+                state
+                    .binding_content_hashes
+                    .insert(binding_id, payload.content_hash.clone());
                 state
                     .bindings
                     .entry(payload.decision_id)
@@ -165,6 +175,28 @@ pub fn replay_from_adapter(
                     decision.signoff_state = SignoffState::Superseded;
                     decision.review_state = ReviewLifecycleState::Materialized;
                 }
+            }
+            EventType::ResolveCompliance => {
+                let payload: ResolveCompliancePayload = serde_json::from_value(entry.payload)
+                    .map_err(|e| EventStoreError::Serialization {
+                        reason: format!("failed to deserialize ResolveCompliancePayload: {e}"),
+                    })?;
+
+                if let Some(decision) = state.decisions.get_mut(&payload.decision_id) {
+                    decision.compliance_state = payload.compliance_state;
+                }
+            }
+            EventType::RevalidateBinding => {
+                let payload: RevalidateBindingPayload = serde_json::from_value(entry.payload)
+                    .map_err(|e| EventStoreError::Serialization {
+                        reason: format!("failed to deserialize RevalidateBindingPayload: {e}"),
+                    })?;
+
+                state
+                    .binding_revalidations
+                    .entry(payload.binding_id)
+                    .or_default()
+                    .push(payload);
             }
             _ => {}
         }
@@ -633,5 +665,429 @@ mod tests {
         assert_eq!(state.decisions.len(), 1);
         let d = state.decisions.get(&dec_id).unwrap();
         assert_eq!(d.signoff_state, SignoffState::Approved);
+    }
+
+    // ── Binding revalidation replay tests ───────────────────────
+
+    fn make_revalidation_payload(
+        decision_id: Uuid,
+        binding_id: Uuid,
+        outcome: bicameral_api::event_store::RevalidationOutcome,
+    ) -> RevalidateBindingPayload {
+        use bicameral_api::evidence::BindingType;
+        RevalidateBindingPayload {
+            decision_id,
+            binding_id,
+            root_binding_id: binding_id,
+            binding_type: BindingType::CodeRegion,
+            target: "src/lib.rs:10-20".to_string(),
+            original_graph_snapshot_id: "gs-original".to_string(),
+            original_validated_sha: "aaa111".to_string(),
+            current_graph_snapshot_id: "gs-revalidated".to_string(),
+            current_validated_sha: "bbb222".to_string(),
+            evidence_state: bicameral_api::evidence::GraphEvidenceState::Verified,
+            content_hash: Some("sha256:newcontent".to_string()),
+            line_start: Some(10),
+            line_end: Some(20),
+            outcome,
+            symbol_identity: None,
+            replacement_binding_id: None,
+            governance_id: None,
+        }
+    }
+
+    #[test]
+    fn replay_revalidate_binding_accepted() {
+        use bicameral_api::event_store::RevalidationOutcome;
+        use bicameral_api::evidence::{BindingConfidence, BindingEvidence, BindingType};
+
+        let adapter = MemoryAdapter::new();
+
+        // Set up a decision with a binding
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-100");
+        let dec_id = emit_accept(&adapter, cand_id);
+        let binding_id = Uuid::new_v4();
+
+        let mut binding = BindingEvidence::new(
+            dec_id,
+            BindingType::CodeRegion,
+            "src/lib.rs:10-20".to_string(),
+            BindingConfidence::High,
+        );
+        binding.id = binding_id;
+        binding.graph_snapshot_id = Some("gs-original".to_string());
+
+        let bind_payload = BindToCodePayload {
+            decision_id: dec_id,
+            binding,
+            graph_snapshot_id: "gs-original".to_string(),
+            validated_sha: "aaa111".to_string(),
+            evidence_state: bicameral_api::evidence::GraphEvidenceState::Verified,
+            content_hash: Some("sha256:oldcontent".to_string()),
+            line_start: Some(10),
+            line_end: Some(20),
+        };
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::BindToCode,
+                serde_json::to_value(&bind_payload).unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        // Emit a confirmed revalidation at a later snapshot
+        let reval_payload =
+            make_revalidation_payload(dec_id, binding_id, RevalidationOutcome::Confirmed);
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::RevalidateBinding,
+                serde_json::to_value(&reval_payload).unwrap(),
+                "reviewer-bot".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+
+        // Original binding is preserved immutably
+        let decision_bindings = state.bindings.get(&dec_id).unwrap();
+        assert_eq!(decision_bindings.len(), 1);
+        assert_eq!(decision_bindings[0].id, binding_id);
+
+        // Revalidation history accumulated
+        let revals = state.binding_revalidations.get(&binding_id).unwrap();
+        assert_eq!(revals.len(), 1);
+        assert_eq!(revals[0].outcome, RevalidationOutcome::Confirmed);
+        assert_eq!(revals[0].current_graph_snapshot_id, "gs-revalidated");
+        assert_eq!(revals[0].current_validated_sha, "bbb222");
+        assert_eq!(revals[0].original_graph_snapshot_id, "gs-original");
+    }
+
+    #[test]
+    fn replay_revalidate_binding_replacement_lineage() {
+        use bicameral_api::event_store::{RevalidationOutcome, SymbolIdentity};
+        use bicameral_api::evidence::{BindingConfidence, BindingEvidence, BindingType};
+
+        let adapter = MemoryAdapter::new();
+
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-200");
+        let dec_id = emit_accept(&adapter, cand_id);
+        let original_binding_id = Uuid::new_v4();
+        let replacement_binding_id = Uuid::new_v4();
+
+        // Original binding (symbol type)
+        let mut binding = BindingEvidence::new(
+            dec_id,
+            BindingType::Symbol,
+            "my_module::process_data".to_string(),
+            BindingConfidence::High,
+        );
+        binding.id = original_binding_id;
+        binding.graph_snapshot_id = Some("gs-v1".to_string());
+
+        let bind_payload = BindToCodePayload {
+            decision_id: dec_id,
+            binding,
+            graph_snapshot_id: "gs-v1".to_string(),
+            validated_sha: "sha-v1".to_string(),
+            evidence_state: bicameral_api::evidence::GraphEvidenceState::Verified,
+            content_hash: Some("sha256:sym-v1".to_string()),
+            line_start: Some(50),
+            line_end: Some(80),
+        };
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::BindToCode,
+                serde_json::to_value(&bind_payload).unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        // Emit a replacement revalidation (symbol moved/renamed)
+        let reval_payload = RevalidateBindingPayload {
+            decision_id: dec_id,
+            binding_id: original_binding_id,
+            root_binding_id: original_binding_id,
+            binding_type: BindingType::Symbol,
+            target: "my_module::transform_data".to_string(),
+            original_graph_snapshot_id: "gs-v1".to_string(),
+            original_validated_sha: "sha-v1".to_string(),
+            current_graph_snapshot_id: "gs-v2".to_string(),
+            current_validated_sha: "sha-v2".to_string(),
+            evidence_state: bicameral_api::evidence::GraphEvidenceState::Verified,
+            content_hash: Some("sha256:sym-v2".to_string()),
+            line_start: Some(55),
+            line_end: Some(90),
+            outcome: RevalidationOutcome::Replaced,
+            symbol_identity: Some(SymbolIdentity {
+                symbol_name: "transform_data".to_string(),
+                qualified_name: Some("my_module::transform_data".to_string()),
+                structural_hash: Some("struct-hash-v2".to_string()),
+                resolver_identity: Some("tree-sitter-rust@0.21".to_string()),
+                parser_metadata: Some("rust/tags.scm".to_string()),
+            }),
+            replacement_binding_id: Some(replacement_binding_id),
+            governance_id: None,
+        };
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::RevalidateBinding,
+                serde_json::to_value(&reval_payload).unwrap(),
+                "revalidation-bot".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+
+        // Original binding preserved
+        let decision_bindings = state.bindings.get(&dec_id).unwrap();
+        assert_eq!(decision_bindings.len(), 1);
+        assert_eq!(decision_bindings[0].id, original_binding_id);
+        assert_eq!(decision_bindings[0].target, "my_module::process_data");
+
+        // Revalidation history tracks the replacement
+        let revals = state
+            .binding_revalidations
+            .get(&original_binding_id)
+            .unwrap();
+        assert_eq!(revals.len(), 1);
+        assert_eq!(revals[0].outcome, RevalidationOutcome::Replaced);
+        assert_eq!(
+            revals[0].replacement_binding_id,
+            Some(replacement_binding_id)
+        );
+        assert_eq!(revals[0].target, "my_module::transform_data");
+
+        // Symbol identity is preserved
+        let sym = revals[0].symbol_identity.as_ref().unwrap();
+        assert_eq!(sym.symbol_name, "transform_data");
+        assert_eq!(
+            sym.qualified_name.as_deref(),
+            Some("my_module::transform_data")
+        );
+        assert_eq!(sym.structural_hash.as_deref(), Some("struct-hash-v2"));
+    }
+
+    #[test]
+    fn replay_revalidate_binding_failed_distinguishable() {
+        use bicameral_api::event_store::RevalidationOutcome;
+        use bicameral_api::evidence::{BindingConfidence, BindingEvidence, BindingType};
+
+        let adapter = MemoryAdapter::new();
+
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-300");
+        let dec_id = emit_accept(&adapter, cand_id);
+        let binding_id = Uuid::new_v4();
+
+        let mut binding = BindingEvidence::new(
+            dec_id,
+            BindingType::FilePath,
+            "src/old_file.rs".to_string(),
+            BindingConfidence::High,
+        );
+        binding.id = binding_id;
+        binding.graph_snapshot_id = Some("gs-init".to_string());
+
+        let bind_payload = BindToCodePayload {
+            decision_id: dec_id,
+            binding,
+            graph_snapshot_id: "gs-init".to_string(),
+            validated_sha: "sha-init".to_string(),
+            evidence_state: bicameral_api::evidence::GraphEvidenceState::Verified,
+            content_hash: None,
+            line_start: None,
+            line_end: None,
+        };
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::BindToCode,
+                serde_json::to_value(&bind_payload).unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        // Failed revalidation — file was deleted
+        let mut reval_payload =
+            make_revalidation_payload(dec_id, binding_id, RevalidationOutcome::Failed);
+        reval_payload.evidence_state = bicameral_api::evidence::GraphEvidenceState::NotFound;
+        reval_payload.content_hash = None;
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::RevalidateBinding,
+                serde_json::to_value(&reval_payload).unwrap(),
+                "ci-bot".to_string(),
+            ))
+            .unwrap();
+
+        // Then a successful re-confirmation later
+        let reval_confirmed =
+            make_revalidation_payload(dec_id, binding_id, RevalidationOutcome::Confirmed);
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::RevalidateBinding,
+                serde_json::to_value(&reval_confirmed).unwrap(),
+                "reviewer".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+
+        let revals = state.binding_revalidations.get(&binding_id).unwrap();
+        assert_eq!(revals.len(), 2);
+
+        // First is failed
+        assert_eq!(revals[0].outcome, RevalidationOutcome::Failed);
+        assert_eq!(
+            revals[0].evidence_state,
+            bicameral_api::evidence::GraphEvidenceState::NotFound
+        );
+
+        // Second is confirmed — distinguishable from the failed one
+        assert_eq!(revals[1].outcome, RevalidationOutcome::Confirmed);
+        assert_eq!(
+            revals[1].evidence_state,
+            bicameral_api::evidence::GraphEvidenceState::Verified
+        );
+    }
+
+    #[test]
+    fn replay_revalidation_substrate_neutral_drive_folder() {
+        use crate::event_store_adapters::DriveFolderAdapter;
+        use bicameral_api::event_store::RevalidationOutcome;
+        use bicameral_api::evidence::{BindingConfidence, BindingEvidence, BindingType};
+
+        let dir = tempfile::tempdir().unwrap();
+        let adapter = DriveFolderAdapter::new(dir.path());
+
+        let cand_id = {
+            let entry = make_ingest_entry("gdrive://doc-reval", true);
+            let payload: IngestPayload = serde_json::from_value(entry.payload.clone()).unwrap();
+            let id = payload.candidate.id;
+            adapter.append(entry).unwrap();
+            id
+        };
+
+        let dec_id = Uuid::new_v4();
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::AcceptCandidate,
+                serde_json::json!({
+                    "candidate_id": cand_id.to_string(),
+                    "decision_id": dec_id.to_string(),
+                }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let binding_id = Uuid::new_v4();
+        let mut binding = BindingEvidence::new(
+            dec_id,
+            BindingType::CodeRegion,
+            "main.rs:1-10".to_string(),
+            BindingConfidence::Medium,
+        );
+        binding.id = binding_id;
+
+        let bind_payload = BindToCodePayload {
+            decision_id: dec_id,
+            binding,
+            graph_snapshot_id: "gs-drive".to_string(),
+            validated_sha: "sha-drive".to_string(),
+            evidence_state: bicameral_api::evidence::GraphEvidenceState::Verified,
+            content_hash: None,
+            line_start: Some(1),
+            line_end: Some(10),
+        };
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::BindToCode,
+                serde_json::to_value(&bind_payload).unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        // Revalidation on Drive substrate
+        let reval = make_revalidation_payload(dec_id, binding_id, RevalidationOutcome::Confirmed);
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::RevalidateBinding,
+                serde_json::to_value(&reval).unwrap(),
+                "drive-sync".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        assert_eq!(state.decisions.len(), 1);
+        let revals = state.binding_revalidations.get(&binding_id).unwrap();
+        assert_eq!(revals.len(), 1);
+        assert_eq!(revals[0].outcome, RevalidationOutcome::Confirmed);
+    }
+
+    #[test]
+    fn replay_revalidation_substrate_neutral_git() {
+        use crate::event_store_adapters::GitAdapter;
+        use bicameral_api::event_store::RevalidationOutcome;
+        use bicameral_api::evidence::{BindingConfidence, BindingEvidence, BindingType};
+
+        let dir = tempfile::tempdir().unwrap();
+        let adapter = GitAdapter::new(dir.path());
+
+        let entry = make_ingest_entry("github://pr-reval", true);
+        let payload: IngestPayload = serde_json::from_value(entry.payload.clone()).unwrap();
+        let cand_id = payload.candidate.id;
+        adapter.append(entry).unwrap();
+
+        let dec_id = Uuid::new_v4();
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::AcceptCandidate,
+                serde_json::json!({
+                    "candidate_id": cand_id.to_string(),
+                    "decision_id": dec_id.to_string(),
+                }),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        let binding_id = Uuid::new_v4();
+        let mut binding = BindingEvidence::new(
+            dec_id,
+            BindingType::Symbol,
+            "crate::foo::bar".to_string(),
+            BindingConfidence::High,
+        );
+        binding.id = binding_id;
+
+        let bind_payload = BindToCodePayload {
+            decision_id: dec_id,
+            binding,
+            graph_snapshot_id: "gs-git".to_string(),
+            validated_sha: "sha-git".to_string(),
+            evidence_state: bicameral_api::evidence::GraphEvidenceState::Verified,
+            content_hash: Some("sha256:git-content".to_string()),
+            line_start: Some(100),
+            line_end: Some(150),
+        };
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::BindToCode,
+                serde_json::to_value(&bind_payload).unwrap(),
+                "test".to_string(),
+            ))
+            .unwrap();
+
+        // Revalidation on Git substrate
+        let reval = make_revalidation_payload(dec_id, binding_id, RevalidationOutcome::Confirmed);
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::RevalidateBinding,
+                serde_json::to_value(&reval).unwrap(),
+                "git-bot".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let revals = state.binding_revalidations.get(&binding_id).unwrap();
+        assert_eq!(revals.len(), 1);
+        assert_eq!(revals[0].outcome, RevalidationOutcome::Confirmed);
     }
 }

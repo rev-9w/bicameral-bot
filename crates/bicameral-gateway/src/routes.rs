@@ -3,6 +3,8 @@
 //! Implements the v0.2 spec contracts: evidence-based ingest, promotion path
 //! (accept_candidate → Decision), dashboard wiring to materialized state.
 
+use crate::canary_patterns;
+use crate::sensitive_patterns;
 use crate::state::AppState;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -54,11 +56,12 @@ pub fn ingest_routes() -> Router<AppState> {
 ///
 /// Accepts source + snapshot + evidence + candidate fields. Source/snapshot/evidence
 /// are optional for backward compatibility — plain title+description ingest still works.
-#[derive(Deserialize)]
-struct IngestRequest {
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+pub struct IngestRequest {
     title: String,
     description: String,
-    level: bicameral_api::candidate::DecisionLevel,
+    #[serde(default)]
+    level: Option<bicameral_api::candidate::DecisionLevel>,
     source: String,
     #[serde(default)]
     tags: Vec<String>,
@@ -72,10 +75,12 @@ struct IngestRequest {
     evidence: Vec<IngestEvidenceItem>,
 }
 
-#[derive(Deserialize)]
-struct IngestEvidenceItem {
-    span_start: usize,
-    span_end: usize,
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+pub struct IngestEvidenceItem {
+    #[serde(default)]
+    span_start: Option<usize>,
+    #[serde(default)]
+    span_end: Option<usize>,
     excerpt: String,
     #[serde(default = "default_confidence")]
     confidence: f64,
@@ -85,9 +90,24 @@ fn default_confidence() -> f64 {
     0.5
 }
 
+/// Deterministic heuristic for decision level when the caller omits it.
+///
+/// Ports MCP #340 `_classify_decision_level` rules:
+/// 1. Product source (transcript, notion, slack, document) → Product (L1).
+/// 2. Implementation source (implementation_choice, agent_session) → Implementation (L3).
+/// 3. Fallback → Architecture (L2).
+fn classify_decision_level(source_type: &str) -> bicameral_api::candidate::DecisionLevel {
+    use bicameral_api::candidate::DecisionLevel;
+    match source_type {
+        "transcript" | "notion" | "slack" | "document" => DecisionLevel::Product,
+        "implementation_choice" | "agent_session" => DecisionLevel::Implementation,
+        _ => DecisionLevel::Architecture,
+    }
+}
+
 /// Ingest response aligned with MCP v0.2 spec §2.2.
-#[derive(Serialize)]
-struct IngestResponse {
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct IngestResponse {
     source_id: String,
     snapshot_id: Option<String>,
     evidence_ids: Vec<String>,
@@ -95,8 +115,8 @@ struct IngestResponse {
     governance_results: Vec<IngestGovernanceResult>,
 }
 
-#[derive(Serialize)]
-struct IngestGovernanceResult {
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct IngestGovernanceResult {
     candidate_id: String,
     action: String,
     reason: String,
@@ -108,6 +128,18 @@ async fn ingest_candidate(
     State(state): State<AppState>,
     Json(req): Json<IngestRequest>,
 ) -> Result<(StatusCode, Json<IngestResponse>), (StatusCode, Json<IngestRejection>)> {
+    // Gate: rate limit (token bucket — fail-fast before any materialization).
+    if !state.ingest_rate_limiter.check() {
+        tracing::warn!("Ingest rate limit exceeded");
+        return Err((
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::RateLimitExceeded,
+                message: "Rate limit exceeded — try again later".to_string(),
+            }),
+        ));
+    }
+
     // Gate: reject empty evidence with a typed governance reason.
     if req.evidence.is_empty() {
         return Err((
@@ -119,11 +151,63 @@ async fn ingest_candidate(
         ));
     }
 
+    // Gate: injection canary detection (HARD — fail-fast, non-bypassable).
+    let serialized = serde_json::to_string(&req).unwrap_or_default();
+    let canary_hits = canary_patterns::detect_canaries(&serialized);
+    if !canary_hits.is_empty() {
+        let first = &canary_hits[0];
+        tracing::warn!(
+            category = first.category,
+            total_hits = canary_hits.len(),
+            "Injection canary triggered on ingest payload"
+        );
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::InjectionCanary,
+                message: format!(
+                    "Injection canary match: category={}, hits={}, catalog={}",
+                    first.category,
+                    canary_hits.len(),
+                    canary_patterns::CATALOG_VERSION,
+                ),
+            }),
+        ));
+    }
+
+    // Gate: sensitive-data detection (HARD — fail-fast, non-bypassable).
+    let sensitive_hits = sensitive_patterns::detect_sensitive(&serialized);
+    if !sensitive_hits.is_empty() {
+        let first = &sensitive_hits[0];
+        tracing::warn!(
+            cls = first.cls,
+            total_hits = sensitive_hits.len(),
+            "Sensitive data detected in ingest payload"
+        );
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(IngestRejection {
+                reason: IngestRejectionReason::SensitiveData,
+                message: format!(
+                    "Sensitive data detected: class={}, excerpt={}, catalog={}",
+                    first.cls,
+                    first.match_excerpt,
+                    sensitive_patterns::CATALOG_VERSION,
+                ),
+            }),
+        ));
+    }
+
     let source_uri = req.source.clone();
     let source_type = req
         .source_type
         .clone()
         .unwrap_or_else(|| "manual".to_string());
+
+    // Infer decision level when omitted (ports MCP #340 heuristic).
+    let level = req
+        .level
+        .unwrap_or_else(|| classify_decision_level(&source_type));
 
     // 1. Build Source (portable identifier — URI, not path)
     let source_record = Source {
@@ -147,16 +231,18 @@ async fn ingest_candidate(
     });
     let snapshot_addr = snapshot.as_ref().map(|s| s.snapshot_addr.clone());
 
-    // 3. Build SourceEvidence items
+    // 3. Build SourceEvidence items (span defaults: 0..excerpt.len())
     let mut evidence_records: Vec<SourceEvidence> = Vec::new();
     for ev_item in &req.evidence {
         let snap_id = snapshot_addr
             .clone()
             .unwrap_or_else(|| format!("inline:{}", source_uri));
+        let span_start = ev_item.span_start.unwrap_or(0);
+        let span_end = ev_item.span_end.unwrap_or(ev_item.excerpt.len());
         let ev = SourceEvidence::new(
             snap_id,
-            ev_item.span_start,
-            ev_item.span_end,
+            span_start,
+            span_end,
             ev_item.excerpt.clone(),
             ev_item.confidence,
         );
@@ -165,7 +251,7 @@ async fn ingest_candidate(
 
     // 4. Build DecisionCandidate with evidence refs
     let mut candidate =
-        DecisionCandidate::new(req.title, req.description, req.level, req.source.clone());
+        DecisionCandidate::new(req.title, req.description, level, req.source.clone());
     candidate.tags = req.tags;
     candidate.evidence_refs = evidence_records.iter().map(|e| e.id).collect();
     let cand_id = candidate.id;
@@ -344,6 +430,14 @@ struct ServiceStatusResponse {
     decision_count: usize,
     review_count: usize,
     event_count: usize,
+    substrate: SubstrateStatusResponse,
+}
+
+#[derive(Serialize)]
+struct SubstrateStatusResponse {
+    kind: bicameral_api::event_store::SubstrateKind,
+    capabilities: Vec<bicameral_api::event_store::SubstrateCapability>,
+    explanation: String,
 }
 
 async fn service_status(State(state): State<AppState>) -> Json<ServiceStatusResponse> {
@@ -352,12 +446,38 @@ async fn service_status(State(state): State<AppState>) -> Json<ServiceStatusResp
     let review_count = state.reviews.read().await.len();
     let event_count = state.event_store.replay().map(|e| e.len()).unwrap_or(0);
 
+    let kind = state.event_store.substrate_kind();
+    let caps = state.event_store.capabilities();
+    let explanation = match kind {
+        bicameral_api::event_store::SubstrateKind::Git => {
+            if caps
+                .contains(&bicameral_api::event_store::SubstrateCapability::CiMergeGateEnforcement)
+            {
+                "Git substrate with PR-resolution and CI/merge-gate enforcement".to_string()
+            } else {
+                "Git substrate with PR-resolution capabilities (CI gate not configured)".to_string()
+            }
+        }
+        bicameral_api::event_store::SubstrateKind::DriveFolder => {
+            "Drive/basic-store substrate: baseline Decision Ledger (no PR/CI capabilities)"
+                .to_string()
+        }
+        bicameral_api::event_store::SubstrateKind::Memory => {
+            "In-memory substrate (testing only, no durable capabilities)".to_string()
+        }
+    };
+
     Json(ServiceStatusResponse {
         status: "running".to_string(),
         candidate_count,
         decision_count,
         review_count,
         event_count,
+        substrate: SubstrateStatusResponse {
+            kind,
+            capabilities: caps.into_iter().collect(),
+            explanation,
+        },
     })
 }
 
@@ -546,6 +666,10 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
             conflicts_with: None,
             discovered: None,
             allowed_commands: allowed_decision_commands(d.signoff_state),
+            // Graph readiness is view state — surfaced honestly for the
+            // dashboard. The gateway does not hold a live SnapshotResolver,
+            // so this is populated when a graph readiness query is available.
+            graph_readiness: None,
         }));
     }
 
@@ -779,6 +903,35 @@ async fn dashboard_command(
                     "dashboard".to_string(),
                 ));
             }
+        }
+        "resolve_compliance" => {
+            let bindings = state.bindings.read().await;
+            let dec_bindings = bindings.get(&target_id).cloned().unwrap_or_default();
+            drop(bindings);
+
+            let compliance_state = if dec_bindings.is_empty() {
+                bicameral_api::dashboard::ComplianceState::Ungrounded
+            } else {
+                bicameral_api::dashboard::ComplianceState::Pending
+            };
+
+            let mut decisions = state.decisions.write().await;
+            let d = decisions.get_mut(&target_id).ok_or(StatusCode::NOT_FOUND)?;
+            d.compliance_state = compliance_state;
+
+            let payload = bicameral_api::event_store::ResolveCompliancePayload {
+                decision_id: target_id,
+                compliance_state,
+                detail: None,
+            };
+
+            let _ = state.event_store.append(EventStoreEntry::new(
+                EventType::ResolveCompliance,
+                serde_json::to_value(&payload).unwrap_or_default(),
+                "dashboard".to_string(),
+            ));
+
+            tracing::info!(decision_id = %target_id, ?compliance_state, "Compliance resolved");
         }
         _ => {
             // Record unknown commands in audit and accept
@@ -1115,7 +1268,7 @@ struct PreflightDecisionEntry {
     signoff_state: bicameral_api::dashboard::SignoffState,
     compliance_state: bicameral_api::dashboard::ComplianceState,
     review_state: ReviewLifecycleState,
-    relevance: String,
+    relevance_reasons: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -1126,9 +1279,35 @@ struct PreflightCandidateEntry {
 }
 
 #[derive(Serialize)]
+struct PreflightSnapshotScopeEntry {
+    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    graph_snapshot_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    validated_sha: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ref_name: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PreflightUnknownScopeEntry {
+    scope: String,
+    state: String,
+    detail: String,
+}
+
+#[derive(Serialize)]
+struct PreflightReadinessBody {
+    state: String,
+    snapshot_scope: Vec<PreflightSnapshotScopeEntry>,
+    unknown_scope: Vec<PreflightUnknownScopeEntry>,
+}
+
+#[derive(Serialize)]
 struct PreflightResponseBody {
     relevant_decisions: Vec<PreflightDecisionEntry>,
     relevant_candidates: Vec<PreflightCandidateEntry>,
+    readiness: PreflightReadinessBody,
     warnings: Vec<String>,
 }
 
@@ -1151,31 +1330,109 @@ async fn query_preflight_handler(
 
     let query_terms = build_preflight_terms(&req);
 
-    let decisions = state.decisions.read().await;
-    let mut relevant_decisions: Vec<PreflightDecisionEntry> = decisions
-        .values()
-        .filter(|d| {
-            if !has_query_terms {
-                return true;
+    // Build binding target index from gateway state.
+    let bindings = state.bindings.read().await;
+    let binding_matched_decisions: std::collections::HashSet<Uuid> = if has_query_terms {
+        let file_set: std::collections::HashSet<String> =
+            req.files.iter().map(|f| f.to_lowercase()).collect();
+        let file_stems: std::collections::HashSet<String> = req
+            .files
+            .iter()
+            .filter_map(|f| {
+                std::path::Path::new(f)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_lowercase())
+            })
+            .collect();
+        let symbol_set: std::collections::HashSet<String> =
+            req.symbols.iter().map(|s| s.to_lowercase()).collect();
+        let symbol_stems: std::collections::HashSet<String> = req
+            .symbols
+            .iter()
+            .filter_map(|s| s.rsplit("::").next().map(|n| n.to_lowercase()))
+            .collect();
+
+        let mut matched = std::collections::HashSet::new();
+        for (decision_id, decision_bindings) in bindings.iter() {
+            for binding in decision_bindings {
+                let target_lower = binding.target.to_lowercase();
+                let is_match = match binding.binding_type {
+                    bicameral_api::evidence::BindingType::FilePath
+                    | bicameral_api::evidence::BindingType::CodeRegion => {
+                        file_set.contains(&target_lower)
+                            || file_stems.contains(&target_lower)
+                            || file_set.iter().any(|f| target_lower.contains(f.as_str()))
+                            || file_stems.iter().any(|f| target_lower.contains(f.as_str()))
+                    }
+                    bicameral_api::evidence::BindingType::Symbol => {
+                        symbol_set.contains(&target_lower)
+                            || symbol_stems.contains(&target_lower)
+                            || symbol_set.iter().any(|s| target_lower.contains(s.as_str()))
+                            || symbol_stems
+                                .iter()
+                                .any(|s| target_lower.contains(s.as_str()))
+                    }
+                    _ => file_set.contains(&target_lower) || symbol_set.contains(&target_lower),
+                };
+                if is_match {
+                    matched.insert(*decision_id);
+                    break;
+                }
             }
+        }
+        matched
+    } else {
+        std::collections::HashSet::new()
+    };
+    drop(bindings);
+
+    let decisions = state.decisions.read().await;
+    let mut seen_ids: std::collections::HashSet<Uuid> = std::collections::HashSet::new();
+    let mut relevant_decisions: Vec<PreflightDecisionEntry> = Vec::new();
+
+    for d in decisions.values() {
+        let mut reasons: Vec<String> = Vec::new();
+
+        if !has_query_terms {
+            reasons.push("full_ledger".to_string());
+        } else {
             let text = format!("{} {}", d.title, d.body).to_lowercase();
-            query_terms.iter().any(|term| text.contains(term))
-        })
-        .map(|d| PreflightDecisionEntry {
+            if query_terms.iter().any(|term| text.contains(term)) {
+                reasons.push("source_text_match".to_string());
+            }
+            if binding_matched_decisions.contains(&d.id) {
+                reasons.push("binding_target_match".to_string());
+            }
+        }
+
+        if reasons.is_empty() {
+            continue;
+        }
+        if !seen_ids.insert(d.id) {
+            continue;
+        }
+
+        let compliance_state = if reasons.contains(&"binding_target_match".to_string()) {
+            d.compliance_state
+        } else {
+            bicameral_api::dashboard::ComplianceState::Ungrounded
+        };
+
+        relevant_decisions.push(PreflightDecisionEntry {
             decision_id: d.id,
             title: d.title.clone(),
             level: d.level,
             signoff_state: d.signoff_state,
-            compliance_state: bicameral_api::dashboard::ComplianceState::Ungrounded,
+            compliance_state,
             review_state: d.review_state,
-            relevance: if has_query_terms {
-                "source_text_match".to_string()
-            } else {
-                "full_ledger".to_string()
-            },
-        })
-        .collect();
-    relevant_decisions.sort_by(|a, b| a.title.cmp(&b.title));
+            relevance_reasons: reasons,
+        });
+    }
+    relevant_decisions.sort_by(|a, b| {
+        a.title
+            .cmp(&b.title)
+            .then(a.decision_id.cmp(&b.decision_id))
+    });
     drop(decisions);
 
     let candidates = state.candidates.read().await;
@@ -1208,9 +1465,30 @@ async fn query_preflight_handler(
         warnings.push("No decisions or candidates match the query terms.".to_string());
     }
 
+    // Always disclose local scope limitation per ADR-0019.
+    warnings.push("Local no-conflict result is limited to resolved local snapshots.".to_string());
+
+    let readiness = PreflightReadinessBody {
+        state: "not_configured".to_string(),
+        snapshot_scope: vec![],
+        unknown_scope: vec![
+            PreflightUnknownScopeEntry {
+                scope: "graph".to_string(),
+                state: "not_configured".to_string(),
+                detail: "Graph data unavailable. Using source-only preflight.".to_string(),
+            },
+            PreflightUnknownScopeEntry {
+                scope: "team_active_prs".to_string(),
+                state: "hosted_required".to_string(),
+                detail: "Local preflight cannot see team-wide active PR branches.".to_string(),
+            },
+        ],
+    };
+
     Json(PreflightResponseBody {
         relevant_decisions,
         relevant_candidates,
+        readiness,
         warnings,
     })
 }
@@ -1267,22 +1545,22 @@ pub fn bind_routes() -> Router<AppState> {
     Router::new().route("/api/v1/bind", post(bind_to_code))
 }
 
-/// Bind request — accepts pre-validated binding evidence from the runtime.
+/// Bind request — accepts a verified `BindingProposal` from the runtime.
 ///
-/// The gateway is a thin event-store surface. Validation (file inspection,
-/// snapshot resolution) happens in the runtime/daemon layer before this call.
-/// The gateway gate-checks that the evidence state is `verified` before
-/// emitting the BindToCode event. Non-verified evidence is rejected.
+/// The gateway is the accepted-evidence materialization boundary. Validation
+/// (file inspection, snapshot resolution) happens in the runtime/daemon layer
+/// before this call. The gateway gate-checks that the evidence state is
+/// `verified` before promoting the proposal into accepted `BindingEvidence`
+/// and emitting the `BindToCode` governance event.
+///
+/// Non-verified evidence is rejected. The proposal is not canonical authority
+/// until this gateway path materializes it.
 #[derive(Deserialize)]
 struct BindRequest {
     decision_id: Uuid,
-    /// Pre-validated binding evidence from runtime.
-    binding: bicameral_api::evidence::BindingEvidence,
-    graph_snapshot_id: String,
-    validated_sha: String,
+    /// Verified binding proposal from runtime prevalidation.
+    proposal: bicameral_api::evidence::BindingProposal,
     evidence_state: GraphEvidenceState,
-    #[serde(default)]
-    content_hash: Option<String>,
     #[serde(default)]
     line_start: Option<u32>,
     #[serde(default)]
@@ -1332,17 +1610,24 @@ async fn bind_to_code(
         ));
     }
 
-    let binding_id = req.binding.id;
-    let target = req.binding.target.clone();
+    // ── Acceptance boundary ──────────────────────────────────────────
+    // The proposal is a graph fact from runtime prevalidation. This is
+    // the first point where it becomes accepted BindingEvidence.
+    let graph_snapshot_id = req.proposal.graph_snapshot_id.clone();
+    let validated_sha = req.proposal.validated_sha.clone();
+    let content_hash = req.proposal.content_hash.clone();
+    let target = req.proposal.target.clone();
+    let accepted_binding = req.proposal.into_accepted_evidence();
+    let binding_id = accepted_binding.id;
 
     // Emit BindToCode event to event store.
     let payload = BindToCodePayload {
         decision_id: req.decision_id,
-        binding: req.binding.clone(),
-        graph_snapshot_id: req.graph_snapshot_id.clone(),
-        validated_sha: req.validated_sha.clone(),
+        binding: accepted_binding.clone(),
+        graph_snapshot_id: graph_snapshot_id.clone(),
+        validated_sha: validated_sha.clone(),
         evidence_state: GraphEvidenceState::Verified,
-        content_hash: req.content_hash.clone(),
+        content_hash: content_hash.clone(),
         line_start: req.line_start,
         line_end: req.line_end,
     };
@@ -1354,13 +1639,20 @@ async fn bind_to_code(
     ));
 
     // Materialize binding into in-memory state.
+    {
+        state
+            .binding_content_hashes
+            .write()
+            .await
+            .insert(binding_id, content_hash.clone());
+    }
     state
         .bindings
         .write()
         .await
         .entry(req.decision_id)
         .or_default()
-        .push(req.binding);
+        .push(accepted_binding);
 
     // Audit
     {
@@ -1373,16 +1665,16 @@ async fn bind_to_code(
         );
     }
 
-    tracing::info!(decision_id = %req.decision_id, binding_id = %binding_id, "bind_to_code: bound");
+    tracing::info!(decision_id = %req.decision_id, binding_id = %binding_id, "bind_to_code: accepted proposal as binding");
     Ok((
         StatusCode::CREATED,
         Json(BindResponse::Bound {
             binding_id: binding_id.to_string(),
             decision_id: req.decision_id.to_string(),
             target,
-            graph_snapshot_id: req.graph_snapshot_id,
-            validated_sha: req.validated_sha,
-            content_hash: req.content_hash,
+            graph_snapshot_id,
+            validated_sha,
+            content_hash,
         }),
     ))
 }
@@ -1422,6 +1714,151 @@ fn parse_binding_to_region(
         end_line: 0,
         content_hash: None,
     })
+}
+
+// ── Compliance routes ────────────────────────────────────────────
+
+pub fn compliance_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/compliance/evaluate", get(compliance_evaluate_all))
+        .route(
+            "/api/v1/compliance/decision/:decision_id",
+            get(compliance_evaluate_one),
+        )
+}
+
+/// Response for compliance evaluation.
+#[derive(Serialize)]
+struct ComplianceEvaluationResponse {
+    verdicts: Vec<ComplianceVerdictResponse>,
+    graph_available: bool,
+}
+
+#[derive(Serialize)]
+struct ComplianceVerdictResponse {
+    decision_id: String,
+    compliance_state: bicameral_api::dashboard::ComplianceState,
+    binding_count: usize,
+    binding_verdicts: Vec<BindingVerdictResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
+}
+
+#[derive(Serialize)]
+struct BindingVerdictResponse {
+    binding_id: String,
+    target: String,
+    evidence_state: GraphEvidenceState,
+    content_match: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
+}
+
+/// Compute compliance state for a decision based on its bindings.
+///
+/// Without a live `FileInspector` (graph not available from the gateway),
+/// the gateway applies the baseline rule: no bindings → `Ungrounded`,
+/// bindings exist but no graph → `Pending`.
+fn compute_compliance_state(
+    decision_id: Uuid,
+    bindings: &[bicameral_api::evidence::BindingEvidence],
+) -> ComplianceVerdictResponse {
+    use bicameral_api::dashboard::ComplianceState;
+
+    if bindings.is_empty() {
+        return ComplianceVerdictResponse {
+            decision_id: decision_id.to_string(),
+            compliance_state: ComplianceState::Ungrounded,
+            binding_count: 0,
+            binding_verdicts: vec![],
+            detail: Some("No binding evidence exists for this Decision".to_string()),
+        };
+    }
+
+    ComplianceVerdictResponse {
+        decision_id: decision_id.to_string(),
+        compliance_state: ComplianceState::Pending,
+        binding_count: bindings.len(),
+        binding_verdicts: bindings
+            .iter()
+            .map(|b| BindingVerdictResponse {
+                binding_id: b.id.to_string(),
+                target: b.target.clone(),
+                evidence_state: GraphEvidenceState::UnknownStale,
+                content_match: None,
+                detail: Some(
+                    "Graph snapshot not available — compliance evaluation deferred".to_string(),
+                ),
+            })
+            .collect(),
+        detail: Some(
+            "No graph snapshot available for compliance evaluation; state is pending".to_string(),
+        ),
+    }
+}
+
+/// Evaluate compliance for all decisions and update their compliance state.
+async fn compliance_evaluate_all(
+    State(state): State<AppState>,
+) -> Json<ComplianceEvaluationResponse> {
+    let decisions = state.decisions.read().await;
+    let bindings = state.bindings.read().await;
+
+    let mut verdicts = Vec::new();
+
+    for (dec_id, _decision) in decisions.iter() {
+        let dec_bindings = bindings.get(dec_id).cloned().unwrap_or_default();
+        let verdict = compute_compliance_state(*dec_id, &dec_bindings);
+        verdicts.push(verdict);
+    }
+
+    drop(decisions);
+    drop(bindings);
+
+    // Update compliance state on decisions.
+    {
+        let mut decisions = state.decisions.write().await;
+        for v in &verdicts {
+            if let Ok(id) = Uuid::parse_str(&v.decision_id) {
+                if let Some(d) = decisions.get_mut(&id) {
+                    d.compliance_state = v.compliance_state;
+                }
+            }
+        }
+    }
+
+    Json(ComplianceEvaluationResponse {
+        verdicts,
+        graph_available: false,
+    })
+}
+
+/// Evaluate compliance for a single decision.
+async fn compliance_evaluate_one(
+    State(state): State<AppState>,
+    axum::extract::Path(decision_id): axum::extract::Path<Uuid>,
+) -> Result<Json<ComplianceVerdictResponse>, StatusCode> {
+    let decisions = state.decisions.read().await;
+    if !decisions.contains_key(&decision_id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    drop(decisions);
+
+    let bindings = state.bindings.read().await;
+    let dec_bindings = bindings.get(&decision_id).cloned().unwrap_or_default();
+    drop(bindings);
+
+    let verdict = compute_compliance_state(decision_id, &dec_bindings);
+
+    // Update compliance state on the decision.
+    {
+        let mut decisions = state.decisions.write().await;
+        if let Some(d) = decisions.get_mut(&decision_id) {
+            d.compliance_state = verdict.compliance_state;
+        }
+    }
+
+    Ok(Json(verdict))
 }
 
 fn sha256_hex(input: &str) -> String {
@@ -2230,6 +2667,37 @@ mod tests {
                 .iter()
                 .any(|w| w.as_str().unwrap().contains("Symbol grounding")),
             "Should warn that symbol grounding is unavailable"
+        );
+    }
+
+    #[tokio::test]
+    async fn status_endpoint_includes_substrate_info() {
+        let app = test_app();
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/status")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+        // In-memory gateway store is SubstrateKind::Memory
+        assert_eq!(parsed["substrate"]["kind"].as_str().unwrap(), "memory");
+        assert!(parsed["substrate"]["capabilities"].is_array());
+        assert!(parsed["substrate"]["explanation"].is_string());
+        // Memory substrate does not claim CI/merge enforcement
+        let explanation = parsed["substrate"]["explanation"].as_str().unwrap();
+        assert!(
+            !explanation.contains("CI") || explanation.contains("no durable"),
+            "Memory substrate must not claim CI enforcement"
         );
     }
 }

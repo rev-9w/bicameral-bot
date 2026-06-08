@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "5644992b4c877e13c4b3022fda5ec67a6254a68f",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "INSTRUCTIONS.md",
+    "skills/pre-pr-factory-attestation.md",
+    "blueprints/factory-attestation.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Baseline factory repository context required for product PR provenance.",
+      "sha256": "9cc5ce8de3f6b8f056686a4146bc40a5e67a922f8542b07107d3c7a76b711635"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "Baseline contribution and demotion-loop context required for product PR provenance.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "INSTRUCTIONS.md": {
+      "source": "human-declared",
+      "reason": "AGENTS.md required factory instructions to be read before Bicameral product work.",
+      "sha256": "e5a24a29587ec8b1c480257c85cbd8769474036808e060b2f81e3adf85ab37df"
+    },
+    "skills/pre-pr-factory-attestation.md": {
+      "source": "agent-declared",
+      "reason": "Procedure used before opening this product PR.",
+      "sha256": "26fdabb64f0e228d3cfe25a0f4b6d1b75006cee6c5e96f31bb659003cdd43522"
+    },
+    "blueprints/factory-attestation.md": {
+      "source": "agent-declared",
+      "reason": "Schema and validation expectations for product-repo factory attestations.",
+      "sha256": "5daf259c8390f5e99547ae2ef6ff9e6f4783b5a54afb9d5588560d8ff98a534a"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate.",
+      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate.",
+      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate.",
+      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate.",
+      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate.",
+      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
+    }
+  },
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "not_applicable",
+    "unresolved_items": [],
+    "notes": ".bicameral/factory-context.local.json points to /Users/silongtan/github/bicameral-factory, which was not present in this environment. The sibling checkout /Users/silongtan/Desktop/Bicameral/bicameral-factory was present and used at the attested commit."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "notes": "Added a dashboard removal and Shred policy RFQ for issue #118, distinguishing ordinary Ledger View demotion/supersession/untracking from destructive privacy/legal erasure, defining actor/capability requirements, disabled/refusal states, MCP retirement mapping, and implementation fixtures. No factory corrections or promotion artifacts were created."
+  },
+  "attested_by": "OpenAI Codex",
+  "timestamp": "2026-06-06T17:16:53Z",
+  "target_repo": "BicameralAI/bicameral-bot",
+  "target_branch": "docs/118-dashboard-removal-shred-policy",
+  "agent": "OpenAI Codex",
+  "session": "RFQ formalization for issue #118 dashboard removal UX and Shred policy"
+}

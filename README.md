@@ -3,11 +3,9 @@
 </p>
 
 <p align="center">
-  Local agent for software teams, optimized for spec alignment and grounded in code.
+  <strong>The local daemon at your team's trust boundary — it captures implementation-constraining decisions from the tools you already use, grounds them in your actual code, and routes ambiguity to a human <em>before</em> any claim becomes authority.</strong>
 </p>
-<p align="center">
-  Assist teams curate portable product context <a href="https://uor.foundation/">without vendor lock-in</a>.
-</p>
+
 <p align="center">
   <a href="https://github.com/BicameralAI/bicameral-bot">bot</a>&nbsp; • &nbsp;
   <a href="https://github.com/BicameralAI/bicameral-mcp">mcp</a>&nbsp; • &nbsp;
@@ -15,7 +13,31 @@
   <a href="https://github.com/BicameralAI/bicameral-cloud">cloud</a>
 </p>
 
+<p align="center">
+  <!-- CI / release posture -->
+  <a href="https://github.com/BicameralAI/bicameral-bot/actions/workflows/rust.yml"><img src="https://github.com/BicameralAI/bicameral-bot/actions/workflows/rust.yml/badge.svg" alt="Rust CI"></a>
+  <a href="https://github.com/BicameralAI/bicameral-bot/actions/workflows/factory-attestation.yml"><img src="https://github.com/BicameralAI/bicameral-bot/actions/workflows/factory-attestation.yml/badge.svg" alt="Factory Attestation"></a>
+  <a href="https://github.com/BicameralAI/bicameral-bot/actions/workflows/release.yml"><img src="https://github.com/BicameralAI/bicameral-bot/actions/workflows/release.yml/badge.svg" alt="Release"></a>
+</p>
+
+<p align="center">
+  <!-- project signals -->
+  <img src="https://img.shields.io/badge/rust-1.75%2B-orange?logo=rust&logoColor=white" alt="Rust 1.75+">
+  <img src="https://img.shields.io/badge/protocol-v2%20(ToolRequest)-blue" alt="Protocol v2">
+  <img src="https://img.shields.io/badge/grounding-local%20(tree--sitter)-2ea44f" alt="Local grounding">
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="License: MIT OR Apache-2.0"></a>
+</p>
+
 ---
+
+**Bicameral Bot** is the open-source **local daemon, gateway, and protocol** for [Bicameral](https://github.com/BicameralAI). It is the *boring middle* of the system: it validates typed objects, keeps review state, applies governance policy, grounds claims in your local code, and materializes accepted events through a storage adapter. The expressive edge — Jira, Linear, Slack, GitHub, meetings, MCP sessions — feeds it evidence. **Edge surfaces propose; the daemon decides what becomes canonical.**
+
+| | |
+|---|---|
+| **Maturity** | Alpha — the daemon, gateway, protocol v2, and local Rust grounding are implemented and CI-gated. Canonical [`ToolRequest`](protocol/README.md) dispatch with enforced `AuthorityContext` has landed; the public install flow and source integrations are maturing. |
+| **Footprint** | A single Rust workspace — six crates plus the `bicameral` binary. No runtime services required beyond the local daemon; storage is a pluggable event-store adapter (git / drive / in-memory). |
+| **Safety model** | The daemon owns authority. Every local action enters as a `ToolRequest` carrying an **enforced** `AuthorityContext`; external/source evidence enters through a **separate** `ExternalIngestEnvelope` gate that can never emit review commands or canonical writes ([ADR-0002](docs/adr/0002-agent-surfaces-and-bot-runtime-interface.md), [ADR-0007](docs/adr/0007-substrate-neutral-governance-flow.md)). Human review is the mechanism that keeps probabilistic interpretation from becoming unreviewed authority. |
+| **Assurance** | Rust CI (fmt, `clippy -D warnings`, full-workspace tests) on every push/PR; a factory-attestation gate on PRs; wire schemas generated from the Rust types (`schemars`) with a CI drift guard. |
 
 ## Why Bicameral Bot
 
@@ -23,17 +45,16 @@ Software teams do not usually lose because nobody wrote anything down. They lose
 
 The decision is in a Jira ticket. The real rationale is in a meeting. The dependency risk is in an EM's head. The implementation evidence is in a branch. The agent coding the feature sees only a slice of that context, then confidently proceeds.
 
-That is cognitive debt: unresolved interpretation work accumulating until the team has to repay it through rework, surprise reviews, stale specs, phantom blockers, or yet another meeting to reconstruct what everyone meant.
+That is **cognitive debt**: unresolved interpretation work accumulating until the team repays it through rework, surprise reviews, stale specs, phantom blockers, or yet another meeting to reconstruct what everyone meant.
 
 Bicameral Bot works backwards from that failure mode. It is a local agent that sits at the team's trust boundary, captures implementation-constraining decisions from operational sources, grounds them in the current code workspace, and routes ambiguity to the right human before any claim becomes authority.
 
 ## The Shape
 
-Bicameral Bot follows the OpenClaw-style shape: a local daemon plus a gateway.
+Bicameral Bot follows a local **daemon + gateway** shape:
 
-The gateway is expressive. It meets teams where their cognitive debt already lives: Jira, Linear, Slack, GitHub, meetings, support threads, ADRs, docs, repos, and EM-authored mods.
-
-The daemon is boring. It validates typed objects, keeps review state, applies governance policy, preserves audit trails, grounds claims in local code, and materializes accepted events through storage adapters.
+- The **gateway is expressive.** It meets teams where their cognitive debt already lives: Jira, Linear, Slack, GitHub, meetings, support threads, ADRs, docs, repos, and EM-authored mods.
+- The **daemon is boring.** It validates typed objects, keeps review state, applies governance policy, preserves audit trails, grounds claims in local code, and materializes accepted events through storage adapters.
 
 That split is the product thesis:
 
@@ -43,220 +64,176 @@ Determinism in the middle.
 Governance decides what becomes canonical.
 ```
 
+## Design Principles
+
+- **Grounded, not just documented.** Decisions are linked to source excerpts, code paths, diffs, symbols, dependencies, and review events — not filed as prose. Local code grounding is exact and snapshot-scoped ([ADR-0010](docs/adr/0010-snapshot-scoped-local-code-graph-contract.md), [ADR-0012](docs/adr/0012-rust-symbolresolver-boundary-and-followups.md)).
+- **Authority is enforced, not asserted.** Every local action is a `ToolRequest` with an authenticated, capability-checked `AuthorityContext`; canonical mutations are refused without one. External evidence enters through a separate gate that cannot cross into authority ([ADR-0002](docs/adr/0002-agent-surfaces-and-bot-runtime-interface.md)).
+- **Local first by default.** The bot runs at the team's trust boundary and produces useful `BindingEvidence` against the current repo/worktree. Paid cloud adds organization-scale graph intelligence; it does not replace local authority ([ADR-0003](docs/adr/0003-local-code-grounding-and-cloud-conflict-boundary.md)).
+- **HITL is debt control.** Human review is not a fallback for model failure; it is the mechanism that prevents probabilistic interpretation from becoming unreviewed authority ([ADR-0004](docs/adr/0004-hitl-boundaries-for-probabilistic-governance.md)).
+- **Separate the confidence surfaces.** *Extraction* ("is this a decision?"), *binding* ("is this the right code evidence?"), and *compliance* ("does the implementation satisfy the decision?") are distinct scores. Collapsing them creates cognitive debt.
+- **Predictable beats clever.** Canonical decisions are replayable, reviewable, and auditable. The Decision Ledger contract is substrate-neutral; git is the boring default for repo-centric teams ([ADR-0001](docs/adr/0001-local-daemon-gateway-and-event-store-substrates.md), [ADR-0007](docs/adr/0007-substrate-neutral-governance-flow.md)).
+- **Mods emit evidence, not authority.** EM-authored mods can create candidates, dependency signals, binding hints, and advisories — never canonical decisions, signoff approvals, compliance resolutions, or blocking CI results.
+
+## Key Features
+
+- **Canonical local tool API** — every surface (MCP, CLI, TUI, dashboard) maps its actions to a typed [`ToolRequest`](protocol/README.md); the daemon dispatches it through authority enforcement, policy, read models, and event-store materialization.
+- **Decision capture** — turn tickets, meeting excerpts, Slack threads, GitHub issues/PRs, and agent sessions into reviewable `DecisionCandidate` objects.
+- **Local code grounding** — inspect the current workspace with a tree-sitter Rust `SymbolResolver` to produce snapshot-scoped, exact `BindingEvidence`.
+- **Preflight** — surface relevant decisions to agents and developers before implementation goes too deep.
+- **Review routing & state** — drive candidates and decisions through accept/reject, signoff, and compliance transitions with idempotency and audit.
+- **Decision Ledger** — materialize reviewed authority through a pluggable event-store adapter (git / drive / in-memory), with deterministic replay.
+- **Gateway integrations** — accept typed objects from [`bicameral-integrations`](https://github.com/BicameralAI/bicameral-integrations), MCP sessions, and manual fixtures.
+- **Cloud advisory mode** *(planned)* — optionally query [Bicameral Cloud](https://github.com/BicameralAI/bicameral-cloud) for cross-branch, cross-repo, and historical code-graph intelligence.
+
 ## Quick Start
 
-This repository is currently the public product/runtime boundary and architecture seed. The implementation will grow around the ADRs in `docs/adr/` and the protocol contracts in `protocol/`.
+### Public install
 
-Target local flow:
+Download the prebuilt binary for your platform — no Rust, Node, or Cargo required.
+
+```bash
+curl -fsSL https://install.bicameral-ai.com/install.sh | sh
+bicameral onboard --install-daemon
+bicameral doctor
+```
+
+The install script downloads the correct archive, verifies the SHA-256 checksum, and places the `bicameral` binary on your PATH. Then:
+
+```bash
+bicameral init
+bicameral service start
+bicameral dashboard
+```
+
+### Developer install
+
+Build from source (requires Rust 1.75+):
 
 ```bash
 git clone https://github.com/BicameralAI/bicameral-bot.git
 cd bicameral-bot
-bicameral init
-bicameral connect github --repo .
-bicameral dashboard
+cargo build --release          # binary at target/release/bicameral
+cargo test --workspace         # run the full test suite
 ```
 
-Target agent flow:
+The important promise is not the exact command spelling. It is the operating model: **install locally, connect only the sources you want, let agents propose candidates/evidence, and require governance before canonical state changes.**
 
-```text
-@bicameral preflight this branch against current decisions
-@bicameral ingest the Jira ticket and route ambiguous claims for review
-@bicameral bind this candidate to the deploy pipeline code path
-```
-
-Target EM flow:
-
-```text
-/add-jira-dependency-risk
-/configure-governance
-/test-mod mods/jira-dependency-risk --fixture fixtures/jira-issue.json
-```
-
-The important promise is not the exact command spelling. It is the operating model: install locally, connect only the sources you want, let agents propose candidates/evidence, and require governance before canonical state changes.
-
-## Philosophy
-
-**Grounded, not just documented.** Bicameral is not a note-taking system for decisions. It links decisions to source excerpts, code paths, diffs, symbols, dependencies, deploy surfaces, and review events.
-
-**Local first by default.** The bot runs at the team's trust boundary. Free/public Bicameral should still inspect the current repo/worktree and produce useful `BindingEvidence`. Paid cloud adds organization-scale graph intelligence; it does not replace local authority.
-
-**HITL is debt control.** Bicameral bridges two probabilistic domains: human operational interpretation and code/workflow interpretation. Human review is not a fallback for model failure. It is the mechanism that prevents probabilistic interpretation from becoming unreviewed authority.
-
-**Separate the confidence surfaces.** Extraction confidence answers “is this actually a decision?” Binding confidence answers “is this the right code/dependency/scope evidence?” Compliance confidence answers “does implementation satisfy or violate the decision?” Collapsing these into one score creates cognitive debt.
-
-**Skills over feature sprawl.** The base bot should ship the daemon, gateway, protocol, governance machinery, and local grounding. Source-specific integrations and governance recipes should be installed/configured through skills so each team gets the workflow it actually needs.
-
-**EMs should be able to configure the operating system.** Engineering managers should not need to become platform engineers to express: “SOC2 mentions are high-risk,” “deploy pipeline changes need platform review,” or “Jira dependency-risk signals should route to me before implementation starts.” Bicameral should ship skills that help EMs configure integrations, routing, review roles, confidence surfaces, and governance modes safely.
-
-**Mods emit evidence, not authority.** EM-authored mods can create candidates, dependency signals, binding hints, routing hints, and advisory warnings. They cannot directly write canonical decisions, approve signoff, resolve compliance, or create blocking CI results.
-
-**Predictable beats clever.** Canonical decisions should be replayable, reviewable, and auditable. For git-backed workspaces, accepted decisions materialize as text under `.bicameral/decisions/`. Caches, dashboards, and hosted graphs are rebuildable views.
-
-**Survey-informed defaults.** Bicameral's ADRs should be informed by public developer surveys and marketplace evidence, not only internal taste. Current public data points to fragmented decision surfaces (Jira, Confluence, Markdown, Notion, GitHub Discussions, Slack/Teams), strong AI adoption paired with codebase-context/trust concerns, and buyer pressure for security and fast ROI. Git can be the boring default for repo-centric teams while the architecture remains substrate-neutral. Local grounding should be useful before paid cloud; hosted graph intelligence should earn its place through cross-repo, historical, and conflict-analysis value. See [Public Developer Survey Implications](docs/research/public-developer-survey-implications.md).
-
-## What It Supports
-
-Planned public/local capabilities:
-
-- **Decision capture** — turn tickets, meeting excerpts, Slack threads, GitHub issues, PRs, and agent sessions into reviewable `DecisionCandidate` objects.
-- **Local code grounding** — inspect the current workspace to produce `BindingEvidence` for files, symbols, diffs, paths, dependencies, and deploy/release surfaces.
-- **Preflight** — warn agents and developers about relevant decisions before implementation goes too deep.
-- **Review routing** — send product meaning, dependency/scope risk, and code evidence to the right reviewer instead of dumping every uncertainty into one queue.
-- **Decision Ledger** — materialize reviewed authority through the selected event store substrate, with git-backed `.bicameral/decisions/N.yaml` as the predictable first-class path.
-- **Gateway integrations** — accept typed objects from `bicameral-integrations`, MCP sessions, manual fixtures, and future source adapters.
-- **EM-safe mods** — let engineering managers configure lightweight domain-specific extraction/routing/governance behavior without bypassing the core.
-- **Cloud advisory mode** — optionally query Bicameral Cloud for cross-branch, cross-repo, historical, and high-precision code graph intelligence.
-
-## Skills for Engineering Managers
-
-Bicameral Bot should ship with skills that make governance configuration conversational and safe.
-
-Examples:
-
-```text
-/configure-integration jira
-/configure-governance deploy-risk
-/create-mod dependency-risk
-/test-mod soc2-security-review
-/explain-governance-result DEC-0042
-```
-
-A good skill should ask the EM questions like:
-
-1. What source are you extending: Jira, Linear, Slack, GitHub, meetings, support, docs, or MCP sessions?
-2. What signal do you want: decision candidate, dependency risk, scope creep, grounding hint, compliance concern, or reviewer routing?
-3. Which owner lens applies: PM, EM, Dev, security, platform, shared?
-4. Which review is required before authority changes?
-5. Can this ever auto-approve, or is it advisory-only?
-6. Which source evidence must be preserved?
-7. Which confidence surfaces apply: extraction, binding, compliance?
-8. What should happen in git-backed workspaces?
-9. What should happen in dashboard-only or cloud-assisted workspaces?
-
-The output should be boring files, not invisible magic:
-
-```text
-mods/<mod-id>/mod.yaml
-mods/<mod-id>/prompt.md
-mods/<mod-id>/fixtures/example.json
-mods/<mod-id>/README.md
-```
-
-## Architecture
+## High-level Architecture
 
 ```text
 External sources / agents / mods
 Jira  Linear  Slack  GitHub  meetings  support  MCP sessions
         │
-        ▼
+        ▼  ExternalIngestEnvelope (evidence)   /   ToolRequest (local actions)
 ┌──────────────────────────────────────────────────────────────┐
-│ bicameral-bot                                                │
-│                                                              │
-│  ┌─────────────┐     ┌────────────────────────────────────┐  │
-│  │ Gateway     │────▶│ Local daemon/core                  │  │
-│  │ adapters    │     │ validation + governance + audit    │  │
-│  └─────────────┘     └───────────────┬────────────────────┘  │
-│                                      │                       │
-│  ┌─────────────┐     ┌───────────────▼────────────────────┐  │
-│  │ protocol/   │◀───▶│ Local grounding + Review UX        │  │
-│  │ schemas     │     │ BindingEvidence + ReviewCommand    │  │
-│  └─────────────┘     └───────────────┬────────────────────┘  │
-│                                      │                       │
-│                         ┌────────────▼─────────────┐         │
-│                         │ Event store adapter       │         │
-│                         │ .bicameral/decisions YAML │         │
-│                         └───────────────────────────┘         │
+│ bicameral-bot                                                  │
+│                                                                │
+│  ┌─────────────┐     ┌────────────────────────────────────┐   │
+│  │ Gateway     │────▶│ Daemon / core                      │   │
+│  │ (HTTP edge) │     │ ToolRequest dispatch · validation  │   │
+│  └─────────────┘     │ governance policy · audit          │   │
+│                      └───────────────┬────────────────────┘   │
+│  ┌─────────────┐     ┌───────────────▼────────────────────┐   │
+│  │ protocol/   │◀───▶│ Local grounding · Review state     │   │
+│  │ schemas (v2)│     │ SymbolResolver · BindingEvidence   │   │
+│  └─────────────┘     └───────────────┬────────────────────┘   │
+│                         ┌────────────▼─────────────┐          │
+│                         │ Event-store adapter       │          │
+│                         │ git · drive · in-memory   │          │
+│                         └───────────────────────────┘          │
 └──────────────────────────────────────────────────────────────┘
           │ optional advisory query
           ▼
- Bicameral Cloud: hosted code graph / conflict oracle
+ Bicameral Cloud: hosted code graph / conflict oracle  (planned)
 ```
 
-Local bot responsibility:
-
-- gateway intake
-- protocol validation
-- review state
-- governance policy
-- local code grounding
-- Decision Ledger materialization
-- audit trail
-- skill-installed integration/mod configuration
-
-Cloud responsibility:
-
-- hosted code graph
-- cross-branch and cross-repo analysis
-- expensive indexing
-- blast-radius analysis
-- conflict prediction
-- grounding accuracy/latency optimization
-
-Cloud returns evidence and advisories. Local/team governance decides enforcement.
+The **local bot** owns gateway intake, protocol validation, review state, governance policy, local code grounding, Decision Ledger materialization, and the audit trail. The **cloud** (planned) owns the hosted code graph, cross-branch/cross-repo analysis, and conflict prediction — it returns evidence and advisories; local/team governance decides enforcement.
 
 ## Repository Layout
 
 ```text
-├── protocol/                # Shared schemas and conformance fixtures
-│   ├── README.md
-│   └── schemas/
-├── docs/adr/                # Architecture decisions owned by the bot runtime
+├── crates/                  # Rust workspace
+│   ├── bicameral-api/       # Protocol types: candidates, evidence, ToolRequest, governance
+│   ├── bicameral-runtime/   # Daemon, governance engine, event-store adapters, grounding, preflight
+│   ├── bicameral-gateway/   # Local HTTP gateway: ingest, ToolRequest dispatch, dashboard API
+│   ├── bicameral-config/    # Workspace-scoped configuration
+│   ├── bicameral-mods/      # EM-safe advisory mod manifests and fixture runs
+│   └── bicameral-audit/     # Audit receipts and the audit store
+├── src/                     # The `bicameral` binary (CLI entry point)
+├── dashboard/               # Local review dashboard (Ingestion Gate + Ledger View)
+├── protocol/                # Shared wire schemas and conformance fixtures (see protocol/README.md)
+│   └── schemas/             # Versioned JSON Schemas (v1 ingest, v2 ToolRequest), generated from Rust
+├── runtime/                 # Legacy ZeroClaw-scaffold notes (the runtime now lives in crates/, see runtime/README.md)
+├── docs/                    # ADRs, specs, plans, research, reviews
+├── tests/                   # Workspace-level integration tests
+├── scripts/                 # CI and tooling helpers
 ├── CONTEXT.md               # Project glossary and resolved terms
 └── README.md                # You are here
 ```
 
-## Related Repositories
-
-- [`bicameral-mcp`](https://github.com/BicameralAI/bicameral-mcp) — agent-facing MCP tool surface. Emits protocol-shaped commands/evidence into the bot.
-- [`bicameral-integrations`](https://github.com/BicameralAI/bicameral-integrations) — source adapters and EM-safe mods. Emits candidates/evidence/signals into the gateway.
-- [`bicameral-cloud`](https://github.com/BicameralAI/bicameral-cloud) — private hosted code graph and conflict oracle. Returns evidence/advisories, not authority.
-- [`bicameral-daemon`](https://github.com/BicameralAI/bicameral-daemon) — legacy/private architecture staging repo and current gold-standard documentation structure.
-
 ## Protocol Contracts
 
-The protocol lives in this repo under `protocol/` rather than in a separate repository. The bot owns protocol compatibility because it is the local authority boundary that all public edge surfaces enter.
+The protocol lives in this repo under [`protocol/`](protocol/README.md) rather than a separate repository: the bot is the local authority boundary that every public edge surface enters, so it owns protocol compatibility. Schemas are **generated from the Rust types** (`schemars`) and CI-guarded against drift — see [`protocol/schemas/`](protocol/schemas/README.md).
 
-Core object families:
+Two surface categories share object schemas but **never** share caller authority:
 
-- `SourceEvidence`
-- `DecisionCandidate`
-- `Decision`
-- `BindingHint`
-- `BindingEvidence`
-- `DependencySignal`
-- `ReviewCommand`
-- `ReviewEvent`
-- `GovernanceResult`
-- `ConflictSignal`
-- `GroundingSuggestion`
+- **`ToolRequest` / `ToolResponse`** — the canonical local tool API (MCP/CLI/TUI/dashboard → `ToolRequest` → daemon validation → governance → materialization), carrying an enforced `AuthorityContext`.
+- **`ExternalIngestEnvelope`** — external/source-system evidence submission; it cannot emit review commands, authority context, canonical decisions, signoff/compliance resolution, or blocking governance results.
+
+Core object families: `SourceEvidence`, `DecisionCandidate`, `Decision`, `BindingHint`, `BindingEvidence`, `DependencySignal`, `ReviewCommand`, `ReviewEvent`, `ReviewState`, `GovernanceResult`, `ConflictSignal`, `GroundingSuggestion`. See [`protocol/README.md`](protocol/README.md) for the full contract.
+
+## Testing
+
+```bash
+cargo test --workspace --locked        # full suite (api, runtime, gateway, mods, audit)
+cargo clippy --workspace -- -D warnings # lint gate (warnings are errors)
+cargo fmt --all -- --check             # formatting gate
+```
+
+After changing the `IngestRequest` / `IngestResponse` types, regenerate the committed wire schemas:
+
+```bash
+WRITE_SCHEMAS=1 cargo test -p bicameral-gateway --test schema_gen
+```
+
+## CI Gates
+
+Every push and pull request to `dev` / `main` runs:
+
+- **Rust CI** (`.github/workflows/rust.yml`) — `cargo fmt --check`, `cargo build --workspace --locked`, `cargo test --workspace --locked`, and `cargo clippy --workspace -- -D warnings`.
+- **Bicameral factory attestation** (`.github/workflows/factory-attestation.yml`) — governance/provenance attestation on PRs.
+- **Release** (`.github/workflows/release.yml`) — builds and publishes signed release artifacts on `v*` tags.
+
+## Related Repositories
+
+- [`bicameral-mcp`](https://github.com/BicameralAI/bicameral-mcp) — agent-facing MCP tool surface; maps tool calls to canonical `ToolRequest` commands. Emits into the bot; holds no local authority.
+- [`bicameral-integrations`](https://github.com/BicameralAI/bicameral-integrations) — read-only source adapters and EM-safe mods. Emits candidates/evidence/signals into the gateway.
+- [`bicameral-cloud`](https://github.com/BicameralAI/bicameral-cloud) — private hosted code graph and conflict oracle. Returns evidence/advisories, not authority.
+
+## Documentation
+
+- **Architecture & decisions**: [ADRs](docs/adr/) — incl. [0001 substrates](docs/adr/0001-local-daemon-gateway-and-event-store-substrates.md), [0002 agent surfaces / ToolRequest](docs/adr/0002-agent-surfaces-and-bot-runtime-interface.md), [0007 substrate-neutral governance](docs/adr/0007-substrate-neutral-governance-flow.md), [0010 snapshot-scoped graph contract](docs/adr/0010-snapshot-scoped-local-code-graph-contract.md), [0012 Rust SymbolResolver boundary](docs/adr/0012-rust-symbolresolver-boundary-and-followups.md)
+- **Specs**: [MCP integration v0.2](docs/specs/mcp-integration-v02.md) · [Enforcement Memory Projection](docs/specs/enforcement-memory-projection.md) · [Substrate migration](docs/SUBSTRATE-MIGRATION.md)
+- **Protocol**: [`protocol/`](protocol/README.md) · [`protocol/schemas/`](protocol/schemas/README.md)
+- **Context**: [`CONTEXT.md`](CONTEXT.md) (glossary and resolved terms) · [`docs/research/`](docs/research/) · [`docs/plans/`](docs/plans/) · [`docs/reviews/`](docs/reviews/)
 
 ## FAQ
 
 **Is Bicameral Bot just an ADR generator?**
-
 No. ADRs are one possible output. The core product is a grounded governance loop: evidence → candidate → review → materialization → preflight/enforcement/advisory feedback.
 
 **Why local first?**
-
-Because the most sensitive context is often local: code, branches, customer details, Slack excerpts, support threads, and implementation plans. A local bot lets teams start with useful grounding without outsourcing authority to a hosted control plane.
+The most sensitive context is local: code, branches, customer details, Slack excerpts, support threads, implementation plans. A local bot lets teams start with useful grounding without outsourcing authority to a hosted control plane.
 
 **Why daemon + gateway?**
-
-Every team's edge is different, but authority must be predictable. The gateway can be customized aggressively. The daemon/core should stay boring, typed, audited, and deterministic.
+Every team's edge is different, but authority must be predictable. The gateway can be customized aggressively; the daemon/core stays boring, typed, audited, and deterministic.
 
 **What is paid, then?**
-
-Scale and optimization: hosted organization-wide code graph, cross-branch/cross-repo conflict detection, historical indexing, blast-radius analysis, and better grounding recall/latency. Free/local Bicameral remains code-grounded.
-
-**Can an EM configure governance without writing production code?**
-
-That is the goal. Bicameral should ship skills that help EMs configure integrations, manifests, review roles, confidence surfaces, source trust, and governance modes. The outputs are files and policies that the bot can validate.
+Scale and optimization: a hosted organization-wide code graph, cross-branch/cross-repo conflict detection, historical indexing, blast-radius analysis, and better grounding recall/latency. Free/local Bicameral remains code-grounded.
 
 **Can a mod block a merge?**
-
 Not directly. A mod can emit a warning or dependency signal. Blocking requires governance policy, reviewed evidence, and a substrate that can honestly enforce the result.
 
-## Status
+## License
 
-This repo is currently architecture-first. The README, `CONTEXT.md`, `protocol/`, and ADRs define the product boundary that implementation should follow.
+Dual-licensed under either [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option. See [`NOTICE`](NOTICE) for third-party attribution (incl. the ZeroClaw runtime scaffold, [ADR-0009](docs/adr/0009-adopt-zeroclaw-runtime-scaffold.md)).

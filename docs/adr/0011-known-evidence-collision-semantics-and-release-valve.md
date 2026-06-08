@@ -4,6 +4,7 @@
 **Status:** proposed  
 **Level:** L1  
 **Extends:** ADR-0006 Ledger View, ADR-0007 governance flow, ADR-0010 graph evidence contract
+**Related:** `../releases/alpha/desync-ux-hitl-readiness.md`
 
 ## Problem
 
@@ -181,25 +182,10 @@ Graph readiness is checked before a Ledger View compliance or grounded-conflict
 read. It applies to the requested snapshot scope for the view, not to every
 Decision row individually.
 
-| `GraphReadiness.state` | Meaning | Automatic daemon action | Dashboard action | Required actor |
-|---|---|---|---|---|
-| `ready` | Required graph snapshot is available for the requested compliance or grounded read. | None. | Show grounded compliance, bindings, and grounded conflict state normally. | None. |
-| `indexing` | Snapshot or graph neighborhood is being built. | Continue indexing or lazy expansion. | Show view-level indexing state and allow status refresh. | Daemon. |
-| `stale` | Index exists but does not match the requested commit, index version, or parser/resolver version. | Revalidate or rebuild the graph snapshot. | Rebuild graph snapshot; if base or merge-base is missing, fetch or compute it before retrying. | Daemon; workspace member when fetching refs is required. |
-| `failed` | Indexing or revalidation failed. | None after failure, except retry when recoverable. | Show the failure reason, offer retry, and allow source-only review when policy permits. | Daemon or workspace member, depending on the failure. |
-| `not_configured` | Local graph support is unavailable for this workspace. | None. | Configure local graph support, request hosted/team graph check, or proceed source-only when policy permits. | Workspace member or admin. |
-
-ADR-0010 graph evidence states then map to dashboard behavior as follows:
-
-| `GraphEvidenceState` | Classification | Retryable | Dashboard behavior | Required actor |
-|---|---|---|---|---|
-| `verified` | Positive verified evidence. | No. | May materialize `BindingEvidence`, support compliance conclusions, or support blocking governance results when policy accepts the evidence. | None unless policy requires review. |
-| `not_found` | Verified negative evidence: the requested snapshot was inspected and the target symbol, file, edge, or range was absent. | Yes, with a different target or snapshot. | Show that the inspected target was absent. If that contradicts the intended binding, offer binding refinement, retry at another snapshot, or source-only review. | Reviewer or workspace member only when correction is needed. |
-| `unknown_not_indexed` | Usually a readiness or lazy-expansion gap. | Yes. | Queue indexing or lazy expansion and show view-level `indexing`, unless the unresolved gap remains scoped to one Decision after retry. | Daemon first. |
-| `unknown_stale` | Usually a readiness or revalidation gap. | Yes. | Rebuild or revalidate the snapshot and show view-level `stale`. If accepted binding evidence no longer matches its declared snapshot, mark the Decision `needs_grounding_review`. | Daemon first; reviewer for mismatched accepted evidence. |
-| `ambiguous` | Decision-specific grounding issue. | Yes, with disambiguation. | Mark the Decision `needs_grounding_review`, show candidate occurrences, and allow the reviewer to choose an occurrence or refine the binding hint. | Reviewer or workspace member. |
-| `unsupported` | Capability limit for exact local validation. | Sometimes. | Block verified binding or compliance from this evidence. If tied to a Decision binding, show `needs_grounding_review`; allow hosted check, source-only/advisory review, or manual binding revision. | Reviewer, workspace member, or admin depending on the action. |
-| `approximate_candidate` | Search hint, not graph evidence. | Yes, by exact validation. | Show as a suggestion only. Allow exact validation or query refinement. It must not materialize a binding or produce a blocking governance result. | Daemon or reviewer. |
+ADR-0010 is the single source of truth for `GraphReadiness` and
+`GraphEvidenceState` meanings, retryability, surface behavior, and required
+actors. This ADR only adds the release-valve rule: unresolved graph grounding
+must not produce `collision_pending`.
 
 Unresolved graph grounding must not produce `collision_pending`. Source-only
 signoff remains allowed when no conflict is known, and an approved Decision may
@@ -218,6 +204,13 @@ should carry state, snapshot scope, reason, retryability, required actor, and
 allowed actions such as refresh status, retry index, fetch base ref, compute
 merge-base, rebuild graph snapshot, request hosted graph check, configure local
 graph, or proceed source-only.
+
+Alpha UX and HITL routing for those readiness and grounding gaps are defined in
+`../releases/alpha/desync-ux-hitl-readiness.md`. In alpha, unresolved graph
+gaps should be shown as `review_needed`, `readiness_blocked`, or `source_only`
+product states with explicit human actions. They must not be collapsed into
+`collision_pending`, and they must not be hidden behind a generic "no conflict"
+result.
 
 ## Consequences
 

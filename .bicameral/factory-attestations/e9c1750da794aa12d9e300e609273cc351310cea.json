@@ -79,11 +79,11 @@
   "end_of_session_capture": {
     "run": true,
     "factory_pr": null,
-    "notes": "ADR-0012 records the Rust SymbolResolver boundary and follow-up scope after #50 was implemented by Devin. No new reusable factory artifact or correction was discovered; product-context terms GraphSnapshot, GraphEvidenceState, and SymbolOccurrence were already promoted into CONTEXT.md."
+    "notes": "ADR-0010 records cross-snapshot BindingLineage semantics for #82. No new reusable factory artifact or correction was discovered; BindingLineage was promoted into product CONTEXT.md."
   },
   "attested_by": "Codex",
-  "timestamp": "2026-06-02T05:30:00Z",
+  "timestamp": "2026-06-02T23:51:33Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "docs/50-rust-symbolresolver-adr",
+  "target_branch": "docs/82-binding-lineage-rfq",
   "agent": "Codex"
 }

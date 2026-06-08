@@ -6,6 +6,7 @@
 
 use crate::dashboard::{ComplianceState, SignoffState};
 use chrono::{DateTime, Utc};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -95,7 +96,7 @@ impl Decision {
 }
 
 /// Candidate lifecycle state (spec §2.2 candidate_state).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CandidateState {
     Proposed,
@@ -106,7 +107,7 @@ pub enum CandidateState {
 /// Review lifecycle state from MCP v0.2 spec §2.2.
 ///
 /// Tracks where a candidate or decision is in the governance pipeline.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewLifecycleState {
     Advisory,
@@ -124,7 +125,7 @@ pub enum ReviewLifecycleState {
 ///
 /// Separating levels prevents collapsing product intent, architectural
 /// constraint, and implementation detail into a single undifferentiated pile.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DecisionLevel {
     /// L1: Product-level decisions (what and why)

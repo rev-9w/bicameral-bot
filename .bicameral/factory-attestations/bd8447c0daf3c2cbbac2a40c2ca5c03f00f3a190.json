@@ -11,7 +11,15 @@
     "blueprints/factory-attestation.md",
     "skills/factory-skill-manifest.json",
     "skills/bic/pre-pr-factory-attestation/SKILL.md",
-    "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md"
+    "skills/bic/promote-domain-entity/SKILL.md",
+    "skills/mattpocock/engineering/grill-with-docs/SKILL.md",
+    "skills/mattpocock/engineering/grill-with-docs/CONTEXT-FORMAT.md",
+    "skills/mattpocock/engineering/grill-with-docs/ADR-FORMAT.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
   ],
   "context_evidence": {
     "README.md": {
@@ -21,7 +29,7 @@
     },
     "CONTRIBUTING.md": {
       "source": "agent-declared",
-      "reason": "Materially shaped PAMA contribution posture, local setup divergence handling, and end-of-session capture.",
+      "reason": "Materially shaped product PR posture and local setup divergence handling.",
       "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
     },
     "INSTRUCTIONS.md": {
@@ -31,7 +39,7 @@
     },
     "CONTEXT.md": {
       "source": "agent-declared",
-      "reason": "Materially shaped authority-boundary and Bicameral product vocabulary for the ADR updates.",
+      "reason": "Materially shaped authority-boundary and Bicameral product vocabulary for the protocol merge.",
       "sha256": "2c4f364106ea75b8a742c20bb33b7015e2860af9cfc239164b20c5ca4d78a7b8"
     },
     "PAMA.md": {
@@ -54,26 +62,61 @@
       "reason": "Materially shaped creation and validation of this product PR attestation.",
       "sha256": "56c0c0e0cb1fce20cafbe4f485894a8126a0756debffcf4678e1e0e03ef1aa2e"
     },
-    "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md": {
+    "skills/bic/promote-domain-entity/SKILL.md": {
       "source": "agent-declared",
-      "reason": "Lightly shaped the ADR review posture and decision-language alignment pass.",
-      "sha256": "1ece0c6bf0eef08bcb8882c9e945655712da089b65e262ac91b54d3a617ef352"
+      "reason": "Materially shaped the #152 domain-entity promotion disposition and CONTEXT.md glossary update.",
+      "sha256": "bb83a81d8aedd5b94142c0af2bc19241046c048d9fe2f59be402fa6c726b5215"
+    },
+    "skills/mattpocock/engineering/grill-with-docs/SKILL.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped the owner-questioning workflow used to resolve #152 terminology.",
+      "sha256": "0ab3954a4ea0ddf272eef39816f0eab24e1136ee0ac56b0dcdadeb5c67a7f25f"
+    },
+    "skills/mattpocock/engineering/grill-with-docs/CONTEXT-FORMAT.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped the glossary-only CONTEXT.md update format.",
+      "sha256": "b8cc318f2a4285b530e908b6bc43901c3c5cd11100362636bbc4216639bef597"
+    },
+    "skills/mattpocock/engineering/grill-with-docs/ADR-FORMAT.md": {
+      "source": "agent-declared",
+      "reason": "Materially shaped the decision not to create a new ADR for #152.",
+      "sha256": "f1f36cd3f8d3b6474ddd5855da4e233bfc4ae1a1c5024909ccf11871819a41b2"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract declared for the PR attestation gate."
     }
   },
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
     "unresolved_items": [],
-    "notes": "The local factory context file records a49323bdca3e13e23f8193fccf27826ff07844ea, while the actual factory checkout used for this PR is bd8447c0daf3c2cbbac2a40c2ca5c03f00f3a190. This attestation is commit-grounded to the actual checkout. The unrelated untracked .hermes/ directory was left out of the product diff."
+    "notes": "The product repo local factory context points at a removed /private/tmp factory checkout. The available sibling checkout at /Users/jinhongkuan/github/bicameral-factory was used instead and is at the factory commit recorded in this attestation. Existing unrelated untracked product-repo files were left untouched."
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "The session discovered a reusable CONTEXT.md formatting rule: separate domain entities from formal relationship facts and reserve terminology notes for likely misuse. Promoted to bicameral-factory in PR #18."
+    "notes": "Linked alpha release documentation to the cognitive-debt reduction product-line context proposed in BicameralAI/bicameral-factory#38, while keeping runtime/API/UX constraints in the product repo. Later updated the bot authority model with ADR-0022 so MCP alpha review routing derives from Product Owner / Workspace Member authority instead of per-candidate reviewer lists. No reusable factory procedure, correction, or new factory-domain entity was identified."
   },
-  "attested_by": "Codex",
-  "timestamp": "2026-05-30T09:03:07Z",
+  "attested_by": "OpenAI Codex",
+  "timestamp": "2026-06-07T03:50:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "document-promotion-demotion-workflow",
-  "agent": "Codex",
-  "session": "local-cli-session"
+  "target_branch": "main",
+  "agent": "OpenAI Codex",
+  "session": "Link alpha desync UX docs to cognitive-debt product line; define product owner authority boundary"
 }

@@ -40,6 +40,14 @@ only reviewed graph evidence and snapshot identity. The git-backed event store
 must not grow a canonical `.bicameral/graphsnapshots/` directory for graph
 internals.
 
+The code graph validates code facts; it does not own Bicameral's durable
+decision-to-code relationship semantics. A verified graph fact may support a
+binding proposal, but the selected event store substrate is the only place where
+that proposal becomes accepted `BindingEvidence`. SurrealDB materializes those
+accepted binding events into queryable enforcement-memory edges, such as
+`decision -binds_to-> code_region`, so preflight, Ledger View, compliance reads,
+and architecture-viability evaluation can traverse them efficiently.
+
 ## Definitions
 
 ### GraphSnapshot
@@ -86,9 +94,12 @@ It carries:
 - structural hash, when available
 - parser/resolver evidence metadata
 
-### DecisionBinding
+### BindingEvidence
 
-A `DecisionBinding` links a decision or candidate to either a verified `SymbolOccurrence` or a stable symbol identity plus the snapshot where that identity was validated.
+`BindingEvidence` is a governance/evidence object that records an accepted
+relationship between a decision or candidate and either a verified
+`SymbolOccurrence` or a stable symbol identity plus the snapshot where that
+identity was validated.
 
 It carries:
 
@@ -98,15 +109,49 @@ It carries:
 - `validated_sha`
 - occurrence evidence or stable symbol evidence
 
-`DecisionBinding` or `BindingEvidence` is the canonical record that a graph
-claim influenced Ledger state. It stores the graph snapshot identity and
-reviewed evidence needed for audit; it does not store the full graph index.
+`BindingEvidence` is the canonical record that a verified graph fact influenced
+Ledger state. It stores the graph snapshot identity and reviewed evidence
+needed for audit; it does not store the full graph index. The code graph does
+not own this record after acceptance. The event store replays it, and the
+Enforcement Memory Projection turns it into operational relationships for
+queries and views.
 
-## Evidence States
+### BindingLineage
+
+A `BindingLineage` relates binding observations for the same Decision target
+across multiple `GraphSnapshot`s.
+
+Lineage is not the same thing as one accepted `BindingEvidence` record. A
+`BindingEvidence` record is evidence that a target was verified at one snapshot.
+Lineage is the derived or governed claim that later observations are the same
+continuing target rather than a new target, an ambiguous move, or a divergent
+branch-local binding.
+
+## Graph Validation Failure Modes
 
 Graph and validation APIs must distinguish evidence state from ranking confidence.
 
-Allowed states:
+ADR-0010 is the single source of truth for graph readiness and graph evidence
+failure modes. Other ADRs may describe how a product surface reacts to these
+states, but they should not redefine the state meanings.
+
+### GraphReadiness
+
+Graph readiness is checked before a Ledger View compliance or grounded-conflict
+read. It applies to the requested snapshot scope for the view, not to every
+Decision row individually.
+
+| `GraphReadiness.state` | Meaning | Automatic daemon action | Surface action | Required actor |
+|---|---|---|---|---|
+| `ready` | Required graph snapshot is available for the requested compliance or grounded read. | None. | Show grounded compliance, bindings, and grounded conflict state normally. | None. |
+| `indexing` | Snapshot or graph neighborhood is being built. | Continue indexing or lazy expansion. | Show view-level indexing state and allow status refresh. | Daemon. |
+| `stale` | Index exists but does not match the requested commit, index version, parser version, or resolver version. | Revalidate or rebuild the graph snapshot. | Show view-level stale state; offer rebuild, fetch base ref, or compute merge-base when needed. | Daemon; workspace member when fetching refs is required. |
+| `failed` | Indexing or revalidation failed. | None after failure, except retry when recoverable. | Show the failure reason, offer retry, and allow source-only review when policy permits. | Daemon or workspace member, depending on the failure. |
+| `not_configured` | Local graph support is unavailable for this workspace. | None. | Configure local graph support, request hosted/team graph check, or proceed source-only when policy permits. | Workspace member or admin. |
+
+### GraphEvidenceState
+
+Allowed graph evidence states:
 
 - `verified`: proven against the requested snapshot.
 - `not_found`: the relevant snapshot and required files were inspected, and the symbol or edge is absent.
@@ -116,7 +161,145 @@ Allowed states:
 - `unsupported`: language, file type, generated artifact, or resolver behavior is outside supported exact validation.
 - `approximate_candidate`: search or ranking found a possible match, but it is not verified graph evidence.
 
-Only `verified` graph claims may materialize bindings, support compliance conclusions, or produce blocking governance results. `approximate_candidate`, `unknown_*`, `ambiguous`, and `unsupported` results may suggest next steps, but they cannot be promoted into verified `BindingEvidence`.
+Only `verified` graph claims may be accepted as `BindingEvidence`, support
+compliance conclusions, or produce blocking governance results. The code graph
+does not materialize those outcomes by itself; policy/review and the selected
+event store substrate do. `approximate_candidate`, `unknown_*`, `ambiguous`,
+and `unsupported` results may suggest next steps, but they cannot be promoted
+into verified `BindingEvidence`.
+
+Evidence states map to product behavior as follows:
+
+| `GraphEvidenceState` | Classification | Retryable | Surface behavior | Required actor |
+|---|---|---|---|---|
+| `verified` | Positive verified evidence. | No. | May support accepted `BindingEvidence`, compliance conclusions, or blocking governance results when policy accepts the evidence. | None unless policy requires review. |
+| `not_found` | Verified negative evidence: the requested snapshot was inspected and the target symbol, file, edge, or range was absent. | Yes, with a different target or snapshot. | Show that the inspected target was absent. If that contradicts the intended binding, offer binding refinement, retry at another snapshot, or source-only review. | Reviewer or workspace member only when correction is needed. |
+| `unknown_not_indexed` | Usually a readiness or lazy-expansion gap. | Yes. | Queue indexing or lazy expansion and show view-level `indexing`, unless the unresolved gap remains scoped to one Decision after retry. | Daemon first. |
+| `unknown_stale` | Usually a readiness or revalidation gap. | Yes. | Rebuild or revalidate the snapshot and show view-level `stale`. If accepted binding evidence no longer matches its declared snapshot, mark the Decision `needs_grounding_review`. | Daemon first; reviewer for mismatched accepted evidence. |
+| `ambiguous` | Decision-specific grounding issue. | Yes, with disambiguation. | Mark the Decision `needs_grounding_review`, show candidate occurrences, and allow the reviewer to choose an occurrence or refine the binding hint. | Reviewer or workspace member. |
+| `unsupported` | Capability limit for exact local validation. | Sometimes. | Block verified binding or compliance from this evidence. If tied to a Decision binding, show `needs_grounding_review`; allow hosted check, source-only/advisory review, or manual binding revision. | Reviewer, workspace member, or admin depending on the action. |
+| `approximate_candidate` | Search hint, not graph evidence. | Yes, by exact validation. | Show as a suggestion only. Allow exact validation or query refinement. It must not materialize a binding or produce a blocking governance result. | Daemon or reviewer. |
+
+Graph readiness and graph evidence states are graph facts unless policy or a
+reviewer accepts them as governance facts. A failure mode such as `stale`,
+`unknown_not_indexed`, or `ambiguous` must not by itself become a durable
+Decision lifecycle event.
+
+## Graph Facts vs Governance Facts
+
+A graph fact is a recomputable claim about code evidence at a `GraphSnapshot`.
+For example: "this binding still verifies at snapshot X" or "this symbol is
+not found at snapshot Y." Graph facts belong in graph stores, local caches,
+view models, preflight output, and advisory UI unless they are accepted as
+shared authority.
+
+A governance fact is an accepted authority transition that affects Decision
+Ledger state, review state, compliance state, signoff, or enforcement. For
+example: "this verified binding was accepted as `BindingEvidence`," "this
+revalidation resolved `needs_grounding_review`," or "this compliance verdict is
+safe enough to block or unblock a merge." Governance facts must be materialized
+through the selected event store substrate so they replay from the Decision
+Ledger.
+
+Successful revalidation at a later snapshot is therefore derived view state by
+default. It becomes durable only when policy or a reviewer accepts it as shared
+authority. The original `BindingEvidence` remains immutable and continues to
+describe the snapshot where it was first verified; later snapshots may produce
+derived currentness, a durable revalidation/compliance event, or a grounding
+review state, but they must not rewrite the original evidence.
+
+## Graph Facts vs Governance Facts
+
+A graph fact is a recomputable claim about code evidence at a `GraphSnapshot`.
+For example: "this binding still verifies at snapshot X" or "this symbol is
+not found at snapshot Y." Graph facts belong in graph stores, local caches,
+view models, preflight output, and advisory UI unless they are accepted as
+shared authority.
+
+A governance fact is an accepted authority transition that affects Decision
+Ledger state, review state, compliance state, signoff, or enforcement. For
+example: "this verified binding was accepted as `BindingEvidence`," "this
+revalidation resolved `needs_grounding_review`," or "this compliance verdict is
+safe enough to block or unblock a merge." Governance facts must be materialized
+through the selected event store substrate so they replay from the Decision
+Ledger.
+
+Successful revalidation at a later snapshot is therefore derived view state by
+default. It becomes durable only when policy or a reviewer accepts it as shared
+authority. The original `BindingEvidence` remains immutable and continues to
+describe the snapshot where it was first verified; later snapshots may produce
+derived currentness, a durable revalidation/compliance event, or a grounding
+review state, but they must not rewrite the original evidence.
+
+## Binding Lineage Across Snapshots
+
+An accepted `BindingEvidence` record is valid as verified graph evidence only
+for the `GraphSnapshot` where it was produced. It may be used as the starting
+point for later revalidation, but it must not be treated as automatically
+verified at future snapshots.
+
+When the same target still verifies at a later snapshot, the daemon may present
+that as derived currentness in a view or preflight response. It should create a
+durable event only when policy or reviewer action needs shared authority: for
+example, resolving compliance, clearing `needs_grounding_review`, recording
+reviewer-accepted revalidation, or supporting a merge-blocking governance
+result. Durable history accumulates accepted binding and revalidation facts; it
+does not mutate or replace old binding evidence.
+
+When the target moves, the graph layer may call it the same lineage only if it
+has verified evidence at the later snapshot plus enough identity continuity to
+distinguish a move from a different target. Depending on binding type and
+language support, that continuity may include:
+
+- the previous `binding_id` or lineage root the caller is revalidating;
+- original and current `graph_snapshot_id`;
+- original and current `validated_sha`;
+- stable target kind and binding type;
+- file path, range, and content hash before and after the move;
+- symbol name and qualified name when available;
+- structural hash or resolver-specific symbol identity;
+- parser and resolver versions or capture metadata;
+- evidence state and validator identity.
+
+If the target content hash or structural hash still matches after a rebase, but
+`validated_sha` changes, the graph result is not stale solely because the commit
+changed. If validation runs against the rebased snapshot and returns
+`verified`, the later observation is verified for that later snapshot. If the
+system only has an old validation token or old index for the pre-rebase SHA, the
+result is `unknown_stale` or a snapshot mismatch until revalidation runs at the
+new snapshot.
+
+If two branches bind the same Decision to different symbols, ranges, or files,
+the graph layer should classify that as divergent binding evidence or parallel
+lineage, not as a conflict by itself. It becomes a conflict only when governance
+or policy accepts evidence that the divergent bindings represent incompatible
+Decision meaning, implementation behavior, compliance, or scope. If the
+available graph evidence cannot distinguish a move from two possible targets,
+the graph state is `ambiguous` and should route to grounding review rather than
+`collision_pending`.
+
+The minimum durable payload for auditable binding lineage should include the
+fields already required for one binding event plus lineage-aware identifiers and
+before/after evidence when a revalidation or replacement is materialized:
+
+- decision id;
+- binding id and, when present, lineage root or prior binding id;
+- binding type and target kind;
+- original and current `graph_snapshot_id`;
+- original and current `validated_sha`;
+- evidence state;
+- file path, line range, and content hash;
+- symbol name and qualified name when the binding is symbol-based;
+- structural hash or resolver-specific symbol identity when available;
+- parser/resolver version and capture metadata when available;
+- actor, validator, timestamp, and reviewer/governance result id for durable
+  events.
+
+These payload fields preserve replay and audit without persisting the full graph
+index. The exact event shape may be a future `RevalidateBinding` event, a
+`ResolveCompliance` event carrying binding-verdict evidence, or another
+governed event type. Whatever shape is chosen must preserve the distinction
+between graph facts and governance facts.
 
 ## Required API Contract
 
@@ -197,6 +380,58 @@ The minimum local set is:
 - merge-base between `HEAD` and authoritative base when running base-vs-HEAD or branch-delta checks.
 
 The local daemon is not responsible for seeing every branch or every developer's private work unless those refs are locally present and the requested snapshot can be resolved.
+
+## Branch Visibility Boundary
+
+Local binding visibility is snapshot-scoped, not branch-scoped. A branch or PR
+name may help the caller ask for the intended code state, but the graph layer's
+verified answer is always about a resolved `GraphSnapshot`. In git-backed
+workspaces that means `repo_id`, `commit_sha`, and `index_version`; `ref_name`
+is provenance because refs move.
+
+When a caller requests a branch, PR head, base ref, merge-base, or other ref,
+the local daemon must first resolve it to a snapshot it can inspect. If the ref
+is not locally available, cannot be resolved, requires hosted/team branch
+visibility, or resolves to an index that is stale for the requested parser or
+resolver version, the result is a snapshot-resolution or `GraphReadiness`
+failure. It must not be reported as `verified`, and it must not be collapsed
+into `not_found`. `not_found` is reserved for the case where the requested
+snapshot was available and inspected and the target symbol, file, edge, or range
+was absent.
+
+The local branch-spanning checks that may run without hosted/team visibility
+are checks over locally resolved snapshots:
+
+- `HEAD` grounding;
+- authoritative-base grounding when that ref is present locally;
+- merge-base grounding when both sides are locally resolvable;
+- base-vs-`HEAD` drift or branch-delta checks over those snapshots;
+- same-symbol or same-occurrence contradiction checks over those snapshots.
+
+Active PR visibility, team-wide branch manifests, other developers' private
+branches, stale-branch sweeps, cross-repo branch analysis, and Conflict Oracle
+behavior require hosted/team graph visibility unless every requested snapshot is
+already present and resolvable locally. Hosted/team graph output remains graph
+evidence, advisory evidence, or a proposed `GovernanceResult`; it does not
+become durable Decision Ledger authority unless bot governance accepts and
+materializes the resulting event through the selected event store substrate.
+
+Drive-backed or basic-store workspaces may still bind Decisions to code by
+selecting an explicit git-derived `GraphSnapshot` or hosted/imported equivalent.
+The Drive event store preserves the accepted Decision Ledger event, binding
+evidence, and snapshot identity, but Drive does not add branch-local proposal
+isolation, PR-native review, native merge conflict resolution, or CI merge-gate
+enforcement. Those are Git substrate capabilities, not different graph evidence
+semantics.
+
+Git-backed workspaces may surface branch-local binding events in PR review and
+may turn policy-accepted blocking governance results into CI or merge-gate
+behavior when the adapter advertises that capability. The graph evidence
+underneath is the same evidence vocabulary used by Drive and other substrates:
+verified graph facts may block when policy accepts them; missing local branch
+visibility, hosted-only scope, stale indexes, unsupported language, ambiguity,
+or approximate matches remain readiness/advisory states until explicitly
+accepted through governance.
 
 ## Free / Local Product Boundary
 

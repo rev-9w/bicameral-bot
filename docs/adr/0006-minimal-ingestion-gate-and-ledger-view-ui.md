@@ -5,7 +5,8 @@
 **Date:** 2026-05-27
 **Status:** draft
 **Level:** L1
-**Related:** ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0007
+**Related:** ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0007;
+`../specs/dashboard-removal-shred-policy.md`
 **UI reference:** historical mockup at `/Users/jinhongkuan/github/bicameral/site/src/routes/mockup`
 
 ## Context
@@ -166,6 +167,11 @@ as reject, supersede, remove, or equivalent authority-lowering commands. Those
 actions are direct in the UI sense: they do not require recreating a candidate.
 They still emit substrate-neutral review commands and materialize through
 governance and the selected event store substrate.
+Removal-like actions are refined in
+`../specs/dashboard-removal-shred-policy.md`: ordinary Ledger View actions use
+demote/reject, supersede, mark-different-scopes, request-context, or
+untrack-source semantics, while destructive/privacy/legal erasure belongs to a
+separate Shred workflow rather than an ordinary dashboard delete button.
 
 ## Required Data Contracts For The Two Pages
 
@@ -291,6 +297,9 @@ Optional supporting controls such as member invites, settings, source configurat
 - Agent-discovered gaps are visually distinct from approved decisions.
 - Manual Decision creation is not available in the dashboard; all Decision creation goes through candidate promotion.
 - Ledger demotion actions may be initiated directly from Ledger View, but must emit review commands rather than writing event-store internals.
+- Ordinary Ledger View does not expose hard delete; destructive/privacy/legal
+  erasure is reserved for Shred as defined in
+  `../specs/dashboard-removal-shred-policy.md`.
 - Mods can only feed the Ingestion Gate / candidate pipeline; canonical writes happen through governance and event store adapters.
 - The spike does not introduce additional top-level product pages beyond Ingestion Gate and Ledger View.
 

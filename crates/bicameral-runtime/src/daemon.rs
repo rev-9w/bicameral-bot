@@ -56,6 +56,8 @@ pub async fn run_with_dashboard(
                         rs.evidence,
                         rs.candidates,
                         rs.decisions,
+                        rs.bindings,
+                        rs.binding_content_hashes,
                     )
                     .await;
                 if count > 0 {

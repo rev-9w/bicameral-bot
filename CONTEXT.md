@@ -9,6 +9,15 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `Decision`
 : Binding constraint on implementation.
 
+`Product`
+: Governance scope for Decisions, source evidence, review, and member participation.
+
+`Product Owner`
+: Accountable reviewer for a Product's Decision meaning and signoff.
+
+`Workspace Member`
+: Participant who may contribute evidence, request review, or perform allowed member actions for a Product.
+
 `DecisionCandidate`
 : Extracted claim awaiting governed promotion into the Decision Ledger.
 
@@ -24,20 +33,50 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `BindingEvidence`
 : Reviewable evidence relating a Decision to a code path, symbol, diff, dependency, workflow, or deploy surface.
 
+`BindingProposal`
+: Runtime or codegraph prevalidation output that carries verified graph facts for a requested binding before governance acceptance.
+
+`Binding Revalidation`
+: Governed evaluation of whether accepted BindingEvidence still holds at a later GraphSnapshot.
+
+`RevalidationOutcome`
+: Accepted result of Binding Revalidation, such as confirmed, replaced, failed, or inconclusive.
+
+`ReasoningArtifact`
+: Immutable advisory output from a configured reasoning provider for one reasoning task and canonical request. It may support candidates, hints, summaries, and rationale, but it is not Decision Ledger authority.
+
+`BindingLineage`
+: Derived or governed relationship that connects BindingEvidence and Binding Revalidation observations for the same Decision target across GraphSnapshots.
+
 `GraphSnapshot`
 : Named code snapshot against which local or hosted graph evidence is validated. In git-backed workspaces this is anchored by repository identity, commit SHA, and graph index version; branch names are provenance, not durable identity.
 
 `SymbolOccurrence`
 : Symbol observed at a specific GraphSnapshot with enough path, range, content hash, and parser or resolver evidence to support reviewable grounding.
 
+`CodeTargetIdentity`
+: Continuity evidence used to relate code targets across GraphSnapshots when line ranges, file locations, or implementation structure change.
+
 `GovernanceResult`
 : Substrate-neutral outcome of governance or conflict analysis.
+
+`ExternalIngestEnvelope`
+: Evidence-submission contract for external source integrations such as Jira, Fathom, Slack, Notion, GitHub, or support inboxes.
+
+`ToolRequest`
+: Action contract for local tool surfaces such as MCP, CLI, dashboard, or TUI.
+
+`Egress`
+: Outbound publication, notification, sync, or annotation from Bicameral to an external system.
 
 `CollisionCheck`
 : Evaluation that compares a Decision against known evidence and active Decisions for contradictions. A clean result means no conflict is known within available evidence, not global proof that no conflict exists.
 
 `ModManifest`
 : Declarative configuration artifact for EM-safe evidence-producing mods.
+
+`Enforcement Path`
+: Evaluation lens for asking whether Bicameral's architecture can make an accepted Decision affect constrained work. It is not itself a hotpath routing model.
 
 ### Lifecycle Verbs
 
@@ -47,11 +86,33 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `Demote`
 : Governed Ledger View transition that lowers a Decision's authority without recreating it as a candidate.
 
+`Refresh extraction`
+: User-facing action that requests a new hosted ReasoningArtifact for the same extraction task despite an existing memoized artifact.
+
+`ReasoningArtifact replacement`
+: Team-visible hosted transition that marks a refreshed ReasoningArtifact as current and supersedes the prior hosted artifact for that extraction task.
+
 ## Relationships
 
 `DecisionCandidate` cites `SourceEvidence` [0..*].
 
+`Product` has `Product Owner` [1].
+
+`Product` has `Workspace Member` [0..*].
+
+`Decision` belongs to `Product` [1].
+
+`DecisionCandidate` may reference `ReasoningArtifact` [0..*].
+
 `Decision` cites `SourceEvidence` [1..*].
+
+`BindingProposal` may become `BindingEvidence` [0..1].
+
+`Binding Revalidation` evaluates `BindingEvidence` [1].
+
+`Binding Revalidation` produces `RevalidationOutcome` [1].
+
+`CodeTargetIdentity` relates code targets across `GraphSnapshot`s [0..*].
 
 `SourceEvidence` points into `SourceSnapshot` [1].
 
@@ -62,6 +123,10 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `Promote` turns `DecisionCandidate` into `Decision` [0..1].
 
 `Demote` targets `Decision` [1].
+
+`Refresh extraction` creates `ReasoningArtifact` [1].
+
+`ReasoningArtifact replacement` supersedes `ReasoningArtifact` [1].
 
 ## Supporting Terms
 
@@ -86,6 +151,21 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `GraphEvidenceState`
 : Evidence state of a graph or symbol claim, such as verified, not found, unknown_not_indexed, unknown_stale, ambiguous, unsupported, or approximate candidate. Only verified graph claims can become BindingEvidence or support blocking governance results.
 
+`Graph fact`
+: Recomputable claim about code evidence at a GraphSnapshot.
+
+`Governance fact`
+: Accepted authority transition that affects Decision Ledger state, review state, compliance state, signoff, or enforcement.
+
+`Enforcement state`
+: Architectural assessment of whether an Enforcement Path is unknown, detectable, reachable, actionable, enforced, degraded, or broken.
+
+`Enforcement Memory Projection`
+: Rebuildable SurrealDB projection that connects accepted Decisions, source evidence, bindings, code/work context, signoff, compliance checks, and operational observations so Bicameral can query whether authority is reflected in implementation.
+
+`Operational receipt`
+: Rebuildable daemon-side record that an enforcement-related check, search, preflight, or local surface happened, useful for debugging, architecture evaluation, and local audit, but not itself an accepted governance fact.
+
 `Known evidence`
 : Evidence available to Bicameral at a point in time, including reviewed source evidence, explicit conflict metadata, feature/scope hints, verified binding evidence, accepted hosted advisories, and drift/compliance evidence. Unknown evidence is not assumed clean.
 
@@ -101,12 +181,26 @@ Bicameral captures implementation-constraining decisions from product, code, and
 `Protocol folder`
 : In-repo `protocol/` module containing shared object schemas and conformance fixtures used by bot, MCP, integrations, and cloud clients.
 
+`Shared object schema`
+: Reusable protocol schema for a core domain object shared by multiple surface contracts.
+
 ## Terminology Notes
 
 - `Decision` is not a suggestion, opinion, note, or general product knowledge.
+- `Product Owner` is the default alpha reviewer for product-scoped Decision meaning; it is not a per-candidate reviewer assignment field.
+- `Workspace Member` is not a domain-specific role such as compliance owner, payments owner, or security owner.
 - `DecisionCandidate` is non-canonical until governance policy accepts a review command and the selected event store substrate materializes the event.
+- `BindingProposal` is not accepted `BindingEvidence`; it becomes governance evidence only after daemon governance accepts the transition and the selected event store substrate materializes the accepted event.
+- Use `Binding Revalidation` for the domain concept; `RevalidateBindingPayload` is an implementation payload name.
+- `ReasoningArtifact` is not canonical Decision Ledger authority, model truth, ReviewEvent authority, or a substitute for governance policy.
+- `Refresh extraction` is not Decision promotion; it creates a new hosted advisory artifact for team-visible replacement review.
 - `Source` is not immutable evidence; immutable evidence is cited through `SourceSnapshot` and `SourceEvidence`.
 - `Ledger View`, dashboards, SurrealDB, search indexes, and hosted graphs are not durable authority.
+- SurrealDB is the Enforcement Memory Projection, not an event authority substrate.
+- `Enforcement Path` is an architectural evaluation method, not a required hotpath subsystem.
+- `Operational receipt` is not a governance event; a receipt that later justifies, challenges, or changes shared authority must be represented through the event store.
 - `Signoff` is not compliance, drift, or grounding status.
 - `No conflict` means no known unresolved conflict within available evidence, not global consistency across unseen branches, repos, future implementation, or unimplemented checks.
 - Frontend, CLI, MCP, connector, and mod surfaces must not create Decisions directly; they use `Promote`.
+- External ingest envelopes and tool requests share object vocabulary, but they are separate contracts with different authority and actor semantics.
+- Ingest, tool, and egress are separate surface categories: ingest imports evidence, tools request governed actions or queries, and egress exports Bicameral state or advisories outward.

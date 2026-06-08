@@ -14,6 +14,9 @@ bicameral-audit.workspace = true
 anyhow.workspace = true
 axum.workspace = true
 chrono.workspace = true
+once_cell.workspace = true
+regex.workspace = true
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -24,5 +27,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+schemars.workspace = true
+serde_json.workspace = true
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }

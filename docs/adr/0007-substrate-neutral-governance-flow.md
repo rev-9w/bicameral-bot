@@ -92,6 +92,7 @@ The core domain vocabulary is shared across substrates:
 - `EvidenceReference`
 - `DecisionCandidate`
 - `Decision`
+- `Tracked Decision`
 - `ReviewCommand`
 - `ReviewEvent`
 - `ReviewState`
@@ -113,6 +114,9 @@ Connectors and mods may add metadata, but they must map back to these objects be
 - V1 signoff answers whether the reviewed claim should become shared team
   memory; it does not answer whether implementation is correct, complete, or
   compliant.
+- Future enforcement policies may require signoff before warnings, gates, or
+  blocking effects become eligible, but signoff remains an ownership input to
+  enforcement rather than an enforcement result.
 - Code graph/grounding owns verified graph facts and binding validation; accepted `BindingEvidence` is a future-extension governance fact materialized through the selected event store substrate.
 - Compliance/drift analysis owns `ComplianceVerdict` as a future extension; weak or unreviewed verdicts remain advisory.
 - Event store adapters own durable materialization.
@@ -164,6 +168,18 @@ for scoped evidence, retain `BindingAnchor` metadata for accepted bindings, and
 route durable currentness decisions through `Binding Revalidation` only when
 governance needs shared authority.
 
+Automatic source refresh is scoped to tracked Decisions by default. Candidate
+promotion marks a Decision as tracked unless workspace governance policy
+explicitly creates a different lifecycle state. This tracking axis is separate
+from signoff: a `proposed`, `approved`, or `collision_pending` Decision may all
+remain tracked, while `reject_signoff`, `supersede_decision`, `untrack_source`,
+or future demotion commands may stop automatic refresh according to policy.
+Rejected candidates, raw SourceSnapshots, MCP session context, command output,
+and other unpromoted evidence may remain stale without creating a governance
+failure. A user, connector, or policy may still request manual refresh or
+re-extraction for untracked context, but the automatic freshness queue should
+not try to maintain every observed Source.
+
 For the git-backed event store, retained source snapshot blobs should live under
 `.bicameral/sources/` and be referenced by accepted events. This source snapshot
 storage is canonical because it preserves cited evidence. Code graph indexes do
@@ -195,7 +211,7 @@ These parts are intentionally configurable by workspace, source integration, eve
 
 | Flow stage | Customizable | Not customizable |
 |---|---|---|
-| Evidence Capture | source connector, polling vs webhook, source filters, redaction/pointers, snapshot representation | source URI, snapshot identity, and evidence pointers must be recorded; secrets must not be persisted as canonical content |
+| Evidence Capture | source connector, polling vs webhook, source filters, redaction/pointers, snapshot representation, manual refresh for untracked context | source URI, snapshot identity, and evidence pointers must be recorded; secrets must not be persisted as canonical content |
 | Candidate Projection | extraction prompts/rules, labels, feature hints, owner lens, suggested reviewers, domain metadata | outputs remain candidates/hints/signals until policy accepts them |
 | Policy Evaluation | source trust, automation mode, required reviewer by level/source, low-risk auto-candidate thresholds | policy cannot skip replayability, authority separation, or substrate capability checks |
 | Review Surface | dashboard, Slack, CLI/TUI, PR comment, Drive batch UI, copy/presentation | surfaces emit shared `ReviewCommand`s; they do not invent authority semantics |

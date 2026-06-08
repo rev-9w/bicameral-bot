@@ -6,7 +6,12 @@
     "README.md",
     "CONTRIBUTING.md",
     "INSTRUCTIONS.md",
-    "knowledge/product-validation-roadmap.md"
+    "knowledge/product-validation-roadmap.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
   ],
   "context_evidence": {
     "README.md": {

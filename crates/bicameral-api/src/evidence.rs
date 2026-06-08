@@ -2,9 +2,59 @@
 //!
 //! Aligned with MCP v0.2 spec §5 (source evidence pipeline).
 
+use crate::source::SourceKind;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+/// Broad citation pointer into a `SourceSnapshot`.
+///
+/// `EvidenceReference` is the V1 citation abstraction per ADR-0007 and
+/// ADR-0022. It can point at source excerpts, agent session turns, tool
+/// calls, command output, file ranges, diff hunks, or code snapshot regions.
+/// Candidates, Decisions, bindings, and governance results may cite multiple
+/// evidence references when a claim depends on multiple source regions or
+/// sources.
+///
+/// `SourceEvidence` remains the concrete source-backed span evidence object;
+/// `EvidenceReference` is the broader abstraction (CONTEXT.md).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EvidenceReference {
+    pub id: Uuid,
+    /// The snapshot this reference points into.
+    pub snapshot_id: String,
+    /// Classification of the source surface this reference cites.
+    pub source_kind: SourceKind,
+    /// Kind-specific locator into the snapshot (e.g. byte offset, line range,
+    /// JSON path, tool-call ID). Interpretation depends on `source_kind`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pointer: Option<String>,
+    /// Canonical excerpt of the cited content.
+    pub excerpt: String,
+    pub captured_at: DateTime<Utc>,
+    /// Optional metadata for kind-specific details (e.g. diff hunk header,
+    /// MCP session turn index, command exit code).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<serde_json::Value>,
+}
+
+impl EvidenceReference {
+    pub fn new(
+        snapshot_id: String,
+        source_kind: SourceKind,
+        excerpt: String,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4(),
+            snapshot_id,
+            source_kind,
+            pointer: None,
+            excerpt,
+            captured_at: Utc::now(),
+            metadata: None,
+        }
+    }
+}
 
 /// Source evidence — a span pointer into a `SourceSnapshot`.
 ///
@@ -652,5 +702,87 @@ mod tests {
             detail: "requires team graph".into(),
         };
         assert_eq!(res.readiness(), GraphReadiness::NotConfigured);
+    }
+
+    // ── EvidenceReference serialization ──────────────────────────────
+
+    #[test]
+    fn evidence_reference_serializes_source_kind() {
+        let er = EvidenceReference::new(
+            "snap-001".into(),
+            SourceKind::Tracker,
+            "must use HTTPS".into(),
+        );
+        let json = serde_json::to_value(&er).unwrap();
+        assert_eq!(json["source_kind"], "tracker");
+        assert_eq!(json["snapshot_id"], "snap-001");
+        assert_eq!(json["excerpt"], "must use HTTPS");
+        assert!(json.get("pointer").is_none());
+        assert!(json.get("metadata").is_none());
+    }
+
+    #[test]
+    fn evidence_reference_round_trips_with_pointer_and_metadata() {
+        let mut er = EvidenceReference::new(
+            "snap-002".into(),
+            SourceKind::Diff,
+            "+fn new_handler()".into(),
+        );
+        er.pointer = Some("@@ -10,3 +10,5 @@".into());
+        er.metadata = Some(serde_json::json!({"hunk_index": 0}));
+
+        let json = serde_json::to_string(&er).unwrap();
+        let back: EvidenceReference = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.source_kind, SourceKind::Diff);
+        assert_eq!(back.pointer.as_deref(), Some("@@ -10,3 +10,5 @@"));
+        assert_eq!(back.metadata.unwrap()["hunk_index"], 0);
+    }
+
+    #[test]
+    fn evidence_reference_all_source_kinds_round_trip() {
+        let kinds = vec![
+            (SourceKind::Text, "text"),
+            (SourceKind::Tracker, "tracker"),
+            (SourceKind::McpSession, "mcp_session"),
+            (SourceKind::CommandRun, "command_run"),
+            (SourceKind::PullRequest, "pull_request"),
+            (SourceKind::File, "file"),
+            (SourceKind::Diff, "diff"),
+            (SourceKind::CodeSnapshot, "code_snapshot"),
+        ];
+        for (kind, expected_str) in kinds {
+            let json = serde_json::to_string(&kind).unwrap();
+            assert_eq!(json, format!("\"{}\"", expected_str));
+            let back: SourceKind = serde_json::from_str(&json).unwrap();
+            assert_eq!(back, kind);
+        }
+    }
+
+    #[test]
+    fn evidence_reference_omits_optional_fields_when_none() {
+        let er = EvidenceReference::new(
+            "snap-003".into(),
+            SourceKind::McpSession,
+            "session turn 5".into(),
+        );
+        let json = serde_json::to_value(&er).unwrap();
+        assert!(json.get("pointer").is_none());
+        assert!(json.get("metadata").is_none());
+    }
+
+    #[test]
+    fn evidence_reference_deserializes_without_optional_fields() {
+        let json = r#"{
+            "id": "00000000-0000-0000-0000-000000000001",
+            "snapshot_id": "snap-min",
+            "source_kind": "command_run",
+            "excerpt": "exit 0",
+            "captured_at": "2026-01-01T00:00:00Z"
+        }"#;
+        let er: EvidenceReference = serde_json::from_str(json).unwrap();
+        assert_eq!(er.source_kind, SourceKind::CommandRun);
+        assert_eq!(er.excerpt, "exit 0");
+        assert!(er.pointer.is_none());
+        assert!(er.metadata.is_none());
     }
 }

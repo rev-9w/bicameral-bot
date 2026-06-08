@@ -16,8 +16,61 @@ REQUIRED_CONTEXT = [
     "blueprints/factory-run-signals/minimum-product-validation.md",
 ]
 
+# Documentation / governance / meta paths that do not exercise the Bicameral
+# product surface and therefore do not require a product factory attestation.
+# This is fail-closed: a PR is exempt only if EVERY changed path is exempt, so
+# any product change (protocol/, crates/, src/, Cargo.*, dashboard/, …) still
+# requires the attestation.
+EXEMPT_PREFIXES = ("docs/", ".github/", "scripts/")
+EXEMPT_EXACT = {
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    "LICENSE",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE",
+}
+
+
+def is_exempt_path(path: str) -> bool:
+    if path.endswith(".md"):
+        return True
+    if path in EXEMPT_EXACT:
+        return True
+    return any(path.startswith(prefix) for prefix in EXEMPT_PREFIXES)
+
+
+def changed_files() -> list[str]:
+    base_ref = os.environ.get("GITHUB_BASE_REF", "main")
+    result = subprocess.run(
+        ["git", "diff", "--name-only", "--diff-filter=ACMRT", f"origin/{base_ref}...HEAD"],
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    if result.returncode != 0:
+        result = subprocess.run(
+            ["git", "diff", "--name-only", "--diff-filter=ACMRT", "HEAD~1...HEAD"],
+            check=False,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+
 
 def main() -> int:
+    changed = changed_files()
+    if changed and all(is_exempt_path(path) for path in changed):
+        print(
+            "Factory attestation not required: this PR changes only "
+            "documentation/governance/meta paths (no product surface)."
+        )
+        for path in changed:
+            print(f"  exempt: {path}")
+        return 0
+
     base_command = [
         sys.executable,
         "scripts/validate-factory-attestation.py",

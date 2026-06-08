@@ -58,6 +58,34 @@ pub struct SourceEvidenceRef {
     pub captured_at: DateTime<Utc>,
 }
 
+/// Classification of an observed source surface.
+///
+/// Source kinds share governance semantics but may have different capture,
+/// refresh, indexing, and grounding implementations (CONTEXT.md).
+/// `EvidenceReference` carries a `source_kind` so downstream consumers can
+/// distinguish text spans, tracker excerpts, agent session turns, command
+/// output, PR comments, file ranges, diff hunks, and code snapshot regions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceKind {
+    /// Free-form text span (meeting notes, Slack messages, documents).
+    Text,
+    /// Tracker issue or ticket (Jira, Linear, GitHub issue).
+    Tracker,
+    /// MCP session turn or tool call output.
+    McpSession,
+    /// CLI / daemon command execution output.
+    CommandRun,
+    /// Pull request comment, review, or description.
+    PullRequest,
+    /// File content at a known path.
+    File,
+    /// Diff hunk between two revisions.
+    Diff,
+    /// Code snapshot region backed by a `GraphSnapshot`.
+    CodeSnapshot,
+}
+
 /// Source freshness state — enforced at command gating, not only display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

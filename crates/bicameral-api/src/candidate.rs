@@ -99,6 +99,20 @@ impl Decision {
             promoted_by,
         }
     }
+
+    /// Whether this Decision is eligible for automatic source refresh.
+    ///
+    /// A Decision is auto-refresh-eligible when it is tracked and its signoff
+    /// state has not been terminally resolved (rejected or superseded).
+    /// Proposed, Approved, and CollisionPending Decisions remain eligible
+    /// per ADR-0022.
+    pub fn is_auto_refresh_eligible(&self) -> bool {
+        self.tracking_state.is_auto_refresh_eligible()
+            && !matches!(
+                self.signoff_state,
+                SignoffState::Rejected | SignoffState::Superseded
+            )
+    }
 }
 
 /// Candidate lifecycle state (spec §2.2 candidate_state).
@@ -179,6 +193,11 @@ impl TrackingState {
     /// Serde default function — promotion makes a Decision tracked.
     pub fn default_tracked() -> Self {
         TrackingState::Tracked
+    }
+
+    /// Whether this tracking state permits automatic refresh enqueuing.
+    pub fn is_auto_refresh_eligible(&self) -> bool {
+        matches!(self, TrackingState::Tracked)
     }
 }
 

@@ -23,7 +23,7 @@ pub use candidate::{
 pub use event_store::{
     BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventStoreError, IngestPayload,
     IngestRejection, IngestRejectionReason, RevalidateBindingPayload, RevalidationOutcome,
-    SubstrateCapability, SubstrateKind, SymbolIdentity,
+    SubstrateCapability, SubstrateKind, SymbolIdentity, UntrackReason, UntrackSourcePayload,
 };
 pub use evidence::{
     BindingEvidence, EvidenceReference, FileInspectionResult, GraphEvidenceState, GraphReadiness,

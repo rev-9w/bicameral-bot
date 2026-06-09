@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "09dd3184bf03a9ef6deccbfb7154306b521a6ad6",
+  "loaded_context": [
+    "playbooks/devin-bicameral-factory-run.md"
+  ],
+  "context_evidence": {
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical factory implementation playbook governing this run."
+    }
+  },
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "No .bicameral/factory-context.local.json or .agents/skills/bic-* found in target repo; factory playbook read directly from cloned bicameral-factory main."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "notes": "Product PR implements tracked-Decision refresh boundary per issue #190 and ADR-0022."
+  },
+  "attested_by": "Devin",
+  "timestamp": "2026-06-09T07:00:00Z",
+  "target_repo": "BicameralAI/bicameral-bot",
+  "target_branch": "dev",
+  "agent": "Devin",
+  "session": "https://app.devin.ai/sessions/45aca3e2d751434bb721aaaca1f97d14"
+}

@@ -152,6 +152,18 @@ pub enum ToolCommand {
     #[serde(rename = "review.resolve_compliance")]
     ReviewResolveCompliance(ResolveComplianceParams),
 
+    // -- tracking ---------------------------------------------------------
+    /// Stop automatic refresh tracking for a Decision.
+    ///
+    /// Emits an `UntrackSource` event and sets `tracking_state = Untracked`.
+    /// The Decision remains in the ledger but automatic refresh ceases.
+    #[serde(rename = "tracking.untrack_source")]
+    TrackingUntrackSource(UntrackSourceParams),
+
+    /// Query which Decisions are eligible for automatic source refresh.
+    #[serde(rename = "tracking.refresh_query")]
+    TrackingRefreshQuery(RefreshQueryParams),
+
     // -- history / search -------------------------------------------------
     /// Read replayed/materialized decision state.
     #[serde(rename = "history.list")]
@@ -270,6 +282,33 @@ pub struct ResolveComplianceParams {
     pub compliance_verdict: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+}
+
+/// Payload for `tracking.untrack_source`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UntrackSourceParams {
+    /// Decision id to stop tracking.
+    pub decision_id: String,
+    /// Why tracking is being stopped (maps to `UntrackReason`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Optional free-form detail.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+/// Payload for `tracking.refresh_query`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RefreshQueryParams {
+    /// `"auto"` (default) or `"manual"`.
+    #[serde(default = "RefreshQueryParams::default_mode")]
+    pub mode: String,
+}
+
+impl RefreshQueryParams {
+    fn default_mode() -> String {
+        "auto".to_string()
+    }
 }
 
 /// Payload for `history.list`.
@@ -576,6 +615,8 @@ mod tests {
             r#"{"name":"review.approve_signoff","params":{"target_id":"DEC-1"}}"#,
             r#"{"name":"review.reject_signoff","params":{"target_id":"DEC-1"}}"#,
             r#"{"name":"review.resolve_compliance","params":{"target_id":"DEC-1","compliance_verdict":"reflected"}}"#,
+            r#"{"name":"tracking.untrack_source","params":{"decision_id":"DEC-1"}}"#,
+            r#"{"name":"tracking.refresh_query","params":{}}"#,
             r#"{"name":"history.list","params":{}}"#,
             r#"{"name":"search.query","params":{"query":"healthz"}}"#,
         ];

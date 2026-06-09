@@ -215,7 +215,16 @@ Every push and pull request to `dev` / `main` runs:
 - **Architecture & decisions**: [ADRs](docs/adr/) — incl. [0001 substrates](docs/adr/0001-local-daemon-gateway-and-event-store-substrates.md), [0002 agent surfaces / ToolRequest](docs/adr/0002-agent-surfaces-and-bot-runtime-interface.md), [0007 substrate-neutral governance](docs/adr/0007-substrate-neutral-governance-flow.md), [0010 snapshot-scoped graph contract](docs/adr/0010-snapshot-scoped-local-code-graph-contract.md), [0012 Rust SymbolResolver boundary](docs/adr/0012-rust-symbolresolver-boundary-and-followups.md)
 - **Specs**: [MCP integration v0.2](docs/specs/mcp-integration-v02.md) · [Enforcement Memory Projection](docs/specs/enforcement-memory-projection.md) · [Substrate migration](docs/SUBSTRATE-MIGRATION.md)
 - **Protocol**: [`protocol/`](protocol/README.md) · [`protocol/schemas/`](protocol/schemas/README.md)
-- **Context**: [`CONTEXT.md`](CONTEXT.md) (glossary and resolved terms) · [`docs/research/`](docs/research/) · [`docs/plans/`](docs/plans/) · [`docs/reviews/`](docs/reviews/)
+- **Context**: [`CONTEXT.md`](CONTEXT.md) (glossary and resolved terms)
+- **Governance**: [`GOVERNANCE.md`](GOVERNANCE.md) · [`docs/governance/BOUNDARY.md`](docs/governance/BOUNDARY.md) · [`docs/governance/SIBLINGS.md`](docs/governance/SIBLINGS.md)
+
+## Project Governance
+
+- **Contributing**: [`CONTRIBUTING.md`](CONTRIBUTING.md) — including *Bring your own tools* (the sibling registry: use any local tooling, registered and leak-guarded).
+- **Governance model**: [`GOVERNANCE.md`](GOVERNANCE.md) and the enforced [`docs/governance/BOUNDARY.md`](docs/governance/BOUNDARY.md) / [`docs/governance/SIBLINGS.md`](docs/governance/SIBLINGS.md).
+- **Security**: [`SECURITY.md`](SECURITY.md) · **Conduct**: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) · **Changes**: [`CHANGELOG.md`](CHANGELOG.md).
+
+> Local-process and sibling-tool artifacts (Qor-logic's S.H.I.E.L.D. set, research, plans, reviews, any sibling's scratch) stay local and gitignored by design — see `BOUNDARY.md`.
 
 ## FAQ
 

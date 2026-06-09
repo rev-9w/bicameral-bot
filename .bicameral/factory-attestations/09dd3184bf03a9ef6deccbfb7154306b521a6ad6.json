@@ -5,8 +5,9 @@
   "loaded_context": [
     "README.md",
     "CONTRIBUTING.md",
+    "CONTEXT.md",
     "playbooks/devin-bicameral-factory-run.md",
-    "blueprints/factory-attestation.md",
+    "blueprints/factory-run-contract.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
     "blueprints/factory-run-signals/domain-entity-candidates.md",
     "blueprints/factory-run-signals/factory-learning-signals.md",
@@ -15,59 +16,63 @@
   "context_evidence": {
     "README.md": {
       "source": "agent-declared",
-      "reason": "Baseline factory guidance for the session.",
+      "reason": "Baseline factory repository context required for product PR provenance.",
       "sha256": "b78a008b66b5691082c9ce7267766f32306f6cc3face7eb7754716823c850438"
     },
     "CONTRIBUTING.md": {
       "source": "agent-declared",
-      "reason": "PAMA contribution and demotion-loop rules.",
+      "reason": "Baseline contribution and demotion-loop context required for product PR provenance.",
       "sha256": "ee357f25117e7168868d407a040b316f82d780fbd744148db9f31c10c98ceaa5"
+    },
+    "CONTEXT.md": {
+      "source": "agent-declared",
+      "reason": "Factory/product boundary vocabulary for tracking-state implementation.",
+      "sha256": "8ff5fa51d0cfcb9f0ad27abac204e42976c7e8b5d1fa923bcc682acd6335b5e1"
     },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
-      "reason": "Canonical factory implementation playbook and required PR evidence fields.",
+      "reason": "Canonical factory-run playbook governing this implementation.",
       "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
     },
-    "blueprints/factory-attestation.md": {
+    "blueprints/factory-run-contract.md": {
       "source": "agent-declared",
-      "reason": "Attestation gate setup and validator expectations.",
-      "sha256": "d83b38462dd85fe9e017877aeb6653816d286197f4a494e02107f6b356c22316"
+      "reason": "Factory-run contract defining minimum product validation requirements.",
+      "sha256": "937087abbc76da84a97f3b533d639a297f27223f782e528c6ee731f54462de63"
     },
     "blueprints/factory-run-signals/artifact-boundary.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for product PR artifact boundaries.",
+      "reason": "Required factory signal contract for PR attestation gate.",
       "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
     },
     "blueprints/factory-run-signals/domain-entity-candidates.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for domain entity candidate reporting.",
+      "reason": "Required factory signal contract for PR attestation gate.",
       "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
     },
     "blueprints/factory-run-signals/factory-learning-signals.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for raw factory learning signal reporting.",
+      "reason": "Required factory signal contract for PR attestation gate.",
       "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
     },
     "blueprints/factory-run-signals/minimum-product-validation.md": {
       "source": "agent-declared",
-      "reason": "Required factory signal contract for minimum product validation evidence.",
+      "reason": "Required factory signal contract for PR attestation gate.",
       "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
     }
   },
   "local_setup_divergence": {
     "checked": true,
-    "resolution": "none",
-    "notes": "Factory context loaded from main branch. No local setup divergence."
+    "resolution": "not_applicable",
+    "unresolved_items": [],
+    "notes": "No .bicameral/factory-context.local.json present in this environment. Factory context read directly from cloned bicameral-factory main at 09dd318."
   },
   "end_of_session_capture": {
     "run": true,
-    "factory_pr": null,
-    "notes": "Product PR implements issue #192: MCP/tool source evidence. No factory-side changes needed."
+    "notes": "Added tracking-state conformance tests for replay engine per issue #191 and ADR-0022. Tests prove: accept_candidate materializes Decision(tracking_state=Tracked, signoff_state=Proposed); approve_signoff, reject_signoff, and supersede_decision leave tracking_state unchanged; legacy events without tracking_state field default to Tracked. All existing conformance fixtures still replay. No product code changes required — contracts from PR #196 already enforce the correct behavior."
   },
-  "attested_by": "Devin (Cognition AI)",
+  "attested_by": "Devin",
   "timestamp": "2026-06-09T07:00:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
-  "target_branch": "devin/1780988336-mcp-tool-source-evidence",
-  "agent": "Devin (Cognition AI)",
-  "session": "https://app.devin.ai/sessions/a070cbac13c443bcbb539283899a7be2"
+  "target_branch": "devin/1780988419-replay-tracked-decisions",
+  "agent": "Devin"
 }

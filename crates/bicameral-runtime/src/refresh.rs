@@ -7,6 +7,11 @@
 //! The refresh boundary is a read-model query, not an enforcement gate.
 //! It answers "which Decisions should the refresh queue consider?" without
 //! claiming compliance, correctness, or enforcement from freshness.
+//!
+//! Per issue #194: code-source refresh delegates to the `code_source_refresh`
+//! module which wires to `GraphStore`/`GraphSnapshot`/`GraphSlice` readiness
+//! concepts. The refresh entry carries `has_code_bindings` so callers can
+//! route code-source refresh through the graph readiness path.
 
 use bicameral_api::candidate::Decision;
 use bicameral_api::dashboard::SignoffState;
@@ -32,6 +37,9 @@ pub struct RefreshEntry {
     pub title: String,
     pub source_id: Option<String>,
     pub signoff_state: SignoffState,
+    /// Whether this Decision has code bindings that should be refreshed
+    /// through the graph readiness path (`code_source_refresh` module).
+    pub has_code_bindings: bool,
 }
 
 /// Query the replayed ledger state for Decisions eligible for source refresh.
@@ -48,11 +56,19 @@ pub fn query_refresh_eligible(state: &ReplayedState, mode: RefreshMode) -> Vec<R
             RefreshMode::Auto => d.is_auto_refresh_eligible(),
             RefreshMode::Manual => true,
         })
-        .map(|d| RefreshEntry {
-            decision_id: d.id,
-            title: d.title.clone(),
-            source_id: d.source_id.clone(),
-            signoff_state: d.signoff_state,
+        .map(|d| {
+            let has_code_bindings = state
+                .bindings
+                .get(&d.id)
+                .map(|bs| !bs.is_empty())
+                .unwrap_or(false);
+            RefreshEntry {
+                decision_id: d.id,
+                title: d.title.clone(),
+                source_id: d.source_id.clone(),
+                signoff_state: d.signoff_state,
+                has_code_bindings,
+            }
         })
         .collect()
 }

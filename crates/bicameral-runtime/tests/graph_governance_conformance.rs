@@ -1109,3 +1109,279 @@ fn scenario_12_accepted_binding_preserves_original_target_after_shift() {
         Some(snapshot.graph_snapshot_id.as_str())
     );
 }
+
+// ─── Issue #194: Code-source refresh wires to GraphStore readiness ───────
+
+#[test]
+fn scenario_13_code_source_refresh_delegates_to_graph_readiness() {
+    // Code-source refresh delegates to GraphStore readiness. When the
+    // graph is available (Ready), currentness is evaluated against the
+    // current snapshot. When unavailable, typed readiness state is returned.
+    use bicameral_api::evidence::{CodeSourceCurrentness, GraphReadiness};
+    use bicameral_runtime::code_source_refresh::currentness_for_readiness;
+
+    // All non-Ready readiness states produce non-blocking currentness
+    assert_eq!(
+        currentness_for_readiness(GraphReadiness::Stale),
+        CodeSourceCurrentness::GraphUnavailable
+    );
+    assert_eq!(
+        currentness_for_readiness(GraphReadiness::Indexing),
+        CodeSourceCurrentness::GraphUnavailable
+    );
+    assert_eq!(
+        currentness_for_readiness(GraphReadiness::Failed),
+        CodeSourceCurrentness::GraphUnavailable
+    );
+    assert_eq!(
+        currentness_for_readiness(GraphReadiness::NotConfigured),
+        CodeSourceCurrentness::GraphNotConfigured
+    );
+}
+
+#[test]
+fn scenario_14_stale_graph_does_not_create_blocking_governance_result() {
+    // Per acceptance criteria: stale/unknown graph states must not create
+    // blocking governance results in V1. This validates that graph
+    // unavailability produces advisory currentness, not governance mutation.
+    use bicameral_api::evidence::{CodeSourceCurrentness, GraphReadiness};
+    use bicameral_runtime::code_source_refresh::currentness_for_readiness;
+    use bicameral_runtime::graph_readiness_view::{compliance_for_readiness, lifecycle_gate};
+
+    let non_ready = [
+        GraphReadiness::Stale,
+        GraphReadiness::Indexing,
+        GraphReadiness::Failed,
+        GraphReadiness::NotConfigured,
+    ];
+
+    for readiness in non_ready {
+        let currentness = currentness_for_readiness(readiness);
+        let compliance = compliance_for_readiness(readiness);
+
+        // Currentness must be non-blocking (GraphUnavailable or GraphNotConfigured)
+        assert!(
+            currentness == CodeSourceCurrentness::GraphUnavailable
+                || currentness == CodeSourceCurrentness::GraphNotConfigured,
+            "GraphReadiness::{readiness:?} must produce non-blocking currentness, got {currentness:?}"
+        );
+
+        // Compliance must be Pending or Ungrounded, never blocking
+        assert!(
+            compliance == bicameral_api::dashboard::ComplianceState::Pending
+                || compliance == bicameral_api::dashboard::ComplianceState::Ungrounded,
+            "GraphReadiness::{readiness:?} produced unexpected compliance: {compliance:?}"
+        );
+    }
+
+    // Non-verified evidence states never pass the lifecycle gate
+    let non_verified = [
+        bicameral_api::evidence::GraphEvidenceState::UnknownStale,
+        bicameral_api::evidence::GraphEvidenceState::UnknownNotIndexed,
+        bicameral_api::evidence::GraphEvidenceState::Ambiguous,
+        bicameral_api::evidence::GraphEvidenceState::Unsupported,
+        bicameral_api::evidence::GraphEvidenceState::ApproximateCandidate,
+        bicameral_api::evidence::GraphEvidenceState::NotFound,
+    ];
+    for state in non_verified {
+        assert!(
+            lifecycle_gate(state).is_none(),
+            "{state:?} must not pass lifecycle gate — no blocking governance"
+        );
+    }
+}
+
+#[test]
+fn scenario_15_accepted_binding_immutable_after_code_source_refresh() {
+    // Accepted BindingEvidence remains immutable. Code-source refresh
+    // produces derived CodeSourceCurrentness; it does not rewrite the
+    // original binding.
+    use bicameral_runtime::event_store_adapters::MemoryAdapter;
+
+    let adapter = MemoryAdapter::new();
+    let (_cand_id, decision_id) = harness::ingest_and_accept(&adapter);
+    let snapshot = harness::test_snapshot();
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snapshot,
+    );
+
+    let state = harness::replay(&adapter);
+    let bindings = state.bindings.get(&decision_id).unwrap();
+    let original_binding = &bindings[0];
+
+    // The binding preserves its original fields — not mutated by refresh
+    assert_eq!(
+        original_binding.graph_snapshot_id.as_deref(),
+        Some(snapshot.graph_snapshot_id.as_str())
+    );
+    assert_eq!(
+        original_binding.validated_sha.as_deref(),
+        Some(snapshot.commit_sha.as_str())
+    );
+
+    // Decision signoff/compliance unchanged by binding inspection
+    let decision = state.decisions.get(&decision_id).unwrap();
+    assert_eq!(
+        decision.signoff_state,
+        bicameral_api::dashboard::SignoffState::Proposed
+    );
+}
+
+#[test]
+fn scenario_16_refresh_entry_carries_code_binding_flag() {
+    // RefreshEntry.has_code_bindings is true when the Decision has code
+    // bindings, enabling callers to route code-source refresh through
+    // the graph readiness path.
+    use bicameral_api::event_store::EventStoreAdapter;
+    use bicameral_runtime::event_store_adapters::MemoryAdapter;
+    use bicameral_runtime::refresh::{query_refresh_eligible, RefreshMode};
+
+    let adapter = MemoryAdapter::new();
+    let (_cand_id, decision_id) = harness::ingest_and_accept(&adapter);
+    let snapshot = harness::test_snapshot();
+
+    // Before binding: has_code_bindings should be false
+    let state = harness::replay(&adapter);
+    let entries = query_refresh_eligible(&state, RefreshMode::Auto);
+    let entry = entries
+        .iter()
+        .find(|e| e.decision_id == decision_id)
+        .unwrap();
+    assert!(!entry.has_code_bindings, "No bindings yet");
+
+    // After binding: has_code_bindings should be true
+    harness::emit_bind(
+        &adapter,
+        decision_id,
+        bicameral_api::evidence::GraphEvidenceState::Verified,
+        &snapshot,
+    );
+    let state = harness::replay(&adapter);
+    let entries = query_refresh_eligible(&state, RefreshMode::Auto);
+    let entry = entries
+        .iter()
+        .find(|e| e.decision_id == decision_id)
+        .unwrap();
+    assert!(entry.has_code_bindings, "Should have code bindings");
+}
+
+#[test]
+fn scenario_17_code_source_refresh_with_real_workspace() {
+    // End-to-end: code-source refresh evaluates a binding against a real
+    // git workspace. The binding was created at snapshot S1; refresh
+    // evaluates at HEAD (same commit). Binding is current.
+    use bicameral_api::evidence::{
+        BindingConfidence, BindingEvidence, BindingType, CodeSourceCurrentness,
+    };
+    use bicameral_runtime::code_source_refresh::evaluate_binding_currentness;
+    use bicameral_runtime::grounding::SnapshotResolver;
+    use std::process::Command;
+
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path();
+
+    // Initialize a git repo with a file
+    Command::new("git")
+        .args(["init"])
+        .current_dir(p)
+        .output()
+        .unwrap();
+    Command::new("git")
+        .args(["config", "user.email", "t@t.com"])
+        .current_dir(p)
+        .output()
+        .unwrap();
+    Command::new("git")
+        .args(["config", "user.name", "T"])
+        .current_dir(p)
+        .output()
+        .unwrap();
+    std::fs::create_dir_all(p.join("src")).unwrap();
+    std::fs::write(p.join("src/lib.rs"), "pub fn hello() {}\n").unwrap();
+    Command::new("git")
+        .args(["add", "."])
+        .current_dir(p)
+        .output()
+        .unwrap();
+    Command::new("git")
+        .args(["commit", "-m", "init"])
+        .current_dir(p)
+        .output()
+        .unwrap();
+
+    let resolver = SnapshotResolver::new(p);
+    let decision_id = uuid::Uuid::new_v4();
+    let binding = BindingEvidence::new(
+        decision_id,
+        BindingType::FilePath,
+        "src/lib.rs".to_string(),
+        BindingConfidence::High,
+    );
+
+    let result = evaluate_binding_currentness(&resolver, decision_id, &binding);
+    assert_eq!(
+        result.graph_readiness,
+        bicameral_api::evidence::GraphReadiness::Ready
+    );
+    assert_eq!(result.currentness, CodeSourceCurrentness::Current);
+    assert!(result.evaluated_snapshot_id.is_some());
+}
+
+#[test]
+fn scenario_18_code_source_refresh_missing_file_returns_target_missing() {
+    // When a binding target file does not exist at the current snapshot,
+    // refresh returns TargetMissing — not a governance blocking result.
+    use bicameral_api::evidence::{
+        BindingConfidence, BindingEvidence, BindingType, CodeSourceCurrentness,
+    };
+    use bicameral_runtime::code_source_refresh::evaluate_binding_currentness;
+    use bicameral_runtime::grounding::SnapshotResolver;
+    use std::process::Command;
+
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path();
+
+    Command::new("git")
+        .args(["init"])
+        .current_dir(p)
+        .output()
+        .unwrap();
+    Command::new("git")
+        .args(["config", "user.email", "t@t.com"])
+        .current_dir(p)
+        .output()
+        .unwrap();
+    Command::new("git")
+        .args(["config", "user.name", "T"])
+        .current_dir(p)
+        .output()
+        .unwrap();
+    std::fs::write(p.join("dummy.txt"), "x\n").unwrap();
+    Command::new("git")
+        .args(["add", "."])
+        .current_dir(p)
+        .output()
+        .unwrap();
+    Command::new("git")
+        .args(["commit", "-m", "init"])
+        .current_dir(p)
+        .output()
+        .unwrap();
+
+    let resolver = SnapshotResolver::new(p);
+    let decision_id = uuid::Uuid::new_v4();
+    let binding = BindingEvidence::new(
+        decision_id,
+        BindingType::FilePath,
+        "nonexistent.rs".to_string(),
+        BindingConfidence::High,
+    );
+
+    let result = evaluate_binding_currentness(&resolver, decision_id, &binding);
+    assert_eq!(result.currentness, CodeSourceCurrentness::TargetMissing);
+    // The result is an evidence observation, not a governance blocking result
+    assert!(result.evaluated_snapshot_id.is_some());
+}

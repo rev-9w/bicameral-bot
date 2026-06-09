@@ -26,9 +26,10 @@ pub use event_store::{
     SubstrateCapability, SubstrateKind, SymbolIdentity, UntrackReason, UntrackSourcePayload,
 };
 pub use evidence::{
-    BindingEvidence, EvidenceReference, FileInspectionResult, GraphEvidenceState, GraphReadiness,
-    GraphReadinessView, GraphSnapshot, IndexSource, RustCaptureKind, SnapshotResolution,
-    SourceEvidence, SymbolKind, SymbolLanguage, SymbolOccurrence, SymbolResolutionResult,
+    BindingEvidence, CodeSourceCurrentness, CodeSourceRefreshResult, EvidenceReference,
+    FileInspectionResult, GraphEvidenceState, GraphReadiness, GraphReadinessView, GraphSnapshot,
+    IndexSource, RustCaptureKind, SnapshotResolution, SourceEvidence, SymbolKind, SymbolLanguage,
+    SymbolOccurrence, SymbolResolutionResult,
 };
 pub use governance::{GovernancePolicy, GovernanceResult, GovernanceVerdict};
 pub use review::{ReviewCommand, ReviewCommandKind, ReviewState};

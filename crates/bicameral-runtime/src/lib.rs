@@ -16,6 +16,7 @@ pub mod graph_readiness_view;
 pub mod grounding;
 pub mod history;
 pub mod preflight;
+pub mod refresh;
 pub mod replay;
 pub mod search;
 pub mod service;
@@ -43,6 +44,7 @@ pub use preflight::{
     PreflightReadiness, PreflightRelevance, PreflightResponse, SnapshotScopeEntry,
     UnknownScopeEntry,
 };
+pub use refresh::{is_auto_eligible, query_refresh_eligible, RefreshEntry, RefreshMode};
 pub use replay::{replay_from_adapter, ReplayedState};
 pub use search::{query_search, SearchQuery, SearchResponse};
 pub use symbol_resolver::RustSymbolResolver;

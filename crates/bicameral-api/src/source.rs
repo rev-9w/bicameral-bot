@@ -7,6 +7,7 @@
 //! - `SourceEvidenceRef` has one typed pointer into one snapshot and a mandatory excerpt.
 
 use chrono::{DateTime, Utc};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Mutable external object linkage identified by URI.
@@ -16,6 +17,13 @@ pub struct Source {
     pub source_type: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// Typed classification of the source surface per CONTEXT.md.
+    ///
+    /// When present, downstream consumers can distinguish MCP sessions,
+    /// command runs, tracker issues, and other source kinds without
+    /// relying on free-form `source_type` strings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_kind: Option<SourceKind>,
 }
 
 /// Immutable captured view of a Source, content-addressed.
@@ -65,7 +73,7 @@ pub struct SourceEvidenceRef {
 /// `EvidenceReference` carries a `source_kind` so downstream consumers can
 /// distinguish text spans, tracker excerpts, agent session turns, command
 /// output, PR comments, file ranges, diff hunks, and code snapshot regions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceKind {
     /// Free-form text span (meeting notes, Slack messages, documents).

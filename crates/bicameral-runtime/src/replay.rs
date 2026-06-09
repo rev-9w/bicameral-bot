@@ -232,6 +232,7 @@ mod tests {
             uri: source_uri.to_string(),
             source_type: "test".to_string(),
             label: None,
+            source_kind: None,
         };
         let snapshot = if with_snapshot {
             Some(SourceSnapshot {
@@ -268,6 +269,7 @@ mod tests {
             snapshot,
             evidence,
             candidate,
+            evidence_references: Vec::new(),
         };
         EventStoreEntry::new(
             EventType::Ingest,

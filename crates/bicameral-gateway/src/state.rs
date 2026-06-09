@@ -5,7 +5,7 @@ use bicameral_api::event_store::{
     EventStoreAdapter, EventStoreEntry, EventStoreError, SubstrateCapability, SubstrateHealth,
     SubstrateKind,
 };
-use bicameral_api::evidence::{BindingEvidence, SourceEvidence};
+use bicameral_api::evidence::{BindingEvidence, EvidenceReference, SourceEvidence};
 use bicameral_api::review::ReviewState;
 use bicameral_api::source::{Source as SourceRecord, SourceSnapshot as SnapshotRecord};
 use bicameral_audit::AuditStore;
@@ -151,6 +151,8 @@ pub struct AppState {
     pub sources: Arc<RwLock<HashMap<String, SourceRecord>>>,
     pub snapshots: Arc<RwLock<HashMap<String, SnapshotRecord>>>,
     pub evidence: Arc<RwLock<HashMap<Uuid, SourceEvidence>>>,
+    /// Typed evidence references (MCP sessions, tool calls, command output, etc.).
+    pub evidence_references: Arc<RwLock<HashMap<Uuid, EvidenceReference>>>,
     /// Binding evidence grouped by decision ID.
     pub bindings: Arc<RwLock<HashMap<Uuid, Vec<BindingEvidence>>>>,
     /// Content hashes recorded at bind time, keyed by `BindingEvidence.id`.
@@ -170,6 +172,7 @@ impl AppState {
             sources: Arc::new(RwLock::new(HashMap::new())),
             snapshots: Arc::new(RwLock::new(HashMap::new())),
             evidence: Arc::new(RwLock::new(HashMap::new())),
+            evidence_references: Arc::new(RwLock::new(HashMap::new())),
             bindings: Arc::new(RwLock::new(HashMap::new())),
             binding_content_hashes: Arc::new(RwLock::new(HashMap::new())),
             event_store: Arc::new(GatewayEventStore::new()),

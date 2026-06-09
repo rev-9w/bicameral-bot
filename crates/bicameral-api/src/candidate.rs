@@ -30,6 +30,14 @@ pub struct DecisionCandidate {
     pub tags: Vec<String>,
     #[serde(default)]
     pub evidence_refs: Vec<Uuid>,
+    /// IDs of typed `EvidenceReference` items cited by this candidate.
+    ///
+    /// These complement `evidence_refs` (which track legacy `SourceEvidence`
+    /// span pointers). Callers submitting MCP session turns, tool call output,
+    /// or command output should populate this field so the evidence chain is
+    /// preserved through promotion to a Decision.
+    #[serde(default)]
+    pub evidence_reference_ids: Vec<Uuid>,
     pub candidate_state: CandidateState,
     pub review_state: ReviewLifecycleState,
     #[serde(default)]
@@ -49,6 +57,7 @@ impl DecisionCandidate {
             extracted_by: String::from("unknown"),
             tags: Vec::new(),
             evidence_refs: Vec::new(),
+            evidence_reference_ids: Vec::new(),
             candidate_state: CandidateState::Proposed,
             review_state: ReviewLifecycleState::Proposed,
             metadata: serde_json::Value::Null,
@@ -70,6 +79,12 @@ pub struct Decision {
     pub review_state: ReviewLifecycleState,
     #[serde(default)]
     pub evidence_refs: Vec<Uuid>,
+    /// IDs of typed `EvidenceReference` items preserved from the candidate.
+    ///
+    /// Promotion copies these from `DecisionCandidate.evidence_reference_ids`
+    /// so the evidence chain back to MCP/tool SourceSnapshots is durable.
+    #[serde(default)]
+    pub evidence_reference_ids: Vec<Uuid>,
     #[serde(default)]
     pub source_id: Option<String>,
     /// Tracking lifecycle state per ADR-0022.
@@ -93,6 +108,7 @@ impl Decision {
             compliance_state: ComplianceState::Ungrounded,
             review_state: ReviewLifecycleState::Proposed,
             evidence_refs: candidate.evidence_refs.clone(),
+            evidence_reference_ids: candidate.evidence_reference_ids.clone(),
             source_id: Some(candidate.source.clone()),
             tracking_state: TrackingState::Tracked,
             promoted_at: Utc::now(),

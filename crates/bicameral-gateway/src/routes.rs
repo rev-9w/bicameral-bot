@@ -73,6 +73,41 @@ pub struct IngestRequest {
     snapshot_content: Option<String>,
     #[serde(default)]
     evidence: Vec<IngestEvidenceItem>,
+    /// Typed source surface classification (e.g. `mcp_session`, `command_run`).
+    ///
+    /// When provided, the resulting `Source` carries a `SourceKind` so
+    /// downstream consumers can distinguish MCP sessions, command runs,
+    /// tracker issues, etc. without relying on the free-form `source_type`.
+    #[serde(default)]
+    source_kind: Option<bicameral_api::source::SourceKind>,
+    /// Typed evidence references into the source snapshot.
+    ///
+    /// These carry `source_kind`, optional `pointer` (kind-specific locator),
+    /// and optional `metadata` for MCP session turns, tool call output,
+    /// command output, transcript segments, etc. They complement the legacy
+    /// span-based `evidence` field.
+    #[serde(default)]
+    evidence_references: Vec<IngestEvidenceReferenceItem>,
+}
+
+/// A typed evidence reference item within an ingest submission.
+///
+/// Represents a citation into a `SourceSnapshot` with `SourceKind`-specific
+/// pointer and metadata (e.g. MCP tool call ID, command exit code).
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+pub struct IngestEvidenceReferenceItem {
+    /// Classification of the source surface this reference cites.
+    pub source_kind: bicameral_api::source::SourceKind,
+    /// Canonical excerpt of the cited content.
+    pub excerpt: String,
+    /// Kind-specific locator into the snapshot (e.g. JSON path, tool-call
+    /// ID, byte offset, line range).
+    #[serde(default)]
+    pub pointer: Option<String>,
+    /// Optional metadata for kind-specific details (e.g. MCP session turn
+    /// index, command exit code, diff hunk header).
+    #[serde(default)]
+    pub metadata: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
@@ -111,6 +146,9 @@ pub struct IngestResponse {
     source_id: String,
     snapshot_id: Option<String>,
     evidence_ids: Vec<String>,
+    /// IDs of typed `EvidenceReference` items created from `evidence_references`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    evidence_reference_ids: Vec<String>,
     candidate_ids: Vec<String>,
     governance_results: Vec<IngestGovernanceResult>,
 }
@@ -214,6 +252,7 @@ async fn ingest_candidate(
         uri: source_uri.clone(),
         source_type: source_type.clone(),
         label: req.label.clone(),
+        source_kind: req.source_kind,
     };
 
     // 2. Build SourceSnapshot if content provided (content-addressed)
@@ -249,11 +288,28 @@ async fn ingest_candidate(
         evidence_records.push(ev);
     }
 
+    // 3b. Build typed EvidenceReference items from evidence_references
+    let mut evidence_ref_records: Vec<bicameral_api::evidence::EvidenceReference> = Vec::new();
+    for ref_item in &req.evidence_references {
+        let snap_id = snapshot_addr
+            .clone()
+            .unwrap_or_else(|| format!("inline:{}", source_uri));
+        let mut ev_ref = bicameral_api::evidence::EvidenceReference::new(
+            snap_id,
+            ref_item.source_kind,
+            ref_item.excerpt.clone(),
+        );
+        ev_ref.pointer = ref_item.pointer.clone();
+        ev_ref.metadata = ref_item.metadata.clone();
+        evidence_ref_records.push(ev_ref);
+    }
+
     // 4. Build DecisionCandidate with evidence refs
     let mut candidate =
         DecisionCandidate::new(req.title, req.description, level, req.source.clone());
     candidate.tags = req.tags;
     candidate.evidence_refs = evidence_records.iter().map(|e| e.id).collect();
+    candidate.evidence_reference_ids = evidence_ref_records.iter().map(|r| r.id).collect();
     let cand_id = candidate.id;
 
     // 5. Build portable IngestPayload and emit to event store
@@ -262,6 +318,7 @@ async fn ingest_candidate(
         snapshot: snapshot.clone(),
         evidence: evidence_records.clone(),
         candidate: candidate.clone(),
+        evidence_references: evidence_ref_records.clone(),
     };
 
     let payload_value = serde_json::to_value(&ingest_payload).map_err(|_| {
@@ -301,6 +358,13 @@ async fn ingest_candidate(
     for ev in &evidence_records {
         state.evidence.write().await.insert(ev.id, ev.clone());
     }
+    for ev_ref in &evidence_ref_records {
+        state
+            .evidence_references
+            .write()
+            .await
+            .insert(ev_ref.id, ev_ref.clone());
+    }
     state
         .candidates
         .write()
@@ -321,12 +385,17 @@ async fn ingest_candidate(
     }
 
     let evidence_ids: Vec<String> = evidence_records.iter().map(|e| e.id.to_string()).collect();
-    tracing::info!(candidate_id = %cand_id, evidence_count = evidence_ids.len(), "Candidate ingested via gateway");
+    let evidence_reference_ids: Vec<String> = evidence_ref_records
+        .iter()
+        .map(|r| r.id.to_string())
+        .collect();
+    tracing::info!(candidate_id = %cand_id, evidence_count = evidence_ids.len(), evidence_ref_count = evidence_reference_ids.len(), "Candidate ingested via gateway");
 
     let response = IngestResponse {
         source_id: source_uri,
         snapshot_id: snapshot_addr,
         evidence_ids,
+        evidence_reference_ids,
         candidate_ids: vec![cand_id.to_string()],
         governance_results: vec![IngestGovernanceResult {
             candidate_id: cand_id.to_string(),
@@ -526,6 +595,7 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
                     uri: source_key.clone(),
                     source_type: "ingested".to_string(),
                     label: None,
+                    source_kind: None,
                 });
 
             // Find matching snapshot or synthesise

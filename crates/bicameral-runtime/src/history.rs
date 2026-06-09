@@ -157,6 +157,7 @@ mod tests {
             uri: "jira://TEST-1".to_string(),
             source_type: "jira".to_string(),
             label: None,
+            source_kind: None,
         };
         let evidence = vec![SourceEvidence::new(
             "inline:jira://TEST-1".to_string(),
@@ -179,6 +180,7 @@ mod tests {
             snapshot: None,
             evidence,
             candidate,
+            evidence_references: Vec::new(),
         };
         adapter
             .append(EventStoreEntry::new(

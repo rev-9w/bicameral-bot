@@ -81,6 +81,7 @@ mod conformance {
                 uri: format!("test://source/{}", Uuid::new_v4()),
                 source_type: "test".to_string(),
                 label: Some("conformance test source".to_string()),
+                source_kind: None,
             },
             snapshot: Some(SourceSnapshot {
                 snapshot_addr: snapshot_addr.clone(),
@@ -103,6 +104,7 @@ mod conformance {
                 DecisionLevel::Implementation,
                 "test://source".to_string(),
             ),
+            evidence_references: Vec::new(),
         };
         payload.candidate.id = candidate_id;
         payload.candidate.evidence_refs = vec![evidence_id];

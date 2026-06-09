@@ -231,6 +231,7 @@ mod tests {
                 uri: uri.to_string(),
                 source_type: "test".to_string(),
                 label: None,
+                source_kind: None,
             };
             let evidence = vec![SourceEvidence::new(
                 format!("inline:{uri}"),
@@ -252,6 +253,7 @@ mod tests {
                 snapshot: None,
                 evidence,
                 candidate,
+                evidence_references: Vec::new(),
             };
             adapter
                 .append(EventStoreEntry::new(

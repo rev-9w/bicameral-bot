@@ -4,6 +4,7 @@
   "factory_commit": "09dd3184bf03a9ef6deccbfb7154306b521a6ad6",
   "loaded_context": [
     "README.md",
+    "CONTEXT.md",
     "CONTRIBUTING.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-signals/artifact-boundary.md",
@@ -15,6 +16,10 @@
     "README.md": {
       "source": "agent-declared",
       "reason": "Baseline factory guidance for the session."
+    },
+    "CONTEXT.md": {
+      "source": "agent-declared",
+      "reason": "Factory context framework and charter reference."
     },
     "CONTRIBUTING.md": {
       "source": "agent-declared",
@@ -48,12 +53,12 @@
   },
   "end_of_session_capture": {
     "run": true,
-    "notes": "Product PR implements tracked-Decision refresh boundary per issue #190 and ADR-0022."
+    "notes": "Product PR wires code-source refresh to GraphStore readiness per issue #194 and ADR-0010/ADR-0022. All acceptance criteria validated."
   },
   "attested_by": "Devin",
-  "timestamp": "2026-06-09T07:00:00Z",
+  "timestamp": "2026-06-09T09:15:00Z",
   "target_repo": "BicameralAI/bicameral-bot",
   "target_branch": "dev",
   "agent": "Devin",
-  "session": "https://app.devin.ai/sessions/45aca3e2d751434bb721aaaca1f97d14"
+  "session": "https://app.devin.ai/sessions/7b2ad08079e644de8c131d3e7214720e"
 }

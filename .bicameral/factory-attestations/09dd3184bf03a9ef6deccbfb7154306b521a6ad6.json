@@ -4,6 +4,7 @@
   "factory_commit": "09dd3184bf03a9ef6deccbfb7154306b521a6ad6",
   "loaded_context": [
     "README.md",
+    "CONTRIBUTING.md",
     "CONTEXT.md",
     "playbooks/devin-bicameral-factory-run.md",
     "blueprints/factory-run-contract.md",
@@ -17,6 +18,11 @@
       "source": "agent-declared",
       "reason": "Baseline factory repository context required for product PR provenance.",
       "sha256": "b78a008b66b5691082c9ce7267766f32306f6cc3face7eb7754716823c850438"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "Baseline contribution and demotion-loop context required for product PR provenance.",
+      "sha256": "ee357f25117e7168868d407a040b316f82d780fbd744148db9f31c10c98ceaa5"
     },
     "CONTEXT.md": {
       "source": "agent-declared",

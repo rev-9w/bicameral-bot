@@ -1145,7 +1145,12 @@ async fn mcp_session_ingest_creates_source_with_kind() {
     });
 
     let (status, parsed) = post_json(app.clone(), "/api/v1/ingest", &body).await;
-    assert_eq!(status, StatusCode::CREATED, "MCP ingest failed: {:?}", parsed);
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "MCP ingest failed: {:?}",
+        parsed
+    );
 
     // Response includes both span-based evidence and typed evidence references
     assert!(!parsed["evidence_ids"].as_array().unwrap().is_empty());
@@ -1314,7 +1319,9 @@ async fn promoted_decision_preserves_mcp_evidence_chain() {
     // Evidence references in state are still accessible by the IDs
     let ev_refs = state.evidence_references.read().await;
     for ref_id in &decision.evidence_reference_ids {
-        let ev_ref = ev_refs.get(ref_id).expect("Evidence reference must exist in state");
+        let ev_ref = ev_refs
+            .get(ref_id)
+            .expect("Evidence reference must exist in state");
         assert_eq!(
             ev_ref.source_kind,
             bicameral_api::source::SourceKind::McpSession
@@ -1341,7 +1348,12 @@ async fn ingest_without_source_kind_is_backward_compatible() {
     });
 
     let (status, parsed) = post_json(app, "/api/v1/ingest", &body).await;
-    assert_eq!(status, StatusCode::CREATED, "Legacy ingest failed: {:?}", parsed);
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "Legacy ingest failed: {:?}",
+        parsed
+    );
 
     // Source in state has no source_kind
     let sources = state.sources.read().await;

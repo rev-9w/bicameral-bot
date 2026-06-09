@@ -294,12 +294,11 @@ async fn ingest_candidate(
         let snap_id = snapshot_addr
             .clone()
             .unwrap_or_else(|| format!("inline:{}", source_uri));
-        let mut ev_ref =
-            bicameral_api::evidence::EvidenceReference::new(
-                snap_id,
-                ref_item.source_kind,
-                ref_item.excerpt.clone(),
-            );
+        let mut ev_ref = bicameral_api::evidence::EvidenceReference::new(
+            snap_id,
+            ref_item.source_kind,
+            ref_item.excerpt.clone(),
+        );
         ev_ref.pointer = ref_item.pointer.clone();
         ev_ref.metadata = ref_item.metadata.clone();
         evidence_ref_records.push(ev_ref);
@@ -386,8 +385,10 @@ async fn ingest_candidate(
     }
 
     let evidence_ids: Vec<String> = evidence_records.iter().map(|e| e.id.to_string()).collect();
-    let evidence_reference_ids: Vec<String> =
-        evidence_ref_records.iter().map(|r| r.id.to_string()).collect();
+    let evidence_reference_ids: Vec<String> = evidence_ref_records
+        .iter()
+        .map(|r| r.id.to_string())
+        .collect();
     tracing::info!(candidate_id = %cand_id, evidence_count = evidence_ids.len(), evidence_ref_count = evidence_reference_ids.len(), "Candidate ingested via gateway");
 
     let response = IngestResponse {

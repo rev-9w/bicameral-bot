@@ -469,6 +469,7 @@ mod tests {
                 uri: uri.to_string(),
                 source_type: "test".to_string(),
                 label: None,
+                source_kind: None,
             };
             let evidence = vec![SourceEvidence::new(
                 format!("inline:{uri}"),
@@ -491,6 +492,7 @@ mod tests {
                 snapshot: None,
                 evidence,
                 candidate,
+                evidence_references: Vec::new(),
             };
             adapter
                 .append(EventStoreEntry::new(
@@ -524,6 +526,7 @@ mod tests {
             uri: "jira://PROJ-1".to_string(),
             source_type: "test".to_string(),
             label: None,
+            source_kind: None,
         };
         let ev1 = vec![SourceEvidence::new(
             "inline:jira://PROJ-1".to_string(),
@@ -548,6 +551,7 @@ mod tests {
                     snapshot: None,
                     evidence: ev1,
                     candidate: cand1,
+                    evidence_references: Vec::new(),
                 })
                 .unwrap(),
                 "test".to_string(),
@@ -596,6 +600,7 @@ mod tests {
             uri: "github://pr-1".to_string(),
             source_type: "test".to_string(),
             label: None,
+            source_kind: None,
         };
         let ev2 = vec![SourceEvidence::new(
             "inline:github://pr-1".to_string(),
@@ -620,6 +625,7 @@ mod tests {
                     snapshot: None,
                     evidence: ev2,
                     candidate: cand2,
+                    evidence_references: Vec::new(),
                 })
                 .unwrap(),
                 "test".to_string(),
@@ -668,6 +674,7 @@ mod tests {
             uri: "slack://msg-1".to_string(),
             source_type: "test".to_string(),
             label: None,
+            source_kind: None,
         };
         let ev3 = vec![SourceEvidence::new(
             "inline:slack://msg-1".to_string(),
@@ -692,6 +699,7 @@ mod tests {
                     snapshot: None,
                     evidence: ev3,
                     candidate: cand3,
+                    evidence_references: Vec::new(),
                 })
                 .unwrap(),
                 "test".to_string(),

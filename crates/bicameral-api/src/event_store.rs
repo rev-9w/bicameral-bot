@@ -192,6 +192,12 @@ pub struct IngestPayload {
     pub snapshot: Option<crate::source::SourceSnapshot>,
     pub evidence: Vec<crate::evidence::SourceEvidence>,
     pub candidate: crate::candidate::DecisionCandidate,
+    /// Typed evidence references (MCP sessions, tool calls, command output,
+    /// transcript segments, etc.). These carry `SourceKind` and optional
+    /// kind-specific pointer/metadata, preserving the evidence chain from
+    /// source capture through to promoted Decisions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence_references: Vec<crate::evidence::EvidenceReference>,
 }
 
 /// Payload for a `BindToCode` event — verified file/range binding evidence.

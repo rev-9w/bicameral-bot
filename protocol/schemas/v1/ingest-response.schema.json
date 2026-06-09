@@ -22,6 +22,13 @@
         "type": "string"
       }
     },
+    "evidence_reference_ids": {
+      "description": "IDs of typed `EvidenceReference` items created from `evidence_references`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "governance_results": {
       "type": "array",
       "items": {

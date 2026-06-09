@@ -20,7 +20,7 @@ External ingest must never emit review commands, canonical decisions, direct eve
 
 ## Core object families
 
-- **Evidence & decisions** — `SourceEvidence`, `DecisionCandidate`, `Decision`
+- **Evidence & decisions** — `SourceEvidence`, `EvidenceReference`, `SourceKind`, `DecisionCandidate`, `Decision`, `TrackingState`
 - **Binding & dependencies** — `BindingHint`, `BindingEvidence`, `DependencySignal`
 - **Review & governance** — `ReviewCommand`, `ReviewEvent`, `ReviewState`, `GovernanceResult`
 - **Grounding & conflict** — `ConflictSignal`, `GroundingSuggestion`

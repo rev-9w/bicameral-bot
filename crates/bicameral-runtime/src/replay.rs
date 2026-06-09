@@ -5,11 +5,12 @@
 //! collections. This ensures restart/replay reconstructs candidates without
 //! relying on in-memory state.
 
+use bicameral_api::candidate::TrackingState;
 use bicameral_api::candidate::{CandidateState, Decision, DecisionCandidate, ReviewLifecycleState};
 use bicameral_api::dashboard::{ComplianceState, SignoffState};
 use bicameral_api::event_store::{
     BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventStoreError, EventType,
-    IngestPayload, ResolveCompliancePayload, RevalidateBindingPayload,
+    IngestPayload, ResolveCompliancePayload, RevalidateBindingPayload, UntrackSourcePayload,
 };
 use bicameral_api::evidence::{BindingEvidence, SourceEvidence};
 use bicameral_api::source::{Source, SourceSnapshot};
@@ -198,6 +199,18 @@ pub fn replay_from_adapter(
                     .or_default()
                     .push(payload);
             }
+            EventType::UntrackSource => {
+                let payload: UntrackSourcePayload =
+                    serde_json::from_value(entry.payload).map_err(|e| {
+                        EventStoreError::Serialization {
+                            reason: format!("failed to deserialize UntrackSourcePayload: {e}"),
+                        }
+                    })?;
+
+                if let Some(decision) = state.decisions.get_mut(&payload.decision_id) {
+                    decision.tracking_state = TrackingState::Untracked;
+                }
+            }
             _ => {}
         }
     }
@@ -219,6 +232,7 @@ mod tests {
             uri: source_uri.to_string(),
             source_type: "test".to_string(),
             label: None,
+            source_kind: None,
         };
         let snapshot = if with_snapshot {
             Some(SourceSnapshot {
@@ -255,6 +269,7 @@ mod tests {
             snapshot,
             evidence,
             candidate,
+            evidence_references: Vec::new(),
         };
         EventStoreEntry::new(
             EventType::Ingest,
@@ -695,6 +710,173 @@ mod tests {
             governance_id: None,
         }
     }
+
+    // ── Tracking-state replay tests (issue #191, ADR-0022) ───────
+
+    #[test]
+    fn replay_accept_candidate_materializes_tracked_decision() {
+        let adapter = MemoryAdapter::new();
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-191a");
+        let dec_id = emit_accept(&adapter, cand_id);
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let decision = state.decisions.get(&dec_id).unwrap();
+
+        assert_eq!(
+            decision.tracking_state,
+            bicameral_api::candidate::TrackingState::Tracked,
+            "promoted Decision must default to Tracked per ADR-0022"
+        );
+        assert_eq!(
+            decision.signoff_state,
+            SignoffState::Proposed,
+            "freshly promoted Decision must have signoff_state == Proposed"
+        );
+    }
+
+    #[test]
+    fn replay_approve_signoff_leaves_tracking_unchanged() {
+        let adapter = MemoryAdapter::new();
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-191b");
+        let dec_id = emit_accept(&adapter, cand_id);
+
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::ApproveSignoff,
+                serde_json::json!({ "decision_id": dec_id.to_string() }),
+                "reviewer".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let decision = state.decisions.get(&dec_id).unwrap();
+
+        assert_eq!(
+            decision.signoff_state,
+            SignoffState::Approved,
+            "signoff must transition to Approved"
+        );
+        assert_eq!(
+            decision.tracking_state,
+            bicameral_api::candidate::TrackingState::Tracked,
+            "approve_signoff must not toggle tracking_state"
+        );
+    }
+
+    #[test]
+    fn replay_reject_signoff_leaves_tracking_unchanged() {
+        let adapter = MemoryAdapter::new();
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-191c");
+        let dec_id = emit_accept(&adapter, cand_id);
+
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::RejectSignoff,
+                serde_json::json!({ "decision_id": dec_id.to_string() }),
+                "reviewer".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let decision = state.decisions.get(&dec_id).unwrap();
+
+        assert_eq!(
+            decision.signoff_state,
+            SignoffState::Rejected,
+            "signoff must transition to Rejected"
+        );
+        assert_eq!(
+            decision.tracking_state,
+            bicameral_api::candidate::TrackingState::Tracked,
+            "reject_signoff must not toggle tracking_state"
+        );
+    }
+
+    #[test]
+    fn replay_supersede_decision_leaves_tracking_unchanged() {
+        let adapter = MemoryAdapter::new();
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-191d");
+        let dec_id = emit_accept(&adapter, cand_id);
+
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::SupersedeDecision,
+                serde_json::json!({ "decision_id": dec_id.to_string() }),
+                "system".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let decision = state.decisions.get(&dec_id).unwrap();
+
+        assert_eq!(decision.signoff_state, SignoffState::Superseded);
+        assert_eq!(
+            decision.tracking_state,
+            bicameral_api::candidate::TrackingState::Tracked,
+            "supersede must not toggle tracking_state"
+        );
+    }
+
+    #[test]
+    fn replay_full_lifecycle_preserves_tracking_through_signoff_transitions() {
+        let adapter = MemoryAdapter::new();
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-191e");
+        let dec_id = emit_accept(&adapter, cand_id);
+
+        // Approve signoff
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::ApproveSignoff,
+                serde_json::json!({ "decision_id": dec_id.to_string() }),
+                "reviewer".to_string(),
+            ))
+            .unwrap();
+
+        // Then supersede
+        adapter
+            .append(EventStoreEntry::new(
+                EventType::SupersedeDecision,
+                serde_json::json!({ "decision_id": dec_id.to_string() }),
+                "system".to_string(),
+            ))
+            .unwrap();
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let decision = state.decisions.get(&dec_id).unwrap();
+
+        assert_eq!(
+            decision.signoff_state,
+            SignoffState::Superseded,
+            "signoff must reflect the final transition"
+        );
+        assert_eq!(
+            decision.tracking_state,
+            bicameral_api::candidate::TrackingState::Tracked,
+            "tracking must remain Tracked through all signoff transitions"
+        );
+    }
+
+    #[test]
+    fn replay_legacy_decision_without_tracking_field_defaults_to_tracked() {
+        let adapter = MemoryAdapter::new();
+
+        // Simulate a legacy AcceptCandidate event whose payload was written
+        // before the tracking_state field existed. The Decision constructor
+        // + serde default ensures backward compatibility.
+        let cand_id = ingest_and_get_id(&adapter, "jira://PROJ-191-legacy");
+        let dec_id = emit_accept(&adapter, cand_id);
+
+        let state = replay_from_adapter(&adapter).unwrap();
+        let decision = state.decisions.get(&dec_id).unwrap();
+
+        assert_eq!(
+            decision.tracking_state,
+            bicameral_api::candidate::TrackingState::Tracked,
+            "legacy events without tracking_state must default to Tracked"
+        );
+    }
+
+    // ── Binding revalidation replay tests ───────────────────────
 
     #[test]
     fn replay_revalidate_binding_accepted() {

@@ -30,6 +30,14 @@ pub struct DecisionCandidate {
     pub tags: Vec<String>,
     #[serde(default)]
     pub evidence_refs: Vec<Uuid>,
+    /// IDs of typed `EvidenceReference` items cited by this candidate.
+    ///
+    /// These complement `evidence_refs` (which track legacy `SourceEvidence`
+    /// span pointers). Callers submitting MCP session turns, tool call output,
+    /// or command output should populate this field so the evidence chain is
+    /// preserved through promotion to a Decision.
+    #[serde(default)]
+    pub evidence_reference_ids: Vec<Uuid>,
     pub candidate_state: CandidateState,
     pub review_state: ReviewLifecycleState,
     #[serde(default)]
@@ -49,6 +57,7 @@ impl DecisionCandidate {
             extracted_by: String::from("unknown"),
             tags: Vec::new(),
             evidence_refs: Vec::new(),
+            evidence_reference_ids: Vec::new(),
             candidate_state: CandidateState::Proposed,
             review_state: ReviewLifecycleState::Proposed,
             metadata: serde_json::Value::Null,
@@ -70,8 +79,19 @@ pub struct Decision {
     pub review_state: ReviewLifecycleState,
     #[serde(default)]
     pub evidence_refs: Vec<Uuid>,
+    /// IDs of typed `EvidenceReference` items preserved from the candidate.
+    ///
+    /// Promotion copies these from `DecisionCandidate.evidence_reference_ids`
+    /// so the evidence chain back to MCP/tool SourceSnapshots is durable.
+    #[serde(default)]
+    pub evidence_reference_ids: Vec<Uuid>,
     #[serde(default)]
     pub source_id: Option<String>,
+    /// Tracking lifecycle state per ADR-0022.
+    ///
+    /// Defaults to `Tracked` on promotion. Signoff is a separate axis.
+    #[serde(default = "TrackingState::default_tracked")]
+    pub tracking_state: TrackingState,
     pub promoted_at: DateTime<Utc>,
     pub promoted_by: String,
 }
@@ -88,10 +108,26 @@ impl Decision {
             compliance_state: ComplianceState::Ungrounded,
             review_state: ReviewLifecycleState::Proposed,
             evidence_refs: candidate.evidence_refs.clone(),
+            evidence_reference_ids: candidate.evidence_reference_ids.clone(),
             source_id: Some(candidate.source.clone()),
+            tracking_state: TrackingState::Tracked,
             promoted_at: Utc::now(),
             promoted_by,
         }
+    }
+
+    /// Whether this Decision is eligible for automatic source refresh.
+    ///
+    /// A Decision is auto-refresh-eligible when it is tracked and its signoff
+    /// state has not been terminally resolved (rejected or superseded).
+    /// Proposed, Approved, and CollisionPending Decisions remain eligible
+    /// per ADR-0022.
+    pub fn is_auto_refresh_eligible(&self) -> bool {
+        self.tracking_state.is_auto_refresh_eligible()
+            && !matches!(
+                self.signoff_state,
+                SignoffState::Rejected | SignoffState::Superseded
+            )
     }
 }
 
@@ -146,6 +182,39 @@ pub enum ExtractionConfidence {
     Low,
     Medium,
     High,
+}
+
+/// Tracking lifecycle state for a promoted Decision.
+///
+/// Per ADR-0022: candidate promotion makes a Decision tracked by default.
+/// A tracked Decision's cited evidence remains within Bicameral's governance
+/// freshness scope, enabling source refresh when cited Sources change or
+/// become stale. Signoff is a separate ownership lifecycle and does not
+/// imply tracking, compliance, or enforcement.
+///
+/// `Untrack` stops automatic refresh for the Decision. A user, connector,
+/// or policy may still trigger manual refresh.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrackingState {
+    /// Decision evidence is actively monitored for freshness (default on
+    /// promotion per ADR-0022).
+    Tracked,
+    /// Automatic evidence refresh has been stopped. Evidence may go stale
+    /// without creating a governance failure.
+    Untracked,
+}
+
+impl TrackingState {
+    /// Serde default function — promotion makes a Decision tracked.
+    pub fn default_tracked() -> Self {
+        TrackingState::Tracked
+    }
+
+    /// Whether this tracking state permits automatic refresh enqueuing.
+    pub fn is_auto_refresh_eligible(&self) -> bool {
+        matches!(self, TrackingState::Tracked)
+    }
 }
 
 #[cfg(test)]
@@ -257,5 +326,84 @@ mod tests {
                 expected
             );
         }
+    }
+
+    // ── TrackingState serialization ──────────────────────────────────
+
+    #[test]
+    fn tracking_state_serializes_to_snake_case() {
+        assert_eq!(
+            serde_json::to_string(&TrackingState::Tracked).unwrap(),
+            "\"tracked\""
+        );
+        assert_eq!(
+            serde_json::to_string(&TrackingState::Untracked).unwrap(),
+            "\"untracked\""
+        );
+    }
+
+    #[test]
+    fn tracking_state_deserializes_from_snake_case() {
+        assert_eq!(
+            serde_json::from_str::<TrackingState>("\"tracked\"").unwrap(),
+            TrackingState::Tracked
+        );
+        assert_eq!(
+            serde_json::from_str::<TrackingState>("\"untracked\"").unwrap(),
+            TrackingState::Untracked
+        );
+    }
+
+    #[test]
+    fn tracking_state_rejects_unknown_variant() {
+        assert!(serde_json::from_str::<TrackingState>("\"paused\"").is_err());
+    }
+
+    #[test]
+    fn tracking_state_default_is_tracked() {
+        assert_eq!(TrackingState::default_tracked(), TrackingState::Tracked);
+    }
+
+    #[test]
+    fn decision_from_candidate_defaults_to_tracked() {
+        let candidate = DecisionCandidate::new(
+            "test".into(),
+            "body".into(),
+            DecisionLevel::Product,
+            "jira://PROJ-1".into(),
+        );
+        let decision = Decision::from_candidate(&candidate, "agent".into());
+        assert_eq!(decision.tracking_state, TrackingState::Tracked);
+    }
+
+    #[test]
+    fn decision_deserializes_without_tracking_state_as_tracked() {
+        let json = r#"{
+            "id": "00000000-0000-0000-0000-000000000001",
+            "candidate_id": "00000000-0000-0000-0000-000000000002",
+            "title": "legacy",
+            "body": "old decision without tracking_state",
+            "level": "product",
+            "signoff_state": "proposed",
+            "compliance_state": "ungrounded",
+            "review_state": "proposed",
+            "promoted_at": "2026-01-01T00:00:00Z",
+            "promoted_by": "human"
+        }"#;
+        let d: Decision = serde_json::from_str(json).unwrap();
+        assert_eq!(d.tracking_state, TrackingState::Tracked);
+    }
+
+    #[test]
+    fn decision_serializes_tracking_state() {
+        let candidate = DecisionCandidate::new(
+            "test".into(),
+            "body".into(),
+            DecisionLevel::Architecture,
+            "slack://C01/msg1".into(),
+        );
+        let decision = Decision::from_candidate(&candidate, "agent".into());
+        let json = serde_json::to_value(&decision).unwrap();
+        assert_eq!(json["tracking_state"], "tracked");
     }
 }

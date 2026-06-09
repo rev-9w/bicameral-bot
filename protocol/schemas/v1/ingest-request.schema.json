@@ -19,6 +19,14 @@
         "$ref": "#/definitions/IngestEvidenceItem"
       }
     },
+    "evidence_references": {
+      "description": "Typed evidence references into the source snapshot.\n\nThese carry `source_kind`, optional `pointer` (kind-specific locator), and optional `metadata` for MCP session turns, tool call output, command output, transcript segments, etc. They complement the legacy span-based `evidence` field.",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/IngestEvidenceReferenceItem"
+      }
+    },
     "label": {
       "default": null,
       "type": [
@@ -46,6 +54,18 @@
     },
     "source": {
       "type": "string"
+    },
+    "source_kind": {
+      "description": "Typed source surface classification (e.g. `mcp_session`, `command_run`).\n\nWhen provided, the resulting `Source` carries a `SourceKind` so downstream consumers can distinguish MCP sessions, command runs, tracker issues, etc. without relying on the free-form `source_type`.",
+      "default": null,
+      "anyOf": [
+        {
+          "$ref": "#/definitions/SourceKind"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "source_type": {
       "default": null,
@@ -125,6 +145,101 @@
           "minimum": 0.0
         }
       }
+    },
+    "IngestEvidenceReferenceItem": {
+      "description": "A typed evidence reference item within an ingest submission.\n\nRepresents a citation into a `SourceSnapshot` with `SourceKind`-specific pointer and metadata (e.g. MCP tool call ID, command exit code).",
+      "type": "object",
+      "required": [
+        "excerpt",
+        "source_kind"
+      ],
+      "properties": {
+        "excerpt": {
+          "description": "Canonical excerpt of the cited content.",
+          "type": "string"
+        },
+        "metadata": {
+          "description": "Optional metadata for kind-specific details (e.g. MCP session turn index, command exit code, diff hunk header).",
+          "default": null
+        },
+        "pointer": {
+          "description": "Kind-specific locator into the snapshot (e.g. JSON path, tool-call ID, byte offset, line range).",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_kind": {
+          "description": "Classification of the source surface this reference cites.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SourceKind"
+            }
+          ]
+        }
+      }
+    },
+    "SourceKind": {
+      "description": "Classification of an observed source surface.\n\nSource kinds share governance semantics but may have different capture, refresh, indexing, and grounding implementations (CONTEXT.md). `EvidenceReference` carries a `source_kind` so downstream consumers can distinguish text spans, tracker excerpts, agent session turns, command output, PR comments, file ranges, diff hunks, and code snapshot regions.",
+      "oneOf": [
+        {
+          "description": "Free-form text span (meeting notes, Slack messages, documents).",
+          "type": "string",
+          "enum": [
+            "text"
+          ]
+        },
+        {
+          "description": "Tracker issue or ticket (Jira, Linear, GitHub issue).",
+          "type": "string",
+          "enum": [
+            "tracker"
+          ]
+        },
+        {
+          "description": "MCP session turn or tool call output.",
+          "type": "string",
+          "enum": [
+            "mcp_session"
+          ]
+        },
+        {
+          "description": "CLI / daemon command execution output.",
+          "type": "string",
+          "enum": [
+            "command_run"
+          ]
+        },
+        {
+          "description": "Pull request comment, review, or description.",
+          "type": "string",
+          "enum": [
+            "pull_request"
+          ]
+        },
+        {
+          "description": "File content at a known path.",
+          "type": "string",
+          "enum": [
+            "file"
+          ]
+        },
+        {
+          "description": "Diff hunk between two revisions.",
+          "type": "string",
+          "enum": [
+            "diff"
+          ]
+        },
+        {
+          "description": "Code snapshot region backed by a `GraphSnapshot`.",
+          "type": "string",
+          "enum": [
+            "code_snapshot"
+          ]
+        }
+      ]
     }
   }
 }

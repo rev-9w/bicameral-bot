@@ -178,11 +178,7 @@ mod tests {
         let collision = make_decision(SignoffState::CollisionPending, TrackingState::Tracked);
         let superseded = make_decision(SignoffState::Superseded, TrackingState::Tracked);
 
-        let state = make_replayed_state(vec![
-            approved.clone(),
-            collision.clone(),
-            superseded,
-        ]);
+        let state = make_replayed_state(vec![approved.clone(), collision.clone(), superseded]);
 
         let results = query_refresh_eligible(&state, RefreshMode::Auto);
         assert_eq!(results.len(), 2);

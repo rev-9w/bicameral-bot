@@ -5,9 +5,9 @@
 //! collections. This ensures restart/replay reconstructs candidates without
 //! relying on in-memory state.
 
+use bicameral_api::candidate::TrackingState;
 use bicameral_api::candidate::{CandidateState, Decision, DecisionCandidate, ReviewLifecycleState};
 use bicameral_api::dashboard::{ComplianceState, SignoffState};
-use bicameral_api::candidate::TrackingState;
 use bicameral_api::event_store::{
     BindToCodePayload, EventStoreAdapter, EventStoreEntry, EventStoreError, EventType,
     IngestPayload, ResolveCompliancePayload, RevalidateBindingPayload, UntrackSourcePayload,
@@ -200,9 +200,11 @@ pub fn replay_from_adapter(
                     .push(payload);
             }
             EventType::UntrackSource => {
-                let payload: UntrackSourcePayload = serde_json::from_value(entry.payload)
-                    .map_err(|e| EventStoreError::Serialization {
-                        reason: format!("failed to deserialize UntrackSourcePayload: {e}"),
+                let payload: UntrackSourcePayload =
+                    serde_json::from_value(entry.payload).map_err(|e| {
+                        EventStoreError::Serialization {
+                            reason: format!("failed to deserialize UntrackSourcePayload: {e}"),
+                        }
                     })?;
 
                 if let Some(decision) = state.decisions.get_mut(&payload.decision_id) {

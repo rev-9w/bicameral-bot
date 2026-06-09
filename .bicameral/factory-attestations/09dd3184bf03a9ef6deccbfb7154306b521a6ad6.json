@@ -3,9 +3,19 @@
   "factory_repo": "BicameralAI/bicameral-factory",
   "factory_commit": "09dd3184bf03a9ef6deccbfb7154306b521a6ad6",
   "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
     "playbooks/devin-bicameral-factory-run.md"
   ],
   "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Baseline factory guidance for the session."
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "PAMA contribution and demotion-loop rules."
+    },
     "playbooks/devin-bicameral-factory-run.md": {
       "source": "agent-declared",
       "reason": "Canonical factory implementation playbook governing this run."

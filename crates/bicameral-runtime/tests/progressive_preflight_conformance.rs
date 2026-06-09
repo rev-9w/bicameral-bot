@@ -43,6 +43,7 @@ fn seed_fixture() -> bicameral_runtime::replay::ReplayedState {
         uri: "jira://PROJ-1".to_string(),
         source_type: "test".to_string(),
         label: None,
+        source_kind: None,
     };
     let ev_a = vec![SourceEvidence::new(
         "inline:jira://PROJ-1".to_string(),
@@ -67,6 +68,7 @@ fn seed_fixture() -> bicameral_runtime::replay::ReplayedState {
                 snapshot: None,
                 evidence: ev_a,
                 candidate: cand_a,
+                evidence_references: Vec::new(),
             })
             .unwrap(),
             "test".to_string(),
@@ -115,6 +117,7 @@ fn seed_fixture() -> bicameral_runtime::replay::ReplayedState {
         uri: "github://pr-42".to_string(),
         source_type: "test".to_string(),
         label: None,
+        source_kind: None,
     };
     let ev_b = vec![SourceEvidence::new(
         "inline:github://pr-42".to_string(),
@@ -139,6 +142,7 @@ fn seed_fixture() -> bicameral_runtime::replay::ReplayedState {
                 snapshot: None,
                 evidence: ev_b,
                 candidate: cand_b,
+                evidence_references: Vec::new(),
             })
             .unwrap(),
             "test".to_string(),
@@ -187,6 +191,7 @@ fn seed_fixture() -> bicameral_runtime::replay::ReplayedState {
         uri: "slack://msg-7".to_string(),
         source_type: "test".to_string(),
         label: None,
+        source_kind: None,
     };
     let ev_c = vec![SourceEvidence::new(
         "inline:slack://msg-7".to_string(),
@@ -211,6 +216,7 @@ fn seed_fixture() -> bicameral_runtime::replay::ReplayedState {
                 snapshot: None,
                 evidence: ev_c,
                 candidate: cand_c,
+                evidence_references: Vec::new(),
             })
             .unwrap(),
             "test".to_string(),

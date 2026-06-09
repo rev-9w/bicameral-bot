@@ -7,6 +7,7 @@
 //! - `SourceEvidenceRef` has one typed pointer into one snapshot and a mandatory excerpt.
 
 use chrono::{DateTime, Utc};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Mutable external object linkage identified by URI.
@@ -16,6 +17,13 @@ pub struct Source {
     pub source_type: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// Typed classification of the source surface per CONTEXT.md.
+    ///
+    /// When present, downstream consumers can distinguish MCP sessions,
+    /// command runs, tracker issues, and other source kinds without
+    /// relying on free-form `source_type` strings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_kind: Option<SourceKind>,
 }
 
 /// Immutable captured view of a Source, content-addressed.
@@ -56,6 +64,34 @@ pub struct SourceEvidenceRef {
     pub pointer_value: String,
     pub excerpt: String,
     pub captured_at: DateTime<Utc>,
+}
+
+/// Classification of an observed source surface.
+///
+/// Source kinds share governance semantics but may have different capture,
+/// refresh, indexing, and grounding implementations (CONTEXT.md).
+/// `EvidenceReference` carries a `source_kind` so downstream consumers can
+/// distinguish text spans, tracker excerpts, agent session turns, command
+/// output, PR comments, file ranges, diff hunks, and code snapshot regions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceKind {
+    /// Free-form text span (meeting notes, Slack messages, documents).
+    Text,
+    /// Tracker issue or ticket (Jira, Linear, GitHub issue).
+    Tracker,
+    /// MCP session turn or tool call output.
+    McpSession,
+    /// CLI / daemon command execution output.
+    CommandRun,
+    /// Pull request comment, review, or description.
+    PullRequest,
+    /// File content at a known path.
+    File,
+    /// Diff hunk between two revisions.
+    Diff,
+    /// Code snapshot region backed by a `GraphSnapshot`.
+    CodeSnapshot,
 }
 
 /// Source freshness state — enforced at command gating, not only display.

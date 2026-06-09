@@ -52,6 +52,7 @@ pub async fn run(file: &Path, workspace: Option<&Path>) -> anyhow::Result<()> {
         uri: source_uri.clone(),
         source_type,
         label: input["label"].as_str().map(|s| s.to_string()),
+        source_kind: None,
     };
 
     // Build SourceSnapshot if snapshot_content provided
@@ -98,6 +99,7 @@ pub async fn run(file: &Path, workspace: Option<&Path>) -> anyhow::Result<()> {
         snapshot,
         evidence: evidence_records,
         candidate: candidate.clone(),
+        evidence_references: Vec::new(),
     };
     let payload_value = serde_json::to_value(&ingest_payload)?;
     let entry = EventStoreEntry::new(EventType::Ingest, payload_value, "cli".to_string());

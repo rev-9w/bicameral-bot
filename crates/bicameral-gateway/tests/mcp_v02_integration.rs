@@ -1104,3 +1104,268 @@ async fn compliance_ungrounded_without_bindings() {
     );
     assert_eq!(parsed["binding_count"].as_u64().unwrap(), 0);
 }
+
+// ── MCP/tool evidence as Source + EvidenceReference tests ────────
+
+/// Ingest an MCP session as a Source with evidence references and verify
+/// the response includes both span evidence and typed evidence reference IDs.
+#[tokio::test]
+async fn mcp_session_ingest_creates_source_with_kind() {
+    let state = test_state();
+    let app = full_app(state.clone());
+
+    let body = serde_json::json!({
+        "title": "Cache invalidation policy from MCP session",
+        "description": "Agent observed cache TTL must be ≤60s",
+        "source": "mcp://session/abc-123",
+        "source_type": "mcp_session",
+        "source_kind": "mcp_session",
+        "label": "MCP session abc-123",
+        "snapshot_content": "Turn 3: User said cache TTL must be 60s or less.\nTurn 5: tool_call list_caches returned [{\"name\":\"api\",\"ttl\":300}]",
+        "evidence": [{
+            "excerpt": "cache TTL must be 60s or less",
+            "span_start": 18,
+            "span_end": 47,
+            "confidence": 0.85
+        }],
+        "evidence_references": [
+            {
+                "source_kind": "mcp_session",
+                "excerpt": "User said cache TTL must be 60s or less",
+                "pointer": "turn:3",
+                "metadata": { "turn_index": 3, "role": "user" }
+            },
+            {
+                "source_kind": "mcp_session",
+                "excerpt": "tool_call list_caches returned [{\"name\":\"api\",\"ttl\":300}]",
+                "pointer": "tool_call:list_caches",
+                "metadata": { "turn_index": 5, "tool_name": "list_caches" }
+            }
+        ]
+    });
+
+    let (status, parsed) = post_json(app.clone(), "/api/v1/ingest", &body).await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "MCP ingest failed: {:?}",
+        parsed
+    );
+
+    // Response includes both span-based evidence and typed evidence references
+    assert!(!parsed["evidence_ids"].as_array().unwrap().is_empty());
+    let ref_ids = parsed["evidence_reference_ids"].as_array().unwrap();
+    assert_eq!(ref_ids.len(), 2, "Expected 2 evidence reference IDs");
+
+    // Source in state carries source_kind
+    let sources = state.sources.read().await;
+    let source = sources.get("mcp://session/abc-123").unwrap();
+    assert_eq!(source.source_type, "mcp_session");
+    assert!(source.source_kind.is_some());
+
+    // Evidence references in state carry correct source_kind and pointer
+    let ev_refs = state.evidence_references.read().await;
+    assert_eq!(ev_refs.len(), 2);
+    for ev_ref in ev_refs.values() {
+        assert_eq!(
+            ev_ref.source_kind,
+            bicameral_api::source::SourceKind::McpSession
+        );
+        assert!(ev_ref.pointer.is_some());
+    }
+}
+
+/// Ingest a command run as a Source and verify evidence references point at
+/// command output.
+#[tokio::test]
+async fn command_run_ingest_creates_source_with_kind() {
+    let state = test_state();
+    let app = full_app(state.clone());
+
+    let body = serde_json::json!({
+        "title": "Deploy requires staging approval",
+        "description": "deploy.sh output shows staging gate is mandatory",
+        "source": "cmd://deploy-check/run-42",
+        "source_type": "command_run",
+        "source_kind": "command_run",
+        "label": "deploy.sh --check",
+        "snapshot_content": "$ deploy.sh --check\nERROR: staging approval required before production deploy\nexit code: 1",
+        "evidence": [{
+            "excerpt": "staging approval required before production deploy",
+            "confidence": 0.95
+        }],
+        "evidence_references": [{
+            "source_kind": "command_run",
+            "excerpt": "ERROR: staging approval required before production deploy",
+            "pointer": "stderr:line:2",
+            "metadata": { "exit_code": 1, "command": "deploy.sh --check" }
+        }]
+    });
+
+    let (status, parsed) = post_json(app, "/api/v1/ingest", &body).await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    let ref_ids = parsed["evidence_reference_ids"].as_array().unwrap();
+    assert_eq!(ref_ids.len(), 1);
+
+    let ev_refs = state.evidence_references.read().await;
+    let ev_ref = ev_refs.values().next().unwrap();
+    assert_eq!(
+        ev_ref.source_kind,
+        bicameral_api::source::SourceKind::CommandRun
+    );
+    assert_eq!(ev_ref.pointer.as_deref(), Some("stderr:line:2"));
+    assert_eq!(ev_ref.metadata.as_ref().unwrap()["exit_code"], 1);
+}
+
+/// MCP evidence enters as advisory candidate context — not direct Decision
+/// authority. Ingesting MCP evidence produces a DecisionCandidate (proposed),
+/// not a Decision.
+#[tokio::test]
+async fn mcp_evidence_enters_as_advisory_candidate_not_decision() {
+    let state = test_state();
+    let app = full_app(state.clone());
+
+    let body = serde_json::json!({
+        "title": "API rate limit from MCP session",
+        "description": "Agent session suggests 100 req/s limit",
+        "source": "mcp://session/xyz-456",
+        "source_type": "mcp_session",
+        "source_kind": "mcp_session",
+        "snapshot_content": "Turn 1: discussing rate limits",
+        "evidence": [{ "excerpt": "100 req/s limit", "confidence": 0.7 }],
+        "evidence_references": [{
+            "source_kind": "mcp_session",
+            "excerpt": "100 req/s limit",
+            "pointer": "turn:1"
+        }]
+    });
+
+    let (status, _) = post_json(app, "/api/v1/ingest", &body).await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    // Candidate exists (advisory context)
+    let candidates = state.candidates.read().await;
+    assert_eq!(candidates.len(), 1);
+    let cand = candidates.values().next().unwrap();
+    assert_eq!(
+        cand.candidate_state,
+        bicameral_api::candidate::CandidateState::Proposed
+    );
+
+    // No Decision exists — MCP evidence is advisory, not direct authority
+    let decisions = state.decisions.read().await;
+    assert!(
+        decisions.is_empty(),
+        "MCP evidence must not directly create Decisions"
+    );
+}
+
+/// Promoted Decisions preserve the evidence chain back to the MCP/tool
+/// SourceSnapshot through evidence_reference_ids.
+#[tokio::test]
+async fn promoted_decision_preserves_mcp_evidence_chain() {
+    let state = test_state();
+    let app = full_app(state.clone());
+
+    // 1. Ingest MCP evidence
+    let body = serde_json::json!({
+        "title": "Auth tokens must expire",
+        "description": "MCP session evidence: tokens expire after 24h",
+        "source": "mcp://session/auth-review",
+        "source_type": "mcp_session",
+        "source_kind": "mcp_session",
+        "snapshot_content": "Turn 2: Auth tokens must expire within 24 hours",
+        "evidence": [{ "excerpt": "tokens expire after 24h", "confidence": 0.9 }],
+        "evidence_references": [
+            {
+                "source_kind": "mcp_session",
+                "excerpt": "Auth tokens must expire within 24 hours",
+                "pointer": "turn:2",
+                "metadata": { "turn_index": 2 }
+            }
+        ]
+    });
+
+    let (status, resp) = post_json(app.clone(), "/api/v1/ingest", &body).await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    let cand_id = resp["candidate_ids"][0].as_str().unwrap();
+    let ref_ids: Vec<String> = resp["evidence_reference_ids"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(ref_ids.len(), 1);
+
+    // 2. Promote candidate → Decision
+    accept_candidate(&app, cand_id).await;
+
+    // 3. Verify Decision preserves evidence_reference_ids
+    let decisions = state.decisions.read().await;
+    assert_eq!(decisions.len(), 1);
+    let decision = decisions.values().next().unwrap();
+
+    assert!(
+        !decision.evidence_refs.is_empty(),
+        "Decision should preserve span-evidence refs"
+    );
+    assert!(
+        !decision.evidence_reference_ids.is_empty(),
+        "Decision should preserve typed evidence reference IDs"
+    );
+
+    // Evidence references in state are still accessible by the IDs
+    let ev_refs = state.evidence_references.read().await;
+    for ref_id in &decision.evidence_reference_ids {
+        let ev_ref = ev_refs
+            .get(ref_id)
+            .expect("Evidence reference must exist in state");
+        assert_eq!(
+            ev_ref.source_kind,
+            bicameral_api::source::SourceKind::McpSession
+        );
+    }
+
+    // Source snapshot is preserved
+    let snapshots = state.snapshots.read().await;
+    assert!(!snapshots.is_empty(), "SourceSnapshot must be preserved");
+}
+
+/// Backward compatibility: ingest without source_kind or evidence_references
+/// still works (all new fields are optional).
+#[tokio::test]
+async fn ingest_without_source_kind_is_backward_compatible() {
+    let state = test_state();
+    let app = full_app(state.clone());
+
+    let body = serde_json::json!({
+        "title": "Legacy ingest",
+        "description": "No source_kind or evidence_references",
+        "source": "https://example.com/legacy",
+        "evidence": [{ "excerpt": "legacy evidence", "confidence": 0.8 }]
+    });
+
+    let (status, parsed) = post_json(app, "/api/v1/ingest", &body).await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "Legacy ingest failed: {:?}",
+        parsed
+    );
+
+    // Source in state has no source_kind
+    let sources = state.sources.read().await;
+    let source = sources.get("https://example.com/legacy").unwrap();
+    assert!(source.source_kind.is_none());
+
+    // No evidence references created
+    let ev_refs = state.evidence_references.read().await;
+    assert!(ev_refs.is_empty());
+
+    // Candidate still has empty evidence_reference_ids
+    let candidates = state.candidates.read().await;
+    let cand = candidates.values().next().unwrap();
+    assert!(cand.evidence_reference_ids.is_empty());
+}

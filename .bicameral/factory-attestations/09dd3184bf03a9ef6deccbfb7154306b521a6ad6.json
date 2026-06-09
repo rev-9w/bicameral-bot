@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "09dd3184bf03a9ef6deccbfb7154306b521a6ad6",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Baseline factory guidance for the session."
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "PAMA contribution and demotion-loop rules."
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical factory implementation playbook governing this run."
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for product PR artifact boundaries."
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for domain entity candidate reporting."
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for raw factory learning signal reporting."
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Required factory signal contract for minimum product validation evidence."
+    }
+  },
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "No .bicameral/factory-context.local.json or .agents/skills/bic-* found in target repo; factory playbook read directly from cloned bicameral-factory main."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "notes": "Product PR implements tracked-Decision refresh boundary per issue #190 and ADR-0022."
+  },
+  "attested_by": "Devin",
+  "timestamp": "2026-06-09T07:00:00Z",
+  "target_repo": "BicameralAI/bicameral-bot",
+  "target_branch": "dev",
+  "agent": "Devin",
+  "session": "https://app.devin.ai/sessions/45aca3e2d751434bb721aaaca1f97d14"
+}

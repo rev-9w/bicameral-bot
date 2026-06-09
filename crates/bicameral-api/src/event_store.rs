@@ -81,6 +81,12 @@ pub enum EventType {
     RevalidateBinding,
     /// Candidate edited (title/body changed).
     EditCandidate,
+    /// Decision tracking stopped — automatic refresh ceases for this Decision.
+    ///
+    /// Emitted by `reject_signoff`, `supersede_decision`, explicit user
+    /// untrack, or a future demotion policy. Evidence may go stale without
+    /// creating a governance failure.
+    UntrackSource,
     // Legacy variants kept for backward-compatible replay.
     DecisionAccepted,
     DecisionRejected,
@@ -192,6 +198,12 @@ pub struct IngestPayload {
     pub snapshot: Option<crate::source::SourceSnapshot>,
     pub evidence: Vec<crate::evidence::SourceEvidence>,
     pub candidate: crate::candidate::DecisionCandidate,
+    /// Typed evidence references (MCP sessions, tool calls, command output,
+    /// transcript segments, etc.). These carry `SourceKind` and optional
+    /// kind-specific pointer/metadata, preserving the evidence chain from
+    /// source capture through to promoted Decisions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence_references: Vec<crate::evidence::EvidenceReference>,
 }
 
 /// Payload for a `BindToCode` event — verified file/range binding evidence.
@@ -313,6 +325,31 @@ pub struct SymbolIdentity {
     /// Parser metadata (language, version).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parser_metadata: Option<String>,
+}
+
+/// Payload for an `UntrackSource` event — stops automatic refresh for a Decision.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UntrackSourcePayload {
+    pub decision_id: uuid::Uuid,
+    /// Why tracking was stopped. Informational for audit trail.
+    pub reason: UntrackReason,
+    /// Optional free-form detail for the audit log.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+/// Why automatic refresh tracking was stopped for a Decision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UntrackReason {
+    /// Signoff was rejected by a reviewer.
+    SignoffRejected,
+    /// Decision was superseded by a newer Decision.
+    Superseded,
+    /// Explicit user or policy request to stop tracking.
+    ExplicitUntrack,
+    /// Future demotion policy (placeholder).
+    DemotionPolicy,
 }
 
 /// Typed reason for rejecting an ingest request at the governance gate.

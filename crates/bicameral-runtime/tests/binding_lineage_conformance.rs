@@ -62,6 +62,7 @@ mod harness {
             uri: format!("test://{}", Uuid::new_v4()),
             source_type: "test".to_string(),
             label: None,
+            source_kind: None,
         };
         let snapshot = SourceSnapshot {
             snapshot_addr: format!("sha256:snap-{}", Uuid::new_v4()),
@@ -92,6 +93,7 @@ mod harness {
             snapshot: Some(snapshot),
             evidence,
             candidate,
+            evidence_references: Vec::new(),
         };
         adapter
             .append(EventStoreEntry::new(

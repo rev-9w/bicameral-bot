@@ -6,3 +6,8 @@ repos:
         entry: python scripts/secret_scan.py
         language: system
         pass_filenames: false
+      - id: bicameral-governance-boundary
+        name: Bicameral governance boundary
+        entry: python scripts/validate_governance_boundary.py
+        language: system
+        pass_filenames: false

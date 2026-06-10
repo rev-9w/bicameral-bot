@@ -8,6 +8,7 @@
 //! See NOTICE and runtime/UPSTREAM-ZEROCLAW.md for attribution.
 
 pub mod bind_to_code;
+pub mod code_source_refresh;
 pub mod compliance;
 pub mod daemon;
 pub mod event_store_adapters;
@@ -37,7 +38,12 @@ pub use graph_readiness_view::{
 };
 pub use grounding::{FileInspector, GroundingError, SnapshotResolver};
 // Re-export snapshot resolution types from the API crate for convenience.
-pub use bicameral_api::evidence::{GraphReadiness, SnapshotResolution};
+pub use bicameral_api::evidence::{
+    CodeSourceCurrentness, CodeSourceRefreshResult, GraphReadiness, SnapshotResolution,
+};
+pub use code_source_refresh::{
+    currentness_for_readiness, evaluate_binding_currentness, evaluate_decision_bindings,
+};
 pub use history::{query_history, HistoryQuery, HistoryResponse};
 pub use preflight::{
     query_preflight, query_preflight_progressive, PreflightGraphContext, PreflightQuery,

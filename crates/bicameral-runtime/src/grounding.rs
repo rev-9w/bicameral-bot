@@ -32,6 +32,11 @@ impl SnapshotResolver {
         }
     }
 
+    /// Returns the workspace root path used for snapshot resolution.
+    pub fn workspace_root(&self) -> &Path {
+        &self.workspace_root
+    }
+
     /// Resolve the current HEAD into a `GraphSnapshot`.
     pub fn resolve_head(&self) -> Result<GraphSnapshot, GroundingError> {
         let commit_sha = self.git_rev_parse("HEAD")?;

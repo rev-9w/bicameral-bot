@@ -524,6 +524,60 @@ pub enum RustCaptureKind {
     ReferenceImplementation,
 }
 
+/// Currentness of code-source evidence after a refresh against GraphStore.
+///
+/// `CodeSourceCurrentness` is a derived read-model state — it describes
+/// whether accepted `BindingEvidence` is still current at the latest
+/// available `GraphSnapshot`. It never mutates accepted bindings, signoff,
+/// compliance, or ledger materialization.
+///
+/// Accepted `BindingEvidence` remains immutable. A later refresh that
+/// finds stale or unknown graph state produces a derived currentness
+/// annotation; it does not rewrite the original binding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CodeSourceCurrentness {
+    /// Binding target verified at the current snapshot — content hash matches.
+    Current,
+    /// Binding target exists but content has changed since the binding was created.
+    ContentChanged,
+    /// Binding target was not found at the current snapshot.
+    TargetMissing,
+    /// Graph snapshot is stale, indexing, or failed — currentness cannot be determined.
+    GraphUnavailable,
+    /// Graph is not configured for this workspace.
+    GraphNotConfigured,
+}
+
+/// Result of refreshing code-source evidence against GraphStore readiness.
+///
+/// This is a read-model result that delegates to `GraphReadiness` and
+/// `SnapshotResolution` concepts. It preserves the graph-fact vs
+/// governance-fact boundary: refresh results are evidence observations,
+/// not signoff/compliance mutations.
+///
+/// Accepted `BindingEvidence` remains immutable regardless of the refresh
+/// result. The `currentness` field describes the derived state; downstream
+/// consumers may surface it for review but must not use it to block
+/// governance results in V1.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CodeSourceRefreshResult {
+    /// The binding that was evaluated.
+    pub binding_id: uuid::Uuid,
+    /// The decision that owns this binding.
+    pub decision_id: uuid::Uuid,
+    /// Graph readiness at the time of refresh.
+    pub graph_readiness: GraphReadiness,
+    /// Derived currentness of the binding target.
+    pub currentness: CodeSourceCurrentness,
+    /// The snapshot used for evaluation, if available.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evaluated_snapshot_id: Option<String>,
+    /// Detail message for surfaces.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
 /// Symbol kind in the Bicameral domain vocabulary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -566,8 +566,15 @@ pub fn dashboard_api_routes() -> Router<AppState> {
 ///
 /// Groups in-memory candidates by source, synthesising Source/SourceSnapshot
 /// wrappers. Now also includes source evidence refs when available.
+///
+/// Per ADR-0022: raw source/candidate context is advisory. Only promoted,
+/// tracked Decisions carry governance freshness obligations. Stale untracked
+/// context does not appear as a governance failure.
 async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<IngestionGateItem>> {
+    use bicameral_api::dashboard::ContextDisposition;
+
     let candidates = state.candidates.read().await;
+    let decisions = state.decisions.read().await;
     let stored_sources = state.sources.read().await;
     let stored_snapshots = state.snapshots.read().await;
     let stored_evidence = state.evidence.read().await;
@@ -657,6 +664,30 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
                 })
                 .collect();
 
+            // Derive tracked state and context disposition from whether
+            // any candidate from this source has been promoted to a tracked
+            // Decision (ADR-0022).
+            let any_promoted = cands
+                .iter()
+                .any(|c| c.candidate_state == CandidateState::Promoted);
+            let has_tracked_decision = any_promoted
+                && decisions.values().any(|d| {
+                    d.source_id.as_deref() == Some(&source_key)
+                        && d.tracking_state == bicameral_api::candidate::TrackingState::Tracked
+                });
+
+            let context_disposition = if has_tracked_decision {
+                ContextDisposition::TrackedDecision
+            } else if !cands.is_empty() {
+                ContextDisposition::CandidateContext
+            } else {
+                ContextDisposition::RawSource
+            };
+
+            // Staleness is advisory (not a governance failure) for
+            // untracked context per ADR-0022.
+            let stale_is_advisory = !has_tracked_decision;
+
             IngestionGateItem {
                 source,
                 snapshot,
@@ -664,7 +695,9 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
                 source_freshness: SourceFreshness::Unknown,
                 evidence: evidence_refs,
                 candidates: previews,
-                tracked: true,
+                tracked: has_tracked_decision,
+                context_disposition,
+                stale_is_advisory,
             }
         })
         .collect();
@@ -677,8 +710,13 @@ async fn dashboard_ingestion_gate(State(state): State<AppState>) -> Json<Vec<Ing
 ///
 /// Now includes both promoted Decisions and queued Candidates, per spec §7 step 9.
 /// Persisted code regions from verified `BindToCode` events are surfaced here.
+///
+/// Per ADR-0022 and codegraph-ledger-ui-protocol-boundary spec:
+/// - Tracked Decisions surface freshness warnings and refresh actions.
+/// - Untracked Decisions do not surface staleness as a governance failure.
+/// - Code evidence appears under the selected Decision, not as a top-level entity.
 async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerReviewItem>> {
-    use bicameral_api::dashboard::CodeRegion;
+    use bicameral_api::dashboard::{CodeRegion, FreshnessAction, FreshnessWarning};
 
     let candidates = state.candidates.read().await;
     let decisions = state.decisions.read().await;
@@ -712,7 +750,8 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
 
     let mut items: Vec<LedgerReviewItem> = Vec::new();
 
-    // Promoted decisions — with persisted code regions from bindings.
+    // Promoted decisions — with persisted code regions from bindings,
+    // tracking state, source freshness, code evidence, and freshness warnings.
     for d in decisions.values() {
         let source_uri = d.source_id.clone().unwrap_or_else(|| "unknown".to_string());
         let sources = resolve_sources(&d.evidence_refs, &source_uri);
@@ -723,7 +762,41 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
             Some(ref r) if r.is_empty() => None,
             other => other,
         };
-        items.push(LedgerReviewItem::Decision(LedgerDecision {
+
+        // Derive source freshness from review state (stale_source_pending
+        // means the source has been detected as stale).
+        let source_freshness = if d.review_state == ReviewLifecycleState::StaleSourcePending {
+            SourceFreshness::Stale
+        } else {
+            SourceFreshness::Fresh
+        };
+
+        // Build code evidence section from bindings when present.
+        let code_evidence = build_code_evidence_section(d, &bindings);
+
+        // Build freshness warning for tracked stale Decisions only.
+        // Per ADR-0022: stale untracked Decisions do not create a
+        // governance failure.
+        let freshness_warning = if d.tracking_state
+            == bicameral_api::candidate::TrackingState::Tracked
+            && source_freshness == SourceFreshness::Stale
+        {
+            Some(FreshnessWarning {
+                message: "Source evidence is stale. This tracked Decision's cited \
+                          evidence may no longer reflect the current source state."
+                    .to_string(),
+                actions: vec![
+                    FreshnessAction::RefreshSource,
+                    FreshnessAction::RevalidateBinding,
+                    FreshnessAction::MarkReviewed,
+                    FreshnessAction::Untrack,
+                ],
+            })
+        } else {
+            None
+        };
+
+        items.push(LedgerReviewItem::Decision(Box::new(LedgerDecision {
             id: d.id.to_string(),
             summary: d.title.clone(),
             feature: source_uri,
@@ -735,12 +808,16 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
             regions,
             conflicts_with: None,
             discovered: None,
-            allowed_commands: allowed_decision_commands(d.signoff_state),
+            allowed_commands: allowed_decision_commands(d.signoff_state, d.tracking_state),
             // Graph readiness is view state — surfaced honestly for the
             // dashboard. The gateway does not hold a live SnapshotResolver,
             // so this is populated when a graph readiness query is available.
             graph_readiness: None,
-        }));
+            tracking_state: d.tracking_state,
+            source_freshness,
+            code_evidence,
+            freshness_warning,
+        })));
     }
 
     // Queued candidates (not yet promoted)
@@ -780,14 +857,21 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
     Json(items)
 }
 
-/// Returns the allowed commands for a decision given its signoff state.
+/// Returns the allowed commands for a decision given its signoff and tracking state.
 ///
 /// Signoff state gates which *commands* are available but does not imply
 /// compliance, enforcement, or code readiness. `ResolveCompliance` appearing
 /// under `Approved` means compliance *may* be evaluated separately — it does
 /// not mean signoff approval created or proved compliance (ADR-0022).
-fn allowed_decision_commands(signoff: SignoffState) -> Vec<DecisionCommandKind> {
-    match signoff {
+///
+/// Tracked Decisions additionally expose `RefreshSource` and `UntrackDecision`
+/// commands. Untracked Decisions do not expose refresh (staleness is not a
+/// governance failure for untracked context per ADR-0022).
+fn allowed_decision_commands(
+    signoff: SignoffState,
+    tracking_state: bicameral_api::candidate::TrackingState,
+) -> Vec<DecisionCommandKind> {
+    let mut commands = match signoff {
         SignoffState::Proposed => vec![
             DecisionCommandKind::ApproveSignoff,
             DecisionCommandKind::RejectSignoff,
@@ -805,7 +889,14 @@ fn allowed_decision_commands(signoff: SignoffState) -> Vec<DecisionCommandKind> 
             DecisionCommandKind::RequestContext,
         ],
         SignoffState::Superseded => Vec::new(),
+    };
+    if tracking_state == bicameral_api::candidate::TrackingState::Tracked
+        && signoff != SignoffState::Superseded
+    {
+        commands.push(DecisionCommandKind::RefreshSource);
+        commands.push(DecisionCommandKind::UntrackDecision);
     }
+    commands
 }
 
 /// Accepts a dashboard review command.
@@ -1790,6 +1881,67 @@ fn parse_binding_to_region(
         start_line: 0,
         end_line: 0,
         content_hash: None,
+    })
+}
+
+/// Build the code evidence section for a Decision's Ledger View display.
+///
+/// Per the codegraph-ledger-ui-protocol-boundary spec, code evidence
+/// appears under the selected Decision with evidence state, label, copy,
+/// and allowed actions. The evidence state and UI copy follow the spec's
+/// Failure State Div contract.
+fn build_code_evidence_section(
+    decision: &bicameral_api::candidate::Decision,
+    bindings: &std::collections::HashMap<uuid::Uuid, Vec<bicameral_api::evidence::BindingEvidence>>,
+) -> Option<bicameral_api::dashboard::CodeEvidenceSection> {
+    use bicameral_api::dashboard::{CodeEvidenceAction, CodeEvidenceSection};
+
+    let decision_bindings = bindings.get(&decision.id)?;
+    if decision_bindings.is_empty() {
+        return None;
+    }
+
+    // Use the first binding's snapshot provenance as representative.
+    let first = &decision_bindings[0];
+    let graph_snapshot_id = first.graph_snapshot_id.clone();
+    let validated_sha = first.validated_sha.clone();
+
+    // Determine evidence state and UI copy from the binding's provenance.
+    // If the binding has a graph_snapshot_id, it was verified; otherwise
+    // it was accepted without graph verification (source-only).
+    let (evidence_state, evidence_label, evidence_copy, allowed_actions) =
+        if graph_snapshot_id.is_some() {
+            (
+                GraphEvidenceState::Verified,
+                "Grounded at snapshot".to_string(),
+                "This evidence was verified for the named snapshot/scope.".to_string(),
+                vec![
+                    CodeEvidenceAction::ViewProvenance,
+                    CodeEvidenceAction::Revalidate,
+                ],
+            )
+        } else {
+            (
+                GraphEvidenceState::ApproximateCandidate,
+                "Suggested only".to_string(),
+                "Binding was accepted without graph verification. \
+                 Run exact validation or keep as source-only evidence."
+                    .to_string(),
+                vec![
+                    CodeEvidenceAction::ValidateExactly,
+                    CodeEvidenceAction::KeepSourceOnly,
+                ],
+            )
+        };
+
+    Some(CodeEvidenceSection {
+        evidence_state,
+        evidence_label,
+        evidence_copy,
+        graph_snapshot_id,
+        validated_sha,
+        scope_sufficiency: None,
+        allowed_actions,
     })
 }
 
@@ -2783,5 +2935,250 @@ mod tests {
             !explanation.contains("CI") || explanation.contains("no durable"),
             "Memory substrate must not claim CI enforcement"
         );
+    }
+
+    #[tokio::test]
+    async fn ingestion_gate_marks_unpromoted_candidates_as_untracked() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(dashboard_api_routes())
+            .with_state(state.clone());
+
+        // Ingest a candidate (not promoted)
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "title": "Untracked candidate",
+                            "description": "advisory context",
+                            "level": "product",
+                            "source": "test-source",
+                            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test"}]
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        // Get ingestion gate
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/dashboard/ingestion-gate")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let items: Vec<serde_json::Value> = serde_json::from_slice(&body).unwrap();
+
+        assert_eq!(items.len(), 1);
+        // Unpromoted candidates are untracked and advisory
+        assert_eq!(items[0]["tracked"].as_bool().unwrap(), false);
+        assert_eq!(
+            items[0]["context_disposition"].as_str().unwrap(),
+            "candidate_context"
+        );
+        // Staleness is advisory for untracked context (ADR-0022)
+        assert_eq!(items[0]["stale_is_advisory"].as_bool().unwrap(), true);
+    }
+
+    #[tokio::test]
+    async fn ledger_decision_exposes_tracking_state_and_freshness() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(dashboard_api_routes())
+            .with_state(state.clone());
+
+        // Ingest and promote a candidate
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "title": "Tracked decision",
+                            "description": "will be promoted",
+                            "level": "product",
+                            "source": "test-source-2",
+                            "evidence": [{"span_start": 0, "span_end": 10, "excerpt": "test"}]
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let first_id = state
+            .candidates
+            .read()
+            .await
+            .values()
+            .next()
+            .unwrap()
+            .id
+            .to_string();
+
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/dashboard/command")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "target_id": first_id,
+                            "command": "accept_candidate"
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        // Get ledger
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/dashboard/ledger")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let items: Vec<serde_json::Value> = serde_json::from_slice(&body).unwrap();
+
+        // Find the decision
+        let decision = items
+            .iter()
+            .find(|i| i["kind"].as_str().unwrap() == "decision")
+            .expect("should have a decision");
+
+        // Tracking state defaults to tracked on promotion (ADR-0022)
+        assert_eq!(decision["tracking_state"].as_str().unwrap(), "tracked");
+        // Fresh source (not stale_source_pending)
+        assert_eq!(decision["source_freshness"].as_str().unwrap(), "fresh");
+        // No freshness warning for fresh decisions
+        assert!(decision["freshness_warning"].is_null());
+        // Allowed commands include refresh and untrack for tracked decisions
+        let commands: Vec<&str> = decision["allowed_commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        assert!(
+            commands.contains(&"refresh_source"),
+            "tracked decisions should have refresh_source command"
+        );
+        assert!(
+            commands.contains(&"untrack_decision"),
+            "tracked decisions should have untrack_decision command"
+        );
+    }
+
+    #[tokio::test]
+    async fn ingestion_gate_tracks_promoted_decisions() {
+        let state = AppState::new(test_audit());
+        let app = Router::new()
+            .merge(ingest_routes())
+            .merge(dashboard_api_routes())
+            .with_state(state.clone());
+
+        // Ingest and promote a candidate
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/ingest")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "title": "To be promoted",
+                            "description": "will be tracked",
+                            "level": "product",
+                            "source": "promote-me",
+                            "evidence": [{"span_start": 0, "span_end": 5, "excerpt": "test"}]
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let first_id = state
+            .candidates
+            .read()
+            .await
+            .values()
+            .next()
+            .unwrap()
+            .id
+            .to_string();
+
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/dashboard/command")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_string(&serde_json::json!({
+                            "target_id": first_id,
+                            "command": "accept_candidate"
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        // Get ingestion gate
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/dashboard/ingestion-gate")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let items: Vec<serde_json::Value> = serde_json::from_slice(&body).unwrap();
+
+        assert_eq!(items.len(), 1);
+        // Promoted source is now tracked
+        assert_eq!(items[0]["tracked"].as_bool().unwrap(), true);
+        assert_eq!(
+            items[0]["context_disposition"].as_str().unwrap(),
+            "tracked_decision"
+        );
+        // Staleness is NOT advisory for tracked context
+        assert_eq!(items[0]["stale_is_advisory"].as_bool().unwrap(), false);
     }
 }

@@ -36,6 +36,11 @@ export type DecisionCandidatePreview = {
   review_state?: ReviewLifecycleState;
 };
 
+export type ContextDisposition =
+  | "raw_source"
+  | "candidate_context"
+  | "tracked_decision";
+
 export type IngestionGateItem = {
   source: SourceRef;
   snapshot: SourceSnapshotRef;
@@ -44,6 +49,8 @@ export type IngestionGateItem = {
   evidence: SourceEvidenceItem[];
   candidates: DecisionCandidatePreview[];
   tracked: boolean;
+  context_disposition: ContextDisposition;
+  stale_is_advisory: boolean;
 };
 
 // ── Ledger View ──────────────────────────────────────────────────
@@ -97,7 +104,9 @@ export type DecisionCommandKind =
   | "bind_to_code"
   | "resolve_compliance"
   | "supersede_decision"
-  | "mark_different_scopes";
+  | "mark_different_scopes"
+  | "refresh_source"
+  | "untrack_decision";
 
 export type CodeRegion = {
   file: string;
@@ -116,6 +125,46 @@ export type LedgerCandidate = {
   allowed_commands: CandidateCommandKind[];
 };
 
+export type TrackingState = "tracked" | "untracked";
+
+export type CodeEvidenceAction =
+  | "view_provenance"
+  | "accept_binding"
+  | "refine_target"
+  | "revalidate"
+  | "mark_review_needed"
+  | "keep_source_only"
+  | "build_index"
+  | "expand_index"
+  | "rebuild_graph"
+  | "choose_target"
+  | "refine_hint"
+  | "request_hosted_check"
+  | "validate_exactly"
+  | "dismiss_suggestion"
+  | "keep_as_advisory";
+
+export type CodeEvidenceSection = {
+  evidence_state: GraphEvidenceState;
+  evidence_label: string;
+  evidence_copy: string;
+  graph_snapshot_id?: string;
+  validated_sha?: string;
+  scope_sufficiency?: string;
+  allowed_actions: CodeEvidenceAction[];
+};
+
+export type FreshnessAction =
+  | "refresh_source"
+  | "revalidate_binding"
+  | "mark_reviewed"
+  | "untrack";
+
+export type FreshnessWarning = {
+  message: string;
+  actions: FreshnessAction[];
+};
+
 export type LedgerDecision = {
   kind: "decision";
   id: string;
@@ -130,6 +179,11 @@ export type LedgerDecision = {
   conflicts_with?: string[];
   discovered?: boolean;
   allowed_commands: DecisionCommandKind[];
+  graph_readiness?: unknown;
+  tracking_state: TrackingState;
+  source_freshness: "fresh" | "stale" | "offline" | "unknown";
+  code_evidence?: CodeEvidenceSection;
+  freshness_warning?: FreshnessWarning;
 };
 
 export type LedgerReviewItem = LedgerDecision | LedgerCandidate;

@@ -5,7 +5,11 @@
   "loaded_context": [
     "README.md",
     "CONTRIBUTING.md",
-    "playbooks/devin-bicameral-factory-run.md"
+    "playbooks/devin-bicameral-factory-run.md",
+    "blueprints/factory-run-signals/artifact-boundary.md",
+    "blueprints/factory-run-signals/domain-entity-candidates.md",
+    "blueprints/factory-run-signals/factory-learning-signals.md",
+    "blueprints/factory-run-signals/minimum-product-validation.md"
   ],
   "context_evidence": {
     "README.md": {
@@ -22,6 +26,26 @@
       "source": "agent-declared",
       "reason": "Canonical factory playbook governing this implementation run.",
       "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+    },
+    "blueprints/factory-run-signals/artifact-boundary.md": {
+      "source": "agent-declared",
+      "reason": "Factory run signal contract: artifact boundary definition.",
+      "sha256": "d9ee7c1714bd20e576a2fa28e1bcba958e5dfa6a46dc82314504b18943d91f46"
+    },
+    "blueprints/factory-run-signals/domain-entity-candidates.md": {
+      "source": "agent-declared",
+      "reason": "Factory run signal contract: domain entity candidates.",
+      "sha256": "c88e89e66dbce89bf81af41fd976888664cbde26dbe39ace2d12605464c6755c"
+    },
+    "blueprints/factory-run-signals/factory-learning-signals.md": {
+      "source": "agent-declared",
+      "reason": "Factory run signal contract: factory learning signals.",
+      "sha256": "63b7d5bd11f005a062d52163606c54562cbcc2e5619935fde8f1b9cc39457e21"
+    },
+    "blueprints/factory-run-signals/minimum-product-validation.md": {
+      "source": "agent-declared",
+      "reason": "Factory run signal contract: minimum product validation.",
+      "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
     }
   },
   "task": "Implement GitHub issue #193 — Guard V1 signoff against enforcement overclaiming",
@@ -47,5 +71,5 @@
     "factory_artifacts_in_diff": false,
     "notes": "All checks pass. No factory scratch artifacts in product diff. New signoff-independence tests added in compliance.rs (3 tests) and graph_readiness_view.rs (2 tests). Gateway test updated to verify approve_signoff does not alter compliance."
   },
-  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at d5595f45. Followed startup checklist, implementation boundaries, verification requirements. No factory scratch artifacts committed. Changes are doc guardrails + boundary assertion helper + signoff-independence tests."
+  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at d5595f45. Followed startup checklist, implementation boundaries, verification requirements, and factory run signal contracts. No factory scratch artifacts committed. Changes are doc guardrails + boundary assertion helper + signoff-independence tests."
 }

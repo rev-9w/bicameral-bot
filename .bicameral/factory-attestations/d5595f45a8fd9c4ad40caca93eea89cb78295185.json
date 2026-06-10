@@ -48,10 +48,10 @@
       "sha256": "f0efac9c9a6007864b78393c4b8d21555d7aa5e008879e38137dc6569a99197f"
     }
   },
-  "task": "Implement GitHub issue #193 — Guard V1 signoff against enforcement overclaiming",
+  "task": "Implement GitHub issue #189 — Update UI behavior for tracked vs untracked context (Slice 2: Dashboard API read model)",
   "audit_strength": "agent-declared",
   "attested_by": "Devin (Bicameral Factory Run playbook)",
-  "timestamp": "2026-06-10T00:30:00.000000+00:00",
+  "timestamp": "2026-06-10T04:20:55.000000+00:00",
   "local_setup_divergence": {
     "checked": true,
     "resolution": "none",
@@ -60,16 +60,15 @@
   "end_of_session_capture": {
     "run": true,
     "checks_run": [
-      "cargo fmt --all -- --check",
-      "cargo check --workspace",
-      "cargo test --workspace --locked",
-      "cargo clippy --workspace --locked -- -D warnings",
+      "cargo fmt --check",
+      "cargo test --workspace",
+      "cargo clippy --workspace",
       "python scripts/secret_scan.py",
       "pre-commit run --all-files"
     ],
     "checks_passed": true,
     "factory_artifacts_in_diff": false,
-    "notes": "All checks pass. No factory scratch artifacts in product diff. New signoff-independence tests added in compliance.rs (3 tests) and graph_readiness_view.rs (2 tests). Gateway test updated to verify approve_signoff does not alter compliance."
+    "notes": "All checks pass (447 tests, 0 failures). No factory scratch artifacts in product diff. New types: ContextDisposition, CodeEvidenceSection, FreshnessWarning, FreshnessAction, CodeEvidenceAction. New gateway tests: ingestion_gate_marks_unpromoted_candidates_as_untracked, ledger_decision_exposes_tracking_state_and_freshness, ingestion_gate_tracks_promoted_decisions. Serde roundtrip tests for new enums."
   },
-  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at d5595f45. Followed startup checklist, implementation boundaries, verification requirements, and factory run signal contracts. No factory scratch artifacts committed. Changes are doc guardrails + boundary assertion helper + signoff-independence tests."
+  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at d5595f45. Followed startup checklist, implementation boundaries, verification requirements, and factory run signal contracts. No factory scratch artifacts committed. Changes are dashboard API read model for tracked/untracked context distinction per ADR-0022 and codegraph-ledger-ui-protocol-boundary spec."
 }

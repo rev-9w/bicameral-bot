@@ -53,8 +53,8 @@ surface action
 | `binding.inspect` | Inspect existing bindings |
 | `review.accept_candidate` | Accept a candidate through governance |
 | `review.reject_candidate` | Reject a candidate |
-| `review.approve_signoff` | Approve signoff on a promoted decision |
-| `review.reject_signoff` | Reject signoff on a promoted decision |
+| `review.approve_signoff` | Approve signoff on a promoted decision (ownership approval — does not imply compliance or enforcement) |
+| `review.reject_signoff` | Reject signoff on a promoted decision (ownership rejection — does not alter compliance state) |
 | `review.resolve_compliance` | Resolve compliance state for a decision |
 | `history.list` | Read replayed/materialized decision state |
 | `search.query` | Search decisions, candidates, and bindings |

@@ -140,11 +140,18 @@ pub enum ToolCommand {
     #[serde(rename = "review.reject_candidate")]
     ReviewRejectCandidate(ReviewTargetParams),
 
-    /// Approve signoff on a promoted decision.
+    /// Approve signoff on a promoted decision (ownership approval only).
+    ///
+    /// Signoff approval records that a human accepts the Decision's meaning.
+    /// It does not imply compliance, enforcement, code readiness, or
+    /// implementation correctness (ADR-0022).
     #[serde(rename = "review.approve_signoff")]
     ReviewApproveSignoff(ReviewTargetParams),
 
-    /// Reject signoff on a promoted decision.
+    /// Reject signoff on a promoted decision (ownership rejection only).
+    ///
+    /// Signoff rejection records that a human rejects the Decision's meaning.
+    /// It does not alter compliance state or graph readiness.
     #[serde(rename = "review.reject_signoff")]
     ReviewRejectSignoff(ReviewTargetParams),
 

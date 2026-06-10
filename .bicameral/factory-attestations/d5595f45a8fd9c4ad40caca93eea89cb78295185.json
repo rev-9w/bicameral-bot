@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "d5595f45a8fd9c4ad40caca93eea89cb78295185",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "playbooks/devin-bicameral-factory-run.md"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Factory repo README read during playbook startup checklist.",
+      "sha256": "b78a008b66b5691082c9ce7267766f32306f6cc3face7eb7754716823c850438"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "Factory repo CONTRIBUTING read during playbook startup checklist.",
+      "sha256": "ee357f25117e7168868d407a040b316f82d780fbd744148db9f31c10c98ceaa5"
+    },
+    "playbooks/devin-bicameral-factory-run.md": {
+      "source": "agent-declared",
+      "reason": "Canonical factory playbook governing this implementation run.",
+      "sha256": "3a1ed5ab4104b342111913a675163ca844ef0a7d4368c0c90de31fd3ed95250a"
+    }
+  },
+  "task": "Implement GitHub issue #193 — Guard V1 signoff against enforcement overclaiming",
+  "audit_strength": "agent-declared",
+  "attested_by": "Devin (Bicameral Factory Run playbook)",
+  "timestamp": "2026-06-10T00:30:00.000000+00:00",
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "No local setup divergence. Factory context loaded from main at d5595f45. No .bicameral/factory-context.local.json or .agents/skills/ present in target repo."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "checks_run": [
+      "cargo fmt --all -- --check",
+      "cargo check --workspace",
+      "cargo test --workspace --locked",
+      "cargo clippy --workspace --locked -- -D warnings",
+      "python scripts/secret_scan.py",
+      "pre-commit run --all-files"
+    ],
+    "checks_passed": true,
+    "factory_artifacts_in_diff": false,
+    "notes": "All checks pass. No factory scratch artifacts in product diff. New signoff-independence tests added in compliance.rs (3 tests) and graph_readiness_view.rs (2 tests). Gateway test updated to verify approve_signoff does not alter compliance."
+  },
+  "notes": "Factory playbook read from BicameralAI/bicameral-factory main at d5595f45. Followed startup checklist, implementation boundaries, verification requirements. No factory scratch artifacts committed. Changes are doc guardrails + boundary assertion helper + signoff-independence tests."
+}

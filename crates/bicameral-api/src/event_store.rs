@@ -68,8 +68,11 @@ pub enum EventType {
     /// Candidate rejected by governance or human.
     RejectCandidate,
     /// Decision signoff approved → Decision(approved).
+    ///
+    /// Ownership approval only — does not imply compliance, enforcement,
+    /// or code readiness (ADR-0022).
     ApproveSignoff,
-    /// Decision signoff rejected.
+    /// Decision signoff rejected (ownership rejection only).
     RejectSignoff,
     /// Compliance state resolved (reflected/partial/drifted).
     ResolveCompliance,

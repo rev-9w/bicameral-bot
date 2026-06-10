@@ -92,6 +92,13 @@ pub struct LedgerCandidate {
 }
 
 /// Signoff lifecycle on a Decision (ownership authority axis).
+///
+/// Signoff is exclusively ownership approval of Decision *meaning* in V1.
+/// It does not imply, prove, or create enforcement, compliance state,
+/// implementation correctness, code readiness, or blocking behavior.
+/// Future enforcement workflows may consult signoff as one input, but
+/// signoff alone is never sufficient proof of compliance or readiness
+/// (see ADR-0022, ADR-0015).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SignoffState {
@@ -103,6 +110,11 @@ pub enum SignoffState {
 }
 
 /// Compliance/grounding state (technical reality axis).
+///
+/// Compliance is independent from signoff. A Decision may be `Approved`
+/// on the signoff axis while simultaneously `Drifted` on the compliance
+/// axis. Signoff alone must never be used as proof of compliance,
+/// readiness, or implementation correctness (see ADR-0022).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ComplianceState {

@@ -781,6 +781,11 @@ async fn dashboard_ledger(State(state): State<AppState>) -> Json<Vec<LedgerRevie
 }
 
 /// Returns the allowed commands for a decision given its signoff state.
+///
+/// Signoff state gates which *commands* are available but does not imply
+/// compliance, enforcement, or code readiness. `ResolveCompliance` appearing
+/// under `Approved` means compliance *may* be evaluated separately — it does
+/// not mean signoff approval created or proved compliance (ADR-0022).
 fn allowed_decision_commands(signoff: SignoffState) -> Vec<DecisionCommandKind> {
     match signoff {
         SignoffState::Proposed => vec![
@@ -927,7 +932,9 @@ async fn dashboard_command(
             tracing::info!(candidate_id = %target_id, "Candidate rejected");
         }
         "approve_signoff" => {
-            // Decision(proposed) → Decision(approved)
+            // Decision(proposed) → Decision(approved).
+            // Ownership approval only — does not change compliance state
+            // or imply enforcement/readiness (ADR-0022).
             let mut decisions = state.decisions.write().await;
             let d = decisions.get_mut(&target_id).ok_or(StatusCode::NOT_FOUND)?;
             if d.signoff_state != SignoffState::Proposed {
@@ -2201,6 +2208,13 @@ mod tests {
             .unwrap()
             .clone();
         assert_eq!(d.signoff_state, SignoffState::Approved);
+        // Issue #193 / ADR-0022: signoff approval must not change compliance.
+        // Compliance was Ungrounded at promotion and must remain so.
+        assert_eq!(
+            d.compliance_state,
+            bicameral_api::dashboard::ComplianceState::Ungrounded,
+            "approve_signoff must not alter compliance state (ADR-0022)"
+        );
     }
 
     #[tokio::test]

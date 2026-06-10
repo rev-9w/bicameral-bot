@@ -28,7 +28,8 @@ pub use bind_to_code::{
     bind_symbol_to_code, bind_to_code as bind_to_code_fn, BindToCodeRequest, BindToCodeResult,
 };
 pub use compliance::{
-    evaluate_without_inspector, BindingVerdict, ComplianceEvaluator, ComplianceVerdict,
+    evaluate_without_inspector, signoff_is_not_compliance_proof, BindingVerdict,
+    ComplianceEvaluator, ComplianceVerdict,
 };
 pub use daemon::{DaemonConfig, DaemonExit};
 pub use governance::GovernanceEngine;

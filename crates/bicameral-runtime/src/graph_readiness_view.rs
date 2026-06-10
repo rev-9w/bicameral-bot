@@ -1,7 +1,7 @@
 //! Graph readiness view — surfaces graph state honestly without mutating
 //! Decision lifecycle.
 //!
-//! Per ADR-0010, ADR-0011, and ADR-0015:
+//! Per ADR-0010, ADR-0011, ADR-0015, and ADR-0022:
 //!
 //! - Graph readiness and evidence states are graph/view state, not Decision
 //!   lifecycle events.
@@ -10,6 +10,9 @@
 //! - Unresolved graph grounding must not produce `collision_pending`.
 //! - Surfaces can still show stale/not_configured/indexing/failed/ambiguous
 //!   states honestly via `GraphReadinessView`.
+//! - Signoff state is never an input to graph readiness or compliance
+//!   determination. Signoff alone cannot prove compliance, readiness,
+//!   or enforcement (issue #193).
 //!
 //! This module provides the boundary guard functions that enforce these
 //! invariants.
@@ -504,6 +507,60 @@ mod tests {
             assert!(
                 compliance == ComplianceState::Pending || compliance == ComplianceState::Ungrounded,
                 "GraphReadiness::{readiness:?} produced unexpected compliance: {compliance:?}"
+            );
+        }
+    }
+
+    // ── Signoff-independence invariant tests (issue #193, ADR-0022) ──
+
+    #[test]
+    fn signoff_alone_does_not_determine_graph_readiness() {
+        // Graph readiness is derived from GraphReadiness / GraphEvidenceState,
+        // not from SignoffState. compliance_for_readiness and lifecycle_gate
+        // accept only graph state — signoff is never an input.
+        //
+        // This test asserts the structural boundary: the readiness helpers
+        // in this module have no SignoffState parameter.
+        for readiness in [
+            GraphReadiness::Ready,
+            GraphReadiness::Stale,
+            GraphReadiness::NotConfigured,
+            GraphReadiness::Indexing,
+            GraphReadiness::Failed,
+        ] {
+            let compliance = compliance_for_readiness(readiness);
+            // All results are valid graph-derived compliance states.
+            assert!(
+                matches!(
+                    compliance,
+                    ComplianceState::Pending | ComplianceState::Ungrounded
+                ),
+                "compliance_for_readiness must derive from graph state, not signoff"
+            );
+        }
+    }
+
+    #[test]
+    fn signoff_approved_with_non_verified_evidence_does_not_pass_lifecycle_gate() {
+        // Even when signoff is Approved, non-verified graph evidence must
+        // still be blocked by the lifecycle gate. Signoff does not override
+        // graph evidence requirements (ADR-0022).
+        let non_verified = [
+            GraphEvidenceState::UnknownStale,
+            GraphEvidenceState::UnknownNotIndexed,
+            GraphEvidenceState::Ambiguous,
+            GraphEvidenceState::ApproximateCandidate,
+            GraphEvidenceState::Unsupported,
+            GraphEvidenceState::NotFound,
+        ];
+
+        for evidence in non_verified {
+            // lifecycle_gate does not accept signoff — only evidence state.
+            // Regardless of signoff approval, non-verified evidence is blocked.
+            assert!(
+                lifecycle_gate(evidence).is_none(),
+                "Non-verified evidence {evidence:?} must not pass lifecycle gate \
+                 regardless of signoff state"
             );
         }
     }

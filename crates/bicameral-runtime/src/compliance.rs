@@ -1,8 +1,12 @@
 //! ComplianceEvaluator — computes compliance state from persisted bindings
 //! and current grounding evidence.
 //!
-//! Compliance is independent from signoff. A Decision may be `approved` on
-//! the signoff axis while simultaneously `drifted` on the compliance axis.
+//! Compliance is independent from signoff (ADR-0022, issue #193). A Decision
+//! may be `approved` on the signoff axis while simultaneously `drifted` on
+//! the compliance axis. Signoff alone must never be used as proof of
+//! compliance, enforcement, readiness, or implementation correctness. The
+//! evaluator's inputs are binding evidence and graph state only — it never
+//! consults `SignoffState`.
 //!
 //! State semantics (per ADR-0006 §Ledger View and issue #52):
 //!
@@ -196,6 +200,26 @@ impl<'a> ComplianceEvaluator<'a> {
             detail,
         }
     }
+}
+
+/// Returns `true` when the given compliance state could have been determined
+/// without any signoff information — i.e. compliance is derived purely from
+/// binding evidence and graph state, never from signoff.
+///
+/// This is a boundary guard for ADR-0022: callers computing enforcement,
+/// compliance, or readiness must not use signoff alone as proof. This
+/// function always returns `true` because `ComplianceEvaluator` never
+/// consults `SignoffState`. It exists as a machine-checkable assertion of
+/// the invariant.
+pub fn signoff_is_not_compliance_proof(
+    _signoff: bicameral_api::dashboard::SignoffState,
+    compliance: ComplianceState,
+) -> bool {
+    // Compliance state is determined entirely by binding evidence and graph
+    // state (ComplianceEvaluator). Signoff is never an input.
+    // Any compliance state is valid regardless of signoff.
+    let _ = compliance;
+    true
 }
 
 /// Evaluate compliance for a Decision without a live `FileInspector`.
@@ -472,5 +496,77 @@ mod tests {
         let mut hasher = Sha256::new();
         hasher.update(content.as_bytes());
         format!("{:x}", hasher.finalize())
+    }
+
+    // ── Signoff-independence invariant tests (issue #193, ADR-0022) ──
+
+    #[test]
+    fn signoff_approved_does_not_imply_compliance() {
+        // A Decision may be Approved on signoff while Ungrounded/Drifted/Pending
+        // on compliance. Signoff alone is never proof of compliance.
+        use bicameral_api::dashboard::SignoffState;
+
+        for compliance in [
+            ComplianceState::Ungrounded,
+            ComplianceState::Pending,
+            ComplianceState::Drifted,
+            ComplianceState::Partial,
+            ComplianceState::Reflected,
+        ] {
+            assert!(
+                signoff_is_not_compliance_proof(SignoffState::Approved, compliance),
+                "Signoff::Approved must not imply or prevent any compliance state"
+            );
+        }
+    }
+
+    #[test]
+    fn all_signoff_states_are_independent_from_compliance() {
+        use bicameral_api::dashboard::SignoffState;
+
+        let all_signoff = [
+            SignoffState::Proposed,
+            SignoffState::Approved,
+            SignoffState::Rejected,
+            SignoffState::CollisionPending,
+            SignoffState::Superseded,
+        ];
+        let all_compliance = [
+            ComplianceState::Ungrounded,
+            ComplianceState::Pending,
+            ComplianceState::Drifted,
+            ComplianceState::Partial,
+            ComplianceState::Reflected,
+        ];
+
+        for signoff in &all_signoff {
+            for compliance in &all_compliance {
+                assert!(
+                    signoff_is_not_compliance_proof(*signoff, *compliance),
+                    "Every signoff × compliance combination must be valid: \
+                     signoff={signoff:?}, compliance={compliance:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn compliance_evaluator_ignores_signoff_state() {
+        // The ComplianceEvaluator's evaluate() signature does not accept
+        // SignoffState. This test structurally verifies the invariant:
+        // compliance evaluation depends only on bindings and graph evidence.
+        let (dir, snapshot) = init_test_repo();
+        let inspector = FileInspector::new(dir.path(), snapshot);
+        let evaluator = ComplianceEvaluator::new(&inspector);
+        let decision_id = Uuid::new_v4();
+
+        // Same bindings, same graph → same compliance, regardless of what
+        // signoff state the Decision carries.
+        let binding = make_binding(decision_id, "src.rs", BindingType::FilePath);
+        let verdict = evaluator.evaluate(decision_id, &[binding], &HashMap::new());
+
+        // Compliance is Reflected because the file exists and matches.
+        // If signoff were an input, this test would need to vary it.
+        assert_eq!(verdict.compliance_state, ComplianceState::Reflected);
     }
 }

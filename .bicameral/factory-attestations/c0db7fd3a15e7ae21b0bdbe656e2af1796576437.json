@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "factory_repo": "BicameralAI/bicameral-factory",
+  "factory_commit": "c0db7fd3a15e7ae21b0bdbe656e2af1796576437",
+  "loaded_context": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md",
+    "skills/bic/pre-pr-factory-attestation/SKILL.md",
+    "skills/factory-skill-manifest.json"
+  ],
+  "context_evidence": {
+    "README.md": {
+      "source": "agent-declared",
+      "reason": "Baseline factory guidance for product-repo work.",
+      "sha256": "15c550d13e1ed7215eaf27fc299b6bc4e7d28403fd9db7640e9dd82b0470a1b4"
+    },
+    "CONTRIBUTING.md": {
+      "source": "agent-declared",
+      "reason": "Factory contribution and demotion-loop guidance.",
+      "sha256": "4ffc8f1cfd2c7708d707e0e5624a73380497f2f1cfe796da8c541d5d76c92fa5"
+    },
+    "skills/bic/mattpocock/engineering/grill-with-docs/SKILL.md": {
+      "source": "agent-declared",
+      "reason": "Used to capture the Ledger View recovery-display decision inline in an ADR.",
+      "sha256": "1ece0c6bf0eef08bcb8882c9e945655712da089b65e262ac91b54d3a617ef352"
+    },
+    "skills/bic/pre-pr-factory-attestation/SKILL.md": {
+      "source": "agent-declared",
+      "reason": "Used to create this product PR attestation.",
+      "sha256": "56c0c0e0cb1fce20cafbe4f485894a8126a0756debffcf4678e1e0e03ef1aa2e"
+    },
+    "skills/factory-skill-manifest.json": {
+      "source": "agent-declared",
+      "reason": "Used to verify the factory-shipped bic:grill-with-docs skill hash.",
+      "sha256": "ba267f7e0dcdbdc6aa2e3418b70729174a94079bc9ed4692b0146304e8d67e43"
+    }
+  },
+  "local_setup_divergence": {
+    "checked": true,
+    "resolution": "none",
+    "notes": "Product repo .bicameral/factory-context.local.json points at deleted temp checkout /private/tmp/bicameral-factory-github-issues-pm. Used sibling checkout /Users/jinhongkuan/github/bicameral-factory at c0db7fd3a15e7ae21b0bdbe656e2af1796576437 for context instead."
+  },
+  "roadmap_reconciliation": {
+    "checked": true,
+    "issue_number": 189,
+    "issue_type": "unknown",
+    "project_status": "not_exposed_by_gh_issue_view",
+    "pr_links_checked": true,
+    "pr_body_links_issue": true,
+    "pr_links": [],
+    "post_work_comment_url": null,
+    "notes": "This ADR update answers the Ledger View UI nuance for issue #189. GitHub CLI exposed the issue as open and assigned to jinhongkuan, but issue type and project item metadata were unavailable in this session."
+  },
+  "end_of_session_capture": {
+    "run": true,
+    "notes": "Captured the UI principle that Ledger View should collapse distinct protocol failures when they share the same recovery path, required actor, and available actions."
+  },
+  "attested_by": "Codex",
+  "timestamp": "2026-06-10T04:32:06Z",
+  "target_repo": "BicameralAI/bicameral-bot",
+  "target_branch": "jin/ledger-ui-recovery-principle",
+  "agent": "Codex"
+}

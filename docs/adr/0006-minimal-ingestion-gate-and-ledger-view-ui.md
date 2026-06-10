@@ -277,6 +277,19 @@ ADR-0007 owns the canonical governance flow. This ADR only defines how the two-p
 - Both pages emit substrate-neutral commands; neither page writes event-store-specific internals directly.
 - Custom source/mod behavior may change extraction, routing, owner lens, and suggested reviewers, but cannot bypass the ADR-0007 authority path.
 
+## Recovery-Oriented Error Display
+
+Ledger View should expose only the state needed to guide the user to the next
+valid action. Protocol and graph contracts may keep distinct failure states for
+correctness, logging, audit, and routing, but the UI should not mirror every
+internal state as a distinct user-facing message.
+
+Different failure states should render differently only when they imply
+different recovery paths, required actors, or blocked actions. If two failures
+lead to the same user action, the same actor, and the same command availability,
+Ledger View should collapse them into the same presentation and preserve the
+specific protocol state in inspectable details, telemetry, or logs.
+
 ## Minimal Page Count Rule
 
 For the spike, keep top-level navigation minimal:
@@ -293,6 +306,7 @@ Optional supporting controls such as member invites, settings, source configurat
 - The `Ingest` action promotes the remaining candidate set for a source snapshot; it is not a manual candidate creation form.
 - The Ledger View preserves the mockup's hierarchy: feature → decision → child decision → code region.
 - The Ledger View exposes both `signoff` and `compliance` as independent state axes.
+- The Ledger View collapses protocol failure states that share the same recovery path, required actor, and available actions.
 - Collision-pending decisions lock approval until an explicit resolution command is chosen.
 - Agent-discovered gaps are visually distinct from approved decisions.
 - Manual Decision creation is not available in the dashboard; all Decision creation goes through candidate promotion.

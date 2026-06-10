@@ -98,6 +98,9 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 `Source Refresh`
 : Recapture or re-index a Source so Bicameral can compare a newer SourceSnapshot or source-specific readiness state against previously cited evidence.
 
+`Untrack Source`
+: Governed transition that stops automatic Source Refresh for a Decision. It does not delete the Decision, remove historical evidence, or imply that the cited Source was shredded.
+
 `ReasoningArtifact replacement`
 : Team-visible hosted transition that marks a refreshed ReasoningArtifact as current and supersedes the prior hosted artifact for that extraction task.
 
@@ -147,6 +150,10 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 
 `Source Refresh` may create `SourceSnapshot` [0..1].
 
+`Untrack Source` targets `Decision` [1].
+
+`Untrack Source` records `UntrackReason` [1].
+
 ## Supporting Terms
 
 `Decision Ledger`
@@ -188,6 +195,12 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 `Known evidence`
 : Evidence available to Bicameral at a point in time, including reviewed source evidence, explicit conflict metadata, feature/scope hints, verified binding evidence, accepted hosted advisories, and drift/compliance evidence. Unknown evidence is not assumed clean.
 
+`RefreshMode`
+: Query posture for Source Refresh eligibility. Automatic refresh is daemon- or policy-driven and is scoped to tracked Decisions by default; manual refresh is explicitly requested and may inspect Decisions outside the automatic tracking filter.
+
+`UntrackReason`
+: Audit reason supplied when an Untrack Source event is emitted, recording why automatic Source Refresh stopped for a Decision, such as rejected signoff, supersession, explicit untrack, or demotion policy. It explains the untracking event; replay does not derive it from neighboring lifecycle events.
+
 `Read/write path`
 : Review surfaces, MCP tools, integrations, and mods emit substrate-neutral commands/evidence; governance policy and event store adapters decide materialization.
 
@@ -213,6 +226,8 @@ Bicameral captures reviewable claims and context from product, code, and collabo
 - `EvidenceReference` is not proof that the cited source satisfies the claim; it records exactly what source region, tool call, output, file range, or diff hunk the claim cited.
 - `SourceEvidence` is retained for the existing source-backed evidence object; use `EvidenceReference` for the broader abstraction across text, agent sessions, commands, diffs, and code regions.
 - `Source Refresh` has source-kind-specific implementations. Code source refresh uses GraphStore, GraphSnapshot, GraphSlice, BindingAnchor, and Binding Revalidation machinery; non-code source refresh may use polling, webhooks, API reads, or manual recapture. Automatic refresh is scoped to tracked Decisions unless workspace policy adds another explicit refresh class.
+- `RefreshEntry` is an implementation read-model row for Source Refresh queries, not a domain entity.
+- `UntrackSourcePayload` is an implementation event payload name, not a domain entity; use `Untrack Source` for the lifecycle verb.
 - `DecisionCandidate` is non-canonical until governance policy accepts a review command and the selected event store substrate materializes the event.
 - `BindingEvidence` is not compliance, reflection, readiness, or enforcement; it only records a verified relationship between a Decision and a code-shaped target at one GraphSnapshot.
 - `BindingProposal` is not accepted `BindingEvidence`; it becomes governance evidence only after daemon governance accepts the transition and the selected event store substrate materializes the accepted event.
